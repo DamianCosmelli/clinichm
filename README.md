@@ -37,6 +37,7 @@ Principales módulos:
 | **Frontend** | React 19 + Vite 6 + TypeScript 5.7 + Tailwind CSS 4 | [clinichm-ui/README.md](clinichm-ui/README.md) |
 
 Documentación técnica ampliada, verificada y con puntos de mejora priorizados: [docs/](docs/README.md).
+Plan de ejecución por etapas y metodología: [odd/](odd/README.md).
 
 ## Prerrequisitos
 

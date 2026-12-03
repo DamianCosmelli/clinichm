@@ -1,0 +1,174 @@
+# Etapa 1 — Estabilización (Alto)
+
+| Campo | Valor |
+|---|---|
+| Rama | `improve/etapa-1-alto` |
+| Base | rama que contiene `odd/` |
+| Severidad | Alto |
+| Documentos fuente | [`docs/mejoras.md`](../../docs/mejoras.md) · [`ADR-001`](../../docs/adr/ADR-001-autenticacion-y-autorizacion.md) |
+| Depende de | Etapa 0 |
+| Estado | `planificado` |
+
+---
+
+## Objetivo
+
+Eliminar los defectos funcionales conocidos, dejar una línea base de pruebas verde y automatizada en
+ambos módulos, y estabilizar el frontend (errores visibles, bundle razonable, sin consultas N+1).
+
+---
+
+## Criterio de salida
+
+- [ ] `dotnet test Tests/Tests.csproj` → **0 fallos** (incluye corregir las 5 pruebas rojas de la línea base).
+- [ ] `dotnet publish` no incluye `xunit`, `Moq` ni `Microsoft.NET.Test.Sdk` en `deps.json`.
+- [ ] `npm run test` → verde con umbral de cobertura acordado.
+- [ ] `npx tsc -b` y `npm run lint` → sin errores.
+- [ ] `npm ls react` → **una sola** versión de React.
+- [ ] `npm run build` → chunk inicial < 500 kB gzip.
+- [ ] `.github/workflows/ci.yml` ejecuta build, test, lint, typecheck y build de ambos módulos en cada PR.
+- [ ] Ningún `console.log/error/warn` en el bundle de producción.
+- [ ] La pantalla de Usuarios emite **una** petición de auditorías, no una por usuario.
+
+---
+
+## Fallos conocidos de la línea base
+
+Al iniciar la etapa, la suite tiene 5 fallos. **Esta etapa los elimina**; no se aceptan como
+excepción al cerrar.
+
+| Causa | Pruebas | Tarea |
+|---|---|---|
+| Ruta absoluta `C:\Clinichm-api\Mocks\Medicos_TestPlantilla.xlsx` | 2 | T1.3 |
+| `NullReferenceException` en `MovimientoCajaService.GetByIdAsync` | 3 | T1.1 |
+
+---
+
+## Specs
+
+### S1 — Sin `NullReferenceException` ni `sync-over-async` en producción
+
+`GetByIdAsync` de caja devuelve 200 con `Notas = null` cuando el movimiento no tiene nota. No queda
+ningún `.Result` ni `.Wait()` en rutas de producción.
+
+### S2 — Importación con lista blanca y límites
+
+`POST /api/ImportData/import/{modelo}` solo acepta los modelos declarados explícitamente. Rechaza
+archivos por encima del límite de tamaño, filas por encima del límite y extensiones no permitidas.
+El servicio se inyecta por DI y registra con `ILogger`.
+
+### S3 — Proyecto de pruebas separado y portable
+
+Las pruebas viven en un proyecto hermano (`clinichm-api.Tests/`), no dentro del proyecto API. Ningún
+mock usa una ruta absoluta. El artefacto de producción no contiene el framework de pruebas.
+
+### S4 — Línea base automatizada
+
+Frontend con Vitest + React Testing Library cubriendo autenticación, guardas, cliente HTTP, mappers
+y hooks de carga. CI ejecuta ambos módulos en cada PR.
+
+### S5 — Errores visibles y tipados
+
+`apiService` lanza un `ApiError` con `status`, `code` y `message`. Hay `ErrorBoundary` raíz y una
+capa de notificación. No se usa `console.*` en producción.
+
+### S6 — Bundle acotado y una sola copia de React
+
+El bundle inicial pesa menos de 500 kB gzip. Existe una única versión de React en el árbol de
+dependencias. Las rutas y los gráficos se cargan de forma diferida.
+
+### S7 — Sin N+1 en la carga de auditorías
+
+La pantalla de Usuarios resuelve las auditorías en una sola petición (endpoint por lote) o, como
+paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está montada.
+
+---
+
+## Tasks
+
+- [ ] **T1.1** — `NullReferenceException` y `sync-over-async` · S1 · M-BE-06 · `pendiente`
+- [ ] **T1.2** — Importación con lista blanca y límites · S2 · M-BE-07, M-BE-15 · `pendiente`
+- [ ] **T1.3** — Proyecto de pruebas separado y portable · S3 · M-BE-09, M-BE-20 · `pendiente`
+- [ ] **T1.4** — Cobertura de frontend y CI · S4 · M-FE-01 · `pendiente`
+- [ ] **T1.5** — Errores visibles y tipados · S5 · M-FE-03 · `pendiente`
+- [ ] **T1.6** — Bundle, code-splitting y deduplicación de React · S6 · M-FE-02, M-FE-12 · `pendiente`
+- [ ] **T1.7** — Eliminar N+1 en auditorías · S7 · M-FE-04 · `pendiente`
+
+### T1.1 — `NullReferenceException` y `sync-over-async`
+
+- **Spec:** S1 · **Hallazgo:** M-BE-06 · **Riesgo:** ítem 6 (la eliminación de `.Result` en rutas sin prueba no está cubierta)
+- **Superficie:** `clinichm-api/Services/Implements/MovimientoCajaService.cs`, `clinichm-api/Controllers/CierreCajaController.cs`, `clinichm-api/Controllers/MovimientoCajaController.cs`, `clinichm-api/Controllers/StockController.cs`, `clinichm-api/Services/Implements/AgendaMedicaServices.cs`, `clinichm-api/Services/Implements/PagoDeComisionesService.cs`, `clinichm-api/Utils/NotFoundFilter.cs`, `clinichm-api/Tests/**`
+- **Pasos:** reemplazar `GetAllAsync().Result.FirstOrDefault(...)!.Notas` por `await` y `?.Notas ?? string.Empty`; resolver las notas con una consulta `WHERE MovId IN (...)` en vez de traer la tabla; sustituir todos los `.Result`/`.Wait()` listados; habilitar `CA2007` o `AsyncFixer` como advertencia.
+- **RED:** movimiento sin nota → 200 con `Notas = null`; las 3 pruebas que hoy fallan deben pasar.
+- **Verificación:** `dotnet test Tests/Tests.csproj`
+- **Hecho cuando:** 290/295 → 295/295 y no quedan `.Result` en producción.
+
+### T1.2 — Importación con lista blanca y límites
+
+- **Spec:** S2 · **Hallazgo:** M-BE-07, M-BE-15 · **Riesgo:** ítem 2 (seguridad) e ítem 1 (escritura masiva)
+- **Superficie:** `clinichm-api/Services/Implements/ExcelServices.cs`, `clinichm-api/Controllers/ImportDataController.cs`, `clinichm-api/Extensions/ServiceCollectionExtensions.cs`, `clinichm-api/DTOs/**`, `clinichm-api/Tests/**`
+- **Pasos:** reemplazar `Type.GetType`/`Activator.CreateInstance` libre por un diccionario explícito de modelos importables; `[RequestSizeLimit]` y límite de filas; validar extensión y MIME; inyectar `IExcelService` por constructor; envolver la importación en transacción con reporte por fila; cambiar `Console.WriteLine` por `ILogger`.
+- **RED:** modelo no permitido → 400; archivo sobre el límite → 413; más filas que el límite → 400; import válido → 200 y filas persistidas.
+- **Verificación:** `dotnet test Tests/Tests.csproj`
+- **Hecho cuando:** no existe ningún camino de entrada que resuelva un tipo por nombre libre.
+
+### T1.3 — Proyecto de pruebas separado y portable
+
+- **Spec:** S3 · **Hallazgo:** M-BE-09, M-BE-20 · **Riesgo:** ítem 5 (entrega)
+- **Superficie:** `clinichm-api/Tests/**` → `clinichm-api.Tests/**`, `clinichm-api/clinichm-api.csproj`, `clinichm-api/Tests/Tests.csproj`, `clinichm-api.sln`, `clinichm-api/Dockerfile`, `clinichm-api/Tests/ImportDataControllerTest.cs`, `clinichm-api/Tests/ExcelServicesTest.cs`
+- **Pasos:** mover `Tests/` a `clinichm-api.Tests/` como hermano; quitar `xunit`, `Moq`, `Microsoft.NET.Test.Sdk` y `EF InMemory` de `clinichm-api.csproj`; eliminar `RUN rm -rf Tests` del `Dockerfile`; resolver los mocks con `Path.Combine(AppContext.BaseDirectory, "Mocks", ...)` y `<None CopyToOutputDirectory="PreserveNewest" />`; actualizar la `.sln`.
+- **RED:** en una máquina sin `C:\Clinichm-api`, `dotnet test` falla antes del cambio y pasa después.
+- **Verificación:** `dotnet test clinichm-api.sln` · `dotnet publish` e inspeccionar `deps.json`
+- **Hecho cuando:** 295/295 en verde y el artefacto de producción no referencia xunit.
+
+### T1.4 — Cobertura de frontend y CI
+
+- **Spec:** S4 · **Hallazgo:** M-FE-01 · **Riesgo:** ítem 5 (entrega)
+- **Superficie:** `clinichm-ui/package.json`, `clinichm-ui/vite.config.ts`, `clinichm-ui/src/**/*.test.tsx`, `.github/workflows/ci.yml` (nuevo)
+- **Pasos:** cubrir `AuthProvider`, `PrivateRoute`, `apiService`, mappers y hooks de carga con `fetch` mockeado; agregar `npm run typecheck`; crear CI con dos jobs: backend (`dotnet build` + `dotnet test`) y frontend (`npm ci` + `lint` + `typecheck` + `test` + `build`).
+- **RED:** una prueba que falla si `apiService` deja de enviar `credentials`; una guarda que falla si un rol no autorizado renderiza.
+- **Verificación:** el workflow corre en verde sobre la rama de etapa.
+- **Hecho cuando:** un PR con una prueba rota no puede fusionarse.
+
+### T1.5 — Errores visibles y tipados
+
+- **Spec:** S5 · **Hallazgo:** M-FE-03 · **Riesgo:** ninguno
+- **Superficie:** `clinichm-ui/src/api/apiService.ts`, `clinichm-ui/src/components/common/ErrorBoundary.tsx` (nuevo), `clinichm-ui/src/App.tsx`, `clinichm-ui/src/utils/**`, `clinichm-ui/eslint.config.js`
+- **Pasos:** definir `ApiError` y lanzarlo desde `apiService`; `ErrorBoundary` raíz y por módulo con pantalla de recuperación; capa de notificación (toast) conectada a los errores; regla ESLint `no-console` con excepción en desarrollo; retirar los 203 `console.*` del bundle.
+- **RED:** `apiService` lanza `ApiError` con `status`; un hijo que lanza renderiza el fallback; `npm run lint` falla si aparece un `console.log`.
+- **Verificación:** `npm run test` · `npm run lint` · `npm run build` y `grep -c "console\." dist/assets/*.js` → 0
+- **Hecho cuando:** un fallo de red produce un mensaje accionable, no una pantalla vacía.
+
+### T1.6 — Bundle, code-splitting y deduplicación de React
+
+- **Spec:** S6 · **Hallazgo:** M-FE-02, M-FE-12 · **Riesgo:** ítem 6 (deduplicar mal puede romper hooks sin que la prueba lo detecte)
+- **Superficie:** `clinichm-ui/package.json`, `clinichm-ui/package-lock.json`, `clinichm-ui/vite.config.ts`, `clinichm-ui/src/App.tsx`, `clinichm-ui/src/components/**` (consumidores de Material Tailwind), `clinichm-ui/src/pages/Reportes/**`
+- **Pasos:** resolver la incompatibilidad de `@material-tailwind/react@2.0.5` (peer `^16 || ^17 || ^18`) actualizando a una versión con soporte de React 19 o reemplazando los componentes usados; mientras tanto, `overrides` para forzar una sola copia de React. Agregar `manualChunks` para `react`, `charts` y `calendar`; `React.lazy` + `Suspense` por módulo; import dinámico de gráficos solo en reportes.
+- **RED:** `npm ls react` con dos versiones antes y una después; prueba de que una ruta diferida renderiza su contenido.
+- **Verificación:** `npm ls react` · `npm run build` (tamaño del chunk inicial) · `npm run test`
+- **Hecho cuando:** una sola versión de React y chunk inicial < 500 kB gzip.
+
+### T1.7 — Eliminar N+1 en auditorías
+
+- **Spec:** S7 · **Hallazgo:** M-FE-04 · **Riesgo:** ninguno
+- **Superficie:** `clinichm-ui/src/hooks/useCargarDatosUsuarios.ts`, `clinichm-ui/src/services/usuariosService.ts`, `clinichm-api/Controllers/UsuarioAuditController.cs`, `clinichm-api/Services/Implements/UsuarioAuditService.cs`, `clinichm-api/Repositories/**`
+- **Pasos:** agregar `GET api/UsuarioAudit?desde=&hasta=` que devuelva todas las auditorías en una llamada; consumirlo desde el hook; mientras el endpoint no exista, `Promise.all` en lugar de `for await` y caché por montaje.
+- **RED:** hook con 50 usuarios mockeados emite una sola petición (contador de `fetch`).
+- **Verificación:** `npm run test` · `dotnet test Tests/Tests.csproj`
+- **Hecho cuando:** el número de peticiones no depende de la cantidad de usuarios.
+
+---
+
+## Log
+
+- **L1** — 2026-12-03, petición del usuario, verbatim:
+
+  > manejemos las mejoras con metodologia ODD.
+  > Prepara todos los documentos necesarios para comenzar en relacion a los documentos de mejoras creadas dividiendo por etapas segun su severidad.
+  > - Actualiza los readme existentes en clinichm-api/ y clinic-ui/ segun corresponda.
+  > - Trabaja con ramas diferentes, segun corresponda.
+
+- **L2** — 2026-12-03: documento creado a partir de `docs/mejoras.md`. M-BE-20 y M-FE-12 se
+  arrastraron desde Medio por dependencia (línea base verde y deduplicación de React).
+- **L3** — 2026-12-03: la cobertura de frontend depende del andamiaje de T0.0 (Etapa 0). Si T0.0 no
+  se completó, esta etapa no puede empezar por T1.4.
