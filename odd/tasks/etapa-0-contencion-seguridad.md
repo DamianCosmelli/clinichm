@@ -242,3 +242,17 @@ regla del servidor.
   - Nota operativa: rotar la contraseña en compose no cambia la de un volumen MySQL existente. Hay
     que recrear el volumen (`data/mysql` o `.devcontainer/mysql-data`) o cambiar la contraseña en la
     base. Un volumen viejo sigue aceptando la contraseña anterior.
+  - Commit: `f170852`.
+
+- **L5** - 2026-12-03, límites de verificación de T0.1:
+  - Verificador independiente: **no disponible**. `subagent` devolvió `permission.rejected` en este
+    runtime. La verificación se hizo inline; no se registra como independiente.
+  - `npm run test`: **no existe** todavía (lo crea T0.0). No se puede ejecutar en esta tarea.
+  - Revisión nativa: consentimiento `granted`, `review.start` creó la transacción
+    (`lineage=review-83c8bdb6ed3a6838`, `target=sha256:89aabc278981d79baa31e73c49761babe29ed52e1a1afa55a8e0c18a6e578a7d`,
+    riesgo `high`, 19 archivos, 504 líneas, lentes `review-risk,review-reliability`). El `review.status`
+    siguiente falló con `operation_timeout` (`phase: pre_native`, `mutation_outcome: not_started`,
+    `retry_safe: false`, `next_action: stop`). No se reintenta automáticamente. Un humano puede
+    inspeccionar la lineage o desactivar la revisión para este clon.
+  - La suite sigue en 290/295: las 5 fallas son las de la línea base y pertenecen a T1.1 y T1.3, no a
+    esta tarea.
