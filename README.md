@@ -36,6 +36,8 @@ Principales módulos:
 | **Backend** | .NET 8 (ASP.NET Core, EF Core, MySQL) | [clinichm-api/README.md](clinichm-api/README.md) |
 | **Frontend** | React 19 + Vite 6 + TypeScript 5.7 + Tailwind CSS 4 | [clinichm-ui/README.md](clinichm-ui/README.md) |
 
+Documentación técnica ampliada, verificada y con puntos de mejora priorizados: [docs/](docs/README.md).
+
 ## Prerrequisitos
 
 - [GitHub CLI](https://cli.github.com/) (`gh`) — necesario para crear Pull Requests desde la terminal
