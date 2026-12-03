@@ -1,10 +1,11 @@
 #!/bin/bash
 
 # Configuración
+# Requiere API_KEY y ADMIN_PASSWORD en el entorno. No hay valores por defecto.
 API_URL='http://localhost:5121/api/Usuario'
-API_KEY='QnVydmVsYUFwaVNlY3VyaXR5IzEyMg=='
+API_KEY="${API_KEY:?API_KEY no está definida. Exportala antes de ejecutar el script.}"
 username="superadmin"
-password="admin123"
+password="${ADMIN_PASSWORD:?ADMIN_PASSWORD no está definida. Exportala antes de ejecutar el script.}"
 
 # Datos del usuario en formato JSON
 user_data=$(cat <<EOF

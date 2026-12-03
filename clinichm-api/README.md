@@ -124,22 +124,45 @@ clinichm-api/
 
 ## Configuración
 
-Toda la configuración sensible está en `conf/`. Los archivos principales:
+Los secretos **no** viven en el repositorio. `conf/` solo contiene configuración no sensible:
 
 | Archivo | Propósito |
 |---|---|
 | `appsettings.json` | Configuración base (logging) |
-| `appsettings.Development.json` | Conexión MySQL, JWT, WhatsApp, API Key, CORS, encriptación |
+| `appsettings.Development.json` | Serilog, WhatsApp, Dólar, CORS — sin credenciales |
 | `appsettings.Production.json` | Overrides de producción — **no versionado** (se inyecta por entorno) |
 | `AuthRole.json` | Mapeo de controladores/métodos → roles permitidos |
 | `toxinas.json` | Valores unitarios de toxinas (botox, dysport, xeomin) |
 
-### Variables de entorno importantes
+### Variables de entorno
+
+Copiar `.env.example` a `.env` (ignorado por Git) y completar cada `CHANGE_ME`:
 
 | Variable | Descripción |
 |---|---|
 | `ASPNETCORE_ENVIRONMENT` | `Development` o `Production` |
 | `TZ` | Zona horaria (ej: `America/Argentina/Buenos_Aires`) |
+| `ConnectionStrings__DefaultConnection` | Cadena de conexión MySQL |
+| `Jwt__SecretKey` | Clave de firma JWT (mínimo 32 caracteres) |
+| `ApiSettings__ApiKey` | Valor esperado del header `X-API-KEY` |
+| `Encryption__Key` / `Encryption__IV` | Clave e IV de AES para contraseñas heredadas |
+| `MYSQL_ROOT_PASSWORD` / `MYSQL_PASSWORD` | Credenciales del contenedor MySQL |
+
+Con Docker Compose, `.env` se carga con `env_file`. Para `dotnet run` directo, cargar el archivo en la sesión:
+
+```powershell
+. .\Scripts\dev-env.ps1
+dotnet run
+```
+
+### Verificación de secretos
+
+`Scripts/check-secrets.ps1` falla si un archivo rastreado contiene una credencial. Para ejecutarlo antes de cada commit:
+
+```powershell
+git config core.hooksPath .githooks
+pwsh -File .\Scripts\check-secrets.ps1
+```
 
 ---
 
@@ -198,7 +221,7 @@ La API queda disponible en `http://localhost:8080` y MySQL en `localhost:3306`.
 
 ### API Key (global)
 
-Toda request debe incluir el header `X-API-KEY` con el valor configurado en `appsettings.*.json`.
+Toda request debe incluir el header `X-API-KEY` con el valor de `ApiSettings__ApiKey` (o `ApiSettings:ApiKey` en configuración). El valor ya no está versionado.
 
 > Este valor se incrusta en el bundle del frontend, así que cualquiera que abra la aplicación puede
 > leerlo. Es la razón por la que la Etapa 0 lo retira del navegador.

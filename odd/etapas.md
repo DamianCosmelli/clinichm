@@ -29,7 +29,7 @@ Leyenda de estado: `pendiente` · `en curso` · `hecha` · `parcial` · `bloquea
 
 | ID | Severidad | Ámbito | Tema | Etapa | Tarea | Estado |
 |---|---|---|---|---|---|---|
-| M-SEC-04 | Crítico | Ambos | Secretos versionados | 0 | T0.1 | `pendiente` |
+| M-SEC-04 | Crítico | Ambos | Secretos versionados | 0 | T0.1 | `hecho` |
 | M-BE-02 | Crítico | Backend | Endpoint que expone contraseñas | 0 | T0.5 | `pendiente` |
 | M-BE-03 | Crítico | Backend | Contraseñas con cifrado reversible | 0 | T0.4 | `pendiente` |
 | M-BE-01 | Crítico | Ambos | Autorización real inexistente | 0 | T0.6 | `pendiente` |

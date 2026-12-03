@@ -107,7 +107,7 @@ regla del servidor.
 ## Tasks
 
 - [ ] **T0.0** — Andamiaje de pruebas de frontend · Habilita S6/S7 · `pendiente`
-- [ ] **T0.1** — Rotar secretos y sacarlos del repositorio · S1 · M-SEC-04 · `pendiente`
+- [x] **T0.1** - Rotar secretos y sacarlos del repositorio · S1 · M-SEC-04 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [ ] **T0.2** — Versionar migraciones y configuración por entorno · S2 · M-BE-08 · `pendiente`
 - [ ] **T0.3** — Despliegue same-origin · S6 · M-FE-06 · `pendiente`
 - [ ] **T0.4** — BCrypt, migración dual y política de contraseña · S3, S7 · M-BE-03, M-FE-08 · `pendiente`
@@ -211,6 +211,34 @@ regla del servidor.
 - **L2** — 2026-12-03: documento creado a partir de `docs/mejoras.md` y ADR-001. Sin trabajo de
   implementación iniciado. El arrastre de M-BE-05, M-BE-08, M-BE-16, M-FE-05, M-FE-06, M-FE-08 y
   M-FE-09 a esta etapa está justificado en [`odd/README.md` §2.1](../README.md#21-cierre-por-dependencia).
-- **L3** — 2026-12-03: se detectó que rotar la clave AES en T0.1 impediría descifrar las contraseñas
+- **L3** - 2026-12-03: se detectó que rotar la clave AES en T0.1 impediría descifrar las contraseñas
   existentes en T0.4. Se corrigió el orden: en T0.1 la clave se mueve de ubicación sin cambiar de
   valor; la rotación ocurre al final de T0.4.
+
+- **L4** - 2026-12-03, T0.1 completada en `improve/etapa-0-critico`:
+  - RED observado: `Scripts/check-secrets.ps1` reportó 11 violaciones en 5 archivos
+    (`appsettings.Development.json` ×5, `docker-compose.yml` ×2, `.devcontainer/docker-compose.yml`
+    ×2, `.env.example` ×1, `config.ts` ×1). Un `git grep` posterior de los valores rotados encontró
+    **4 scripts** (`createUserAdmin.sh`, `productosData.sh`, `serviceHealthCheck.sh`,
+    `tratamientosData.sh`) con la API Key vieja y un `admin123` en `createUserAdmin.sh`; el gate no
+    miraba `.sh`. Se corrigieron los scripts para exigir `API_KEY`/`ADMIN_PASSWORD` por entorno y se
+    amplió el gate a `.sh`/`.bash`. Segunda pasada: 15 violaciones detectadas entre ambas corridas.
+  - Rotados: `Jwt__SecretKey`, `ApiSettings__ApiKey`, `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD` y las
+    credenciales del stack de desarrollo. `Encryption__Key` y `Encryption__IV` se movieron **sin
+    cambiar de valor**, como exige S1.
+  - `conf/appsettings.Development.json` quedó sin credenciales; los valores se resuelven por
+    `env_file` en ambos compose y por `Scripts/dev-env.ps1` para `dotnet run`.
+  - `.env.example` versionados con marcadores en `clinichm-api/` y `.devcontainer/`. Los `.env`
+    reales quedaron fuera de Git.
+  - `src/api/config.ts` ya no tiene valor de respaldo.
+  - Gate: `git config core.hooksPath .githooks` + `.githooks/pre-commit`. El test negativo
+    (repositorio temporal con la key vieja en un `.txt`) reveló que la primera versión solo miraba
+    superficies conocidas; se agregó una regla global de token base64 con padding, con exclusión de
+    lockfiles, binarios, `wamid.` y `sha256-/sha512-`. Segunda corrida: el árbol real pasa y el
+    repositorio temporal falla con 1 violación.
+  - GREEN: `check-secrets.ps1` → 0 violaciones en 581 archivos rastreados; `dotnet build` → 0
+    advertencias, 0 errores; `dotnet test` → 290/295 (las 5 fallas conocidas de la línea base
+    siguen abiertas y son el alcance de T1.1/T1.3); `npx tsc -b` y `npm run lint` → 0.
+  - Nota operativa: rotar la contraseña en compose no cambia la de un volumen MySQL existente. Hay
+    que recrear el volumen (`data/mysql` o `.devcontainer/mysql-data`) o cambiar la contraseña en la
+    base. Un volumen viejo sigue aceptando la contraseña anterior.

@@ -131,6 +131,9 @@ cp .env.example .env
 | `VITE_API_BASE_URL` | URL base de la API (ej: `http://localhost:5121/`) |
 | `VITE_API_KEY` | API Key para autenticación |
 
+> `.env` está ignorado por Git y contiene la key real. `.env.example` solo lleva marcadores.
+> No existe valor de respaldo en el código: si `VITE_API_KEY` falta, las peticiones fallan con 401.
+
 ---
 
 ## Ejecución

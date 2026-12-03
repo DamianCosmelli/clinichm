@@ -50,9 +50,13 @@ Ver archivo `.devcontainer/` en la raíz.
 
 ### Backend
 
+Los secretos se resuelven por variables de entorno. Copiar `clinichm-api/.env.example`
+a `clinichm-api/.env` y completar los valores.
+
 ```bash
 cd clinichm-api
 dotnet restore
+. ./Scripts/dev-env.ps1   # carga .env en la sesión (PowerShell)
 dotnet run
 ```
 
@@ -62,6 +66,7 @@ Swagger disponible en `http://localhost:5121/swagger`.
 
 ```bash
 cd clinichm-ui
+cp .env.example .env   # completar VITE_API_KEY
 npm install
 npm run dev
 ```
