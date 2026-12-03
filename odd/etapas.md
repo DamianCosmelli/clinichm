@@ -68,6 +68,11 @@ Leyenda de estado: `pendiente` · `en curso` · `hecha` · `parcial` · `bloquea
 | M-FE-13 | Bajo | Frontend | Assets sin optimizar | 3 | T3.5 | `pendiente` |
 | M-FE-14 | Bajo | Frontend | Estados de carga/vacío heterogéneos | 3 | T3.6 | `pendiente` |
 
+> **Tareas sin fila propia.** `T0.0` (andamiaje de pruebas de frontend) y `T0.8` (suite de
+> aceptación de ADR-001 §12) son tareas de habilitación y cierre de la Etapa 0: no corresponden a un
+> hallazgo independiente. `T0.0` adelanta parte de M-FE-01, cuyo cierre formal es `T1.4`; `T0.8` no
+> cierra ningún hallazgo, verifica el criterio de salida de la etapa.
+
 ---
 
 ## 3. Dependencias
