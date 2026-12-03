@@ -164,6 +164,27 @@ try
 
     var app = builder.Build();
 
+    // Aplicar migraciones pendientes al arrancar: un clon limpio no debe requerir pasos manuales.
+    // Reintenta mientras MySQL termina de aceptar conexiones; si nunca responde, la aplicación
+    // falla al iniciar en lugar de quedar arriba con un esquema incompleto.
+    const int maxIntentosMigracion = 30;
+    for (var intento = 1; intento <= maxIntentosMigracion; intento++)
+    {
+        try
+        {
+            using var migracionScope = app.Services.CreateScope();
+            var db = migracionScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Database.Migrate();
+            Log.Information("Migraciones de base de datos aplicadas");
+            break;
+        }
+        catch (Exception ex) when (intento < maxIntentosMigracion)
+        {
+            Log.Warning(ex, "Base de datos no disponible todavía (intento {Intento}/{MaxIntentos})", intento, maxIntentosMigracion);
+            Thread.Sleep(TimeSpan.FromSeconds(2));
+        }
+    }
+
     // Middleware de Excepciones 500
     app.UseMiddleware<ExceptionMiddleware>();
 
