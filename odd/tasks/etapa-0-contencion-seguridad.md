@@ -108,7 +108,7 @@ regla del servidor.
 
 - [ ] **T0.0** — Andamiaje de pruebas de frontend · Habilita S6/S7 · `pendiente`
 - [x] **T0.1** - Rotar secretos y sacarlos del repositorio · S1 · M-SEC-04 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
-- [ ] **T0.2** — Versionar migraciones y configuración por entorno · S2 · M-BE-08 · `pendiente`
+- [x] **T0.2** - Versionar migraciones y configuración por entorno · S2 · M-BE-08 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [ ] **T0.3** — Despliegue same-origin · S6 · M-FE-06 · `pendiente`
 - [ ] **T0.4** — BCrypt, migración dual y política de contraseña · S3, S7 · M-BE-03, M-FE-08 · `pendiente`
 - [ ] **T0.5** — Eliminar `consultarpass` y su UI · S4 · M-BE-02 · `pendiente`
@@ -274,3 +274,33 @@ regla del servidor.
   - Consecuencia: T0.1 **no tiene revisión nativa aprobada**. El candidato queda rechazado para
     revisión y la entrega sigue la política normal del repositorio. No se desactivó el modo de
     revisión.
+
+- **L7** - 2026-12-03, T0.2 completada en `improve/etapa-0-critico`:
+  - RED (clon limpio en `%TEMP%\t02-red`, HEAD `c237b5a`): `clinichm-api/Migrations` y
+    `clinichm-api/conf/appsettings.Production.json` **no existían** en el clon. `docker compose up
+    --build` levantó ambos contenedores, pero la API escuchó en `http://localhost:5000` dentro del
+    contenedor (el mapeo era `8080:80`), `GET /api/health` no respondió en 200 s y la base tenía
+    **0 tablas**. Dos causas: archivos fuera de Git y ausencia de aplicación de migraciones.
+  - Cambios (`ccf61bb`): se quitó `Migrations/` de `.gitignore` y `.dockerignore`, se quitó
+    `appsettings.Production.json` de `.gitignore`, se versionaron los 3 archivos de `Migrations/` y
+    `conf/appsettings.Production.json` (sin secretos), `Program.cs` aplica `Database.Migrate()` al
+    arrancar con 30 reintentos de 2 s, y `docker-compose.yml` espera el healthcheck de MySQL
+    (`service_healthy`) antes de arrancar la API.
+  - GREEN (clon limpio en `%TEMP%\t02-green`, HEAD `ccf61bb`): contenedores levantan, MySQL pasa a
+    `Healthy`, la API aplica migraciones, se crean **29 tablas** y `__EFMigrationsHistory` contiene
+    `20260629230013_migrations_v1.0`. `GET /api/health` devuelve **200** con
+    `{"status":"Healthy"}` (checks `Service` y `MySQL`) cuando se envía `X-API-KEY`. El health exige
+    la API key porque `ApiKeyFilter` es global; T0.6 lo deja anónimo.
+  - `dotnet build` 0 advertencias/0 errores; `dotnet test` 290/295 (las mismas 5 fallas de la línea
+    base); `check-secrets.ps1` 0 violaciones en 590 archivos rastreados.
+  - Limitaciones declaradas: (a) `dotnet ef migrations list` **no se ejecutó** porque `dotnet-ef` no
+    está instalado en el entorno; la evidencia funcional (29 tablas + fila de historial) es más
+    fuerte que ese listado. (b) El verificador independiente sigue **no disponible** (`subagent`
+    devuelve `permission.rejected`). (c) Una base creada antes de versionar las migraciones no tiene
+    historial y `Database.Migrate()` fallará; hay que recrear el volumen o baselinarla. Queda
+    documentado en el README.
+  - Riesgo: ítem 5 (entrega). Commit: `ccf61bb`.
+  - Evaluación nativa del commit `ccf61bb` (`--base-ref c237b5a --committed-only`): `risk=medium`,
+    `review_due=false`, `review_due_reason=under_budget`. No se inicia revisión. Por rúbrica el
+    cambio toca entrega (compose, Dockerfile, migraciones), así que la línea de riesgo de la tarea es
+    ítem 5 y correspondería verificador independiente; sigue no disponible en este runtime.

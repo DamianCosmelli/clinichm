@@ -324,9 +324,16 @@ curl --location 'http://localhost:5121/api/Rol' \
 
 - **Motor:** MySQL 8.0
 - **ORM:** Entity Framework Core 8.0 (Code-First)
-- **Migraciones:** Una migración inicial (`migrations_v1.0`) con 28 tablas. **No está versionada**
-  (aparece en `.gitignore` y `.dockerignore`), por lo que un clon limpio no puede crear el esquema;
-  ver `docs/mejoras.md` M-BE-08.
+- **Migraciones:** versionadas en `Migrations/` (migración inicial `migrations_v1.0`, 29 tablas).
+  `Program.cs` aplica las pendientes al arrancar, con reintentos mientras MySQL termina de iniciar.
+  Un clon limpio crea el esquema sin pasos manuales. `conf/appsettings.Production.json` también está
+  versionado y no contiene secretos; la cadena de conexión llega por entorno.
+
+> **Volúmenes existentes:** si una base se creó antes de versionar las migraciones (por ejemplo el
+> volumen de desarrollo `.devcontainer/mysql-data`), las tablas existen pero no hay historial de
+> migraciones y `Database.Migrate()` fallará con "table already exists". En ese caso hay que recrear
+> el volumen o registrar la migración como aplicada (`dotnet ef database update` sobre una base
+> vacía, o insertar la fila en `__EFMigrationsHistory`).
 
 ### Seed data
 
@@ -381,6 +388,7 @@ están en [`docs/`](../docs/README.md).
 ### Producción
 
 ```bash
+cp .env.example .env   # completar cada CHANGE_ME
 docker-compose up -d
 ```
 
@@ -388,6 +396,14 @@ docker-compose up -d
 - **MySQL:** `database:3306` (mapeado a `localhost:3306`)
 - **Volumen:** `./../data/mysql` para persistencia
 - **Red:** bridge por defecto
+- **Arranque:** el API espera a que MySQL pase su healthcheck y luego aplica las migraciones
+  pendientes. El esquema queda creado en el primer arranque.
+- **Health:** `GET http://localhost:8080/api/health` con el header `X-API-KEY`. Devuelve `200` con
+  `{"status":"Healthy"}` cuando la API y MySQL responden. Hasta T0.6 el endpoint exige la API key;
+  después quedará anónimo.
+
+Verificación de referencia (clon limpio, 2026-12-03): 29 tablas creadas, `__EFMigrationsHistory`
+con `20260629230013_migrations_v1.0`, health `200`.
 
 El `Dockerfile` usa build multi-stage:
 1. `dotnet restore` + `dotnet publish` con `mcr.microsoft.com/dotnet/sdk:8.0`
