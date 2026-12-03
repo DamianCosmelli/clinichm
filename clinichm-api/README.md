@@ -6,6 +6,8 @@
 
 API RESTful para la gestión integral de una clínica médica: turnos, pacientes, médicos, caja, stock, cobros, comisiones y más.
 
+> Documentación ampliada: [`docs/`](../docs/README.md) · Mejoras priorizadas: [`docs/mejoras.md`](../docs/mejoras.md) · Plan de ejecución ODD: [`odd/`](../odd/README.md)
+
 ---
 
 ## Tecnologías
@@ -21,7 +23,7 @@ API RESTful para la gestión integral de una clínica médica: turnos, pacientes
 | Swashbuckle (Swagger) | 6.6.2 | Documentación interactiva |
 | ClosedXML | 0.104.2 | Generación de reportes Excel |
 | Health Checks | 8.0.3 / 8.0.1 | Health checks de app y BD |
-| xUnit + Moq | - | Tests unitarios |
+| xUnit + Moq + EF InMemory | 2.5.3 / 4.20.70 / 8.0.3 | 295 pruebas unitarias |
 
 ---
 
@@ -70,7 +72,7 @@ El proyecto sigue una arquitectura limpia por capas con inyección de dependenci
 ```
 
 - **Controllers** reciben/responden DTOs, nunca exponen entidades directamente
-- **Middleware** maneja autenticación JWT + API Key y errores globales
+- **Middleware** intenta validar el JWT y exige la API Key; la autorización por roles todavía no está implementada
 - **Services** contienen la lógica de negocio (interfaz + implementación)
 - **Repositories** abstraen el acceso a datos (`IRepository<T>` genérico + repositorios específicos)
 - **Inyección de dependencias** automática por convención de nombres via `ServiceCollectionExtensions`
@@ -84,15 +86,15 @@ clinichm-api/
 ├── Controllers/             # 25 controladores REST
 ├── Services/                # Interfaces de servicios
 │   └── Implements/          # 28 implementaciones concretas
-├── Repositories/            # Capa de acceso a datos (10 interfaces, 9 impl.)
-├── Models/                  # 29 entidades de EF Core
-├── DTOs/                    # 27 Data Transfer Objects
-├── Data/                    # DbContext, SeedData, migraciones, constraints
+├── Repositories/            # Capa de acceso a datos (9 interfaces, 9 implementaciones)
+├── Models/                  # 30 modelos de persistencia (28 DbSet)
+├── DTOs/                    # 26 archivos de DTOs
+├── Data/                    # DbContext, SeedData, constraints
 ├── Middleware/               # AuthenticationMiddleware, ExceptionMiddleware
 ├── Utils/                   # Filtros globales (ApiKey, BadRequest, NotFound), EncryptionHelper
 ├── Extensions/              # DI registration (ServiceCollectionExtensions)
-├── Migrations/              # Migración inicial (migrations_v1.0)
-├── Tests/                   # 62 tests unitarios (xUnit + Moq)
+├── Migrations/              # Migración inicial — ⚠ no versionada (.gitignore), ver M-BE-08
+├── Tests/                   # 49 archivos / 295 casos (xUnit + Moq) — anidado en el proyecto API
 ├── Properties/              # launchSettings.json
 ├── Scripts/                 # Scripts de utilidad (SQL, bash)
 ├── Mocks/                   # Datos de prueba (Excel, JSON)
@@ -128,7 +130,7 @@ Toda la configuración sensible está en `conf/`. Los archivos principales:
 |---|---|
 | `appsettings.json` | Configuración base (logging) |
 | `appsettings.Development.json` | Conexión MySQL, JWT, WhatsApp, API Key, CORS, encriptación |
-| `appsettings.Production.json` | Overrides de producción (binding, DB, CORS, logging) |
+| `appsettings.Production.json` | Overrides de producción — **no versionado** (se inyecta por entorno) |
 | `AuthRole.json` | Mapeo de controladores/métodos → roles permitidos |
 | `toxinas.json` | Valores unitarios de toxinas (botox, dysport, xeomin) |
 
@@ -173,12 +175,33 @@ La API queda disponible en `http://localhost:8080` y MySQL en `localhost:3306`.
 
 ---
 
-## Autenticación
+## Autenticación y autorización
 
-La API utiliza un esquema de autenticación de **doble capa**:
+> **Estado real (verificado el 2026-12-03):** la autorización del servidor **no está implementada**.
+> No existe ningún atributo `[Authorize]` en los 25 controladores y `conf/AuthRole.json` contiene
+> objetos vacíos. El único control es el header `X-API-KEY`, y su valor viaja dentro del bundle del
+> frontend. El JWT se emite en el login pero **no se exige** y el frontend nunca lo envía.
+>
+> El rediseño está especificado en [ADR-001](../docs/adr/ADR-001-autenticacion-y-autorizacion.md) y
+> planificado en la [Etapa 0](../odd/tasks/etapa-0-contencion-seguridad.md).
+
+### Situación actual
+
+| Control | Implementado | Evidencia |
+|---|---|---|
+| Header `X-API-KEY` global | Sí | `Utils/ApiKeyFilter.cs` |
+| JWT emitido en login | Sí | `POST /api/Usuario/login` |
+| JWT exigido por el servidor | **No** | 0 atributos `[Authorize]` |
+| Matriz de roles del servidor | **No** | `conf/AuthRole.json` vacío |
+| Contraseñas hasheadas | **No** (AES reversible) | `Utils/EncryptionHelper.cs` |
+| Endpoint que devuelve la contraseña | **Sí** | `GET /api/Usuario/consultarpass` |
 
 ### API Key (global)
+
 Toda request debe incluir el header `X-API-KEY` con el valor configurado en `appsettings.*.json`.
+
+> Este valor se incrusta en el bundle del frontend, así que cualquiera que abra la aplicación puede
+> leerlo. Es la razón por la que la Etapa 0 lo retira del navegador.
 
 ### JWT Bearer Token
 El login se realiza mediante:
@@ -200,11 +223,13 @@ Respuesta:
 }
 ```
 
-Endpoints autenticados:
+El token se devuelve, pero **hoy no se valida en el servidor**: ningún endpoint lo exige. Enviarlo
+no cambia el resultado.
 
 ```bash
 curl --location 'http://localhost:5121/api/Rol' \
---header 'Authorization: Bearer eyJhbGciOiJIUzI1NiIs...'
+--header 'Authorization: Bearer eyJhbGciOiJIUzI1NiIs...' \
+--header 'X-API-KEY: <api-key>'
 ```
 
 ### Roles disponibles
@@ -219,6 +244,9 @@ curl --location 'http://localhost:5121/api/Rol' \
 
 ### Control de acceso por roles (`AuthRole.json`)
 
+> El archivo versionado está **vacío**: no aplica ningún rol. El bloque siguiente muestra el formato
+> esperado, no la configuración vigente.
+
 ```json
 {
     "RolController": {
@@ -232,6 +260,7 @@ curl --location 'http://localhost:5121/api/Rol' \
 
 - Si un controlador/método no está en el JSON, es de **acceso público** (autenticado vía API Key)
 - `"*"` aplica el rol a todos los métodos del controlador
+- Con el archivo vacío, la matriz no bloquea ninguna petición
 
 ---
 
@@ -272,7 +301,9 @@ curl --location 'http://localhost:5121/api/Rol' \
 
 - **Motor:** MySQL 8.0
 - **ORM:** Entity Framework Core 8.0 (Code-First)
-- **Migraciones:** Una migración inicial (`migrations_v1.0`) con 28 tablas
+- **Migraciones:** Una migración inicial (`migrations_v1.0`) con 28 tablas. **No está versionada**
+  (aparece en `.gitignore` y `.dockerignore`), por lo que un clon limpio no puede crear el esquema;
+  ver `docs/mejoras.md` M-BE-08.
 
 ### Seed data
 
@@ -305,7 +336,20 @@ dotnet test
 ```
 
 Framework: **xUnit** + **Moq** + **EF Core InMemory**.  
-62 archivos de test distribuidos entre servicios y controladores.
+49 archivos de prueba con **295 casos** distribuidos entre servicios y controladores.
+
+### Estado de verificación
+
+| Comprobación | Comando | Resultado |
+|---|---|---|
+| Build | `dotnet build clinichm-api.sln` | 0 advertencias, 0 errores |
+| Pruebas | `dotnet test Tests/Tests.csproj` | 295 total · 290 pasan · 5 fallan |
+
+Los 5 fallos tienen causa identificada: 2 pruebas usan la ruta absoluta
+`C:\Clinichm-api\Mocks\Medicos_TestPlantilla.xlsx` y 3 caen por un `NullReferenceException` real en
+`MovimientoCajaService.GetByIdAsync`. Se corrigen en la
+[Etapa 1](../odd/tasks/etapa-1-estabilizacion.md). El resto del estado y las mejoras priorizadas
+están en [`docs/`](../docs/README.md).
 
 ---
 

@@ -7,6 +7,8 @@
 
 Interfaz web para la gestión de turnos, pacientes, caja, stock y operaciones administrativas de la clínica.
 
+> Documentación ampliada: [`docs/`](../docs/README.md) · Mejoras priorizadas: [`docs/mejoras.md`](../docs/mejoras.md) · Plan de ejecución ODD: [`odd/`](../odd/README.md)
+
 ---
 
 ## Tecnologías
@@ -25,9 +27,9 @@ Interfaz web para la gestión de turnos, pacientes, caja, stock y operaciones ad
 | react-big-calendar | 1.18.0 | Calendario de turnos/agenda |
 | date-fns | 4.1.0 | Utilidades de fecha |
 | dayjs | 1.11.13 | Manipulación de fechas |
-| ApexCharts / Chart.js / Recharts | - | Librerías de gráficos y reportes |
+| ApexCharts / Chart.js / Recharts | 4.5 / 4.5 / 3.0 | Librerías de gráficos y reportes |
 | @heroicons/react | 1.0.6 | Íconos SVG |
-| jwt-decode | 4.0.0 | Decodificación de tokens JWT |
+| jwt-decode | 4.0.0 | Decodificación de tokens JWT (se retira en la Etapa 0) |
 
 ---
 
@@ -55,7 +57,7 @@ Interfaz web para la gestión de turnos, pacientes, caja, stock y operaciones ad
 clinichm-ui/
 ├── src/
 │   ├── api/                    # Configuración de endpoints y fetch wrapper
-│   │   ├── apiService.ts       # Wrapper genérico con X-API-KEY
+│   │   ├── apiService.ts       # fetch + X-API-KEY (sin Authorization)
 │   │   ├── config.ts           # Variables de entorno
 │   │   └── endpoints.ts        # Definición de endpoints
 │   ├── assets/                 # Íconos SVG e imágenes
@@ -67,7 +69,8 @@ clinichm-ui/
 │   │   ├── common/             # Componentes genéricos (tablas, botones, selects)
 │   │   ├── Empleados/
 │   │   ├── Layout/             # Layout principal, navbar, menú
-│   │   ├── Login/              # Login, reset de contraseña, 2FA
+│   │   ├── Login/              # Login y reset de contraseña
+│   │   ├── NavBar/             # Navegación superior
 │   │   ├── Medicos/
 │   │   ├── Pacientes/
 │   │   ├── Productos/
@@ -159,12 +162,54 @@ Sirve los archivos estáticos vía nginx en el puerto 80.
 
 ## Roles y control de acceso
 
-La aplicación implementa RBAC (Role-Based Access Control) mediante `PrivateRoute`:
+La aplicación implementa RBAC **en el cliente** mediante `PrivateRoute`. El servidor todavía no
+valida el rol: la autorización real está planificada en
+[ADR-001](../docs/adr/ADR-001-autenticacion-y-autorizacion.md) y en la
+[Etapa 0](../odd/tasks/etapa-0-contencion-seguridad.md).
 
-| Rol | Acceso |
-|---|---|
-| ADMIN | Todas las rutas |
-| TURNOS | Turnos, agenda, pacientes |
-| CAJA | Caja, cobros, cierres |
-| RECEPCION | Recepción, pacientes, turnos |
-| STOCK | Productos, stock |
+| Rol | Valor en código | Acceso |
+|---|---|---|
+| Admin | `Admin` | Todas las rutas |
+| Turnos | `Turnos` | Turnos, agenda, pacientes |
+| Caja | `Caja` | Caja, cobros, cierres |
+| Recepción | `Recepcion` | Recepción, pacientes, turnos |
+| Stock | `Stock` | Productos, stock |
+
+Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
+
+> El rol se lee del claim del JWT en el cliente. No es un control de seguridad hasta que el servidor
+> exija la sesión.
+
+---
+
+## Verificación
+
+| Comprobación | Comando | Resultado |
+|---|---|---|
+| Tipos | `npx tsc -b` | Correcto |
+| Lint | `npm run lint` | Correcto |
+| Build | `npm run build` | Correcto — 3,16 MB en un único chunk (786 kB gzip) |
+| Pruebas | `npm run test` | **No existe suite** (se crea en la Etapa 0, T0.0) |
+
+---
+
+## Limitaciones conocidas
+
+El detalle y el plan de cada una están en [`docs/mejoras.md`](../docs/mejoras.md) y
+[`odd/`](../odd/README.md). Las más visibles hoy:
+
+- El bundle es un único archivo de 3,16 MB y contiene dos copias de React (19.1.0 y 18.3.1 anidada
+  bajo `@material-tailwind/react`).
+- No hay manejo central de errores ni `ErrorBoundary`: 203 `console.*` y pantallas vacías ante fallos.
+- La UI consume `GET /api/Usuario/consultarpass`, que devuelve contraseñas en claro.
+- La API Key viaja dentro del bundle del navegador y no se envía `Authorization`.
+- La carga de auditorías de usuarios hace una petición por usuario (N+1).
+
+---
+
+## Documentación relacionada
+
+- [`docs/frontend.md`](../docs/frontend.md) — arquitectura, routing, capa de datos y build.
+- [`docs/arquitectura.md`](../docs/arquitectura.md) — visión del sistema y decisiones.
+- [`docs/mejoras.md`](../docs/mejoras.md) — 38 hallazgos priorizados.
+- [`odd/etapas.md`](../odd/etapas.md) — trazabilidad hallazgo → etapa → tarea.
