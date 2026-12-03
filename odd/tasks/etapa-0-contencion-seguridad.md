@@ -256,3 +256,21 @@ regla del servidor.
     inspeccionar la lineage o desactivar la revisión para este clon.
   - La suite sigue en 290/295: las 5 fallas son las de la línea base y pertenecen a T1.1 y T1.3, no a
     esta tarea.
+
+- **L6** - 2026-12-03, resolución de las lineages de revisión de T0.1:
+  - Segundo intento sobre el candidato actual (`ac24cae`, 19 archivos, 518 líneas,
+    `lineage=review-c122af9fa129e2a5`): el `review.status` posterior volvió a fallar con
+    `operation_timeout` (`phase: pre_native`, `retry_safe: false`, `next_action: stop`). El defecto
+    es reproducible en dos lineages distintas de Gentle AI 5.1.0.
+  - Se clasificó como defecto del proveedor y se pidió consentimiento para reportarlo. Decisión del
+    usuario: **seguir sin reportar**. No se ejecutó ninguna operación en GitHub.
+  - Se ejecutó una sola vez la invocación `declined` capturada del envelope `consent/v3`:
+    `action: declined`, `consent: declined_this_candidate`, target
+    `sha256:1f731245012d97e2980657f22b0c81cc4d12bf40fd22b4bf482f944bb60660f2`. Coincide con el
+    target de la transacción.
+  - Las dos lineages atascadas se liberaron con `review abandon` hacia
+    `.git/gentle-ai/review-transactions/quarantine/` (`operator_disposition`, sin lentes capturadas
+    ni hallazgos). El store quedó `complete=true`, `lock=released`, sin entradas activas.
+  - Consecuencia: T0.1 **no tiene revisión nativa aprobada**. El candidato queda rechazado para
+    revisión y la entrega sigue la política normal del repositorio. No se desactivó el modo de
+    revisión.
