@@ -1,0 +1,216 @@
+# Etapa 0 — Contención de seguridad (Crítico)
+
+| Campo | Valor |
+|---|---|
+| Rama | `improve/etapa-0-critico` |
+| Base | rama que contiene `odd/` |
+| Severidad | Crítico |
+| Documentos fuente | [`docs/mejoras.md`](../../docs/mejoras.md) · [`ADR-001`](../../docs/adr/ADR-001-autenticacion-y-autorizacion.md) |
+| Depende de | — (primera etapa) |
+| Bloquea | Etapas 1, 2 y 3 |
+| Estado | `planificado` |
+
+---
+
+## Objetivo
+
+Cerrar la superficie crítica del sistema: sacar los secretos del repositorio, volver las
+contraseñas no recuperables, eliminar el endpoint que las expone, implementar autenticación y
+autorización reales en el servidor, y hacer el despliegue reproducible y same-origin.
+
+Al terminar esta etapa, ninguna mejora posterior se construye sobre una API abierta.
+
+---
+
+## Criterio de salida
+
+Cada casilla es un comando reproducible, no una intención.
+
+- [ ] `grep -rn "Jwt:SecretKey\|Encryption:Key\|Encryption:IV\|ApiSettings:ApiKey" --include=*.json --include=*.yml .` no devuelve valores reales en archivos rastreados.
+- [ ] `grep -rn "consultarpass" clinichm-api clinichm-ui/src` → 0 coincidencias.
+- [ ] `grep -rn "X-API-KEY" clinichm-ui/src` → 0 coincidencias.
+- [ ] `grep -rn "localStorage.*token" clinichm-ui/src` → 0 coincidencias.
+- [ ] `grep -rn "\[Authorize" clinichm-api/Controllers` → cobertura por política (distinto de 0).
+- [ ] `dotnet build clinichm-api.sln` → 0 advertencias, 0 errores.
+- [ ] `dotnet test Tests/Tests.csproj` → 295 pruebas + las nuevas; solo fallan las 5 conocidas de §Fallos.
+- [ ] `npm run test` → verde.
+- [ ] `npx tsc -b` y `npm run lint` → sin errores.
+- [ ] `npm run build` → el bundle no contiene `X-API-KEY`, la API Key literal ni `localStorage.token`.
+- [ ] Los 12 escenarios de ADR-001 §12 pasan en verde.
+- [ ] Un clon limpio levanta API + MySQL con `docker compose up` sin archivos colocados a mano.
+- [ ] Ninguna respuesta del API incluye `password` ni un hash.
+
+---
+
+## Fallos conocidos de la línea base
+
+No pertenecen a esta etapa y **no deben investigarse aquí**:
+
+| Causa | Pruebas | Se corrige en |
+|---|---|---|
+| Ruta absoluta `C:\Clinichm-api\Mocks\Medicos_TestPlantilla.xlsx` | 2 | T1.3 |
+| `NullReferenceException` en `MovimientoCajaService.GetByIdAsync` | 3 | T1.1 |
+
+La línea base al iniciar es **290 / 295**. Cualquier otro fallo es una regresión de esta etapa.
+
+---
+
+## Specs
+
+### S1 — Secretos fuera del repositorio y rotados
+
+Ningún archivo rastreado contiene un secreto real. Las credenciales se resuelven por variables de
+entorno o gestor de secretos. Los valores comprometidos se rotan, con una excepción controlada:
+
+- Se rotan de inmediato: `Jwt:SecretKey`, `ApiSettings:ApiKey`, contraseñas de MySQL.
+- La clave y el IV de AES **se mueven a entorno sin cambiar de valor**: aún cifran las contraseñas
+  almacenadas. Se rotan en T0.4, cuando ya no exista ningún dato cifrado con ellos.
+- La rotación de la API Key se coordina con el frontend en el **mismo commit**, porque ambos lados
+  deben coincidir.
+
+### S2 — Despliegue reproducible desde un clon limpio
+
+Un clon del repositorio crea el esquema y arranca los contenedores sin copiar archivos fuera de Git.
+`Migrations/` y `appsettings.Production.json` (sin secretos) están versionados; la cadena de conexión
+llega por entorno.
+
+### S3 — Contraseñas no recuperables
+
+El valor almacenado es un hash BCrypt con `workFactor` 12 y prefijo `$2`. Dos usuarios con la misma
+contraseña producen hashes distintos. Ningún flujo descifra una contraseña en lectura.
+
+### S4 — `consultarpass` eliminado
+
+`GET /api/Usuario/consultarpass` deja de existir y ningún consumidor lo invoca. El reemplazo es un
+flujo de cambio de contraseña autenticado.
+
+### S5 — Autenticación y autorización en el servidor
+
+La sesión es una cookie `__Host-clinichm` con `HttpOnly`, `Secure=Always` en producción y
+`SameSite=Strict`, con expiración deslizante de 8 h y tope absoluto de 12 h. La autorización es
+`RequireAuthorization()` por defecto, con `[AllowAnonymous]` solo en login, salud y webhook. La
+decisión de rol se toma en el servidor; el rol del cliente es informativo.
+
+### S6 — El frontend no contiene credenciales
+
+`clinichm-ui` no envía `X-API-KEY`, no guarda el token en `localStorage` y no usa `jwt-decode`. La
+sesión se descubre con `GET /api/auth/me` y las peticiones usan `credentials: 'include'`.
+
+### S7 — Política de contraseña única en el servidor
+
+Mínimo 12 caracteres, máximo 128, sin restricción de juego de caracteres. El cliente no filtra ni
+trunca la entrada. El mensaje vigente `"Debe tener entre 6 y 12 caracteres"` se reemplaza por la
+regla del servidor.
+
+---
+
+## Tasks
+
+- [ ] **T0.0** — Andamiaje de pruebas de frontend · Habilita S6/S7 · `pendiente`
+- [ ] **T0.1** — Rotar secretos y sacarlos del repositorio · S1 · M-SEC-04 · `pendiente`
+- [ ] **T0.2** — Versionar migraciones y configuración por entorno · S2 · M-BE-08 · `pendiente`
+- [ ] **T0.3** — Despliegue same-origin · S6 · M-FE-06 · `pendiente`
+- [ ] **T0.4** — BCrypt, migración dual y política de contraseña · S3, S7 · M-BE-03, M-FE-08 · `pendiente`
+- [ ] **T0.5** — Eliminar `consultarpass` y su UI · S4 · M-BE-02 · `pendiente`
+- [ ] **T0.6** — Cookie de sesión, políticas y autorización por defecto · S5 · M-BE-01, M-BE-05, M-BE-16 · `pendiente`
+- [ ] **T0.7** — Sesión y errores en el frontend · S6 · M-FE-09, M-FE-05 · `pendiente`
+- [ ] **T0.8** — Suite de aceptación ADR-001 §12 · S5 · `pendiente`
+
+### T0.0 — Andamiaje de pruebas de frontend
+
+- **Spec:** habilita S6 y S7 · **Hallazgo:** M-FE-01 (parcial) · **Riesgo:** ítem 5 (entrega)
+- **Superficie:** `clinichm-ui/package.json`, `clinichm-ui/vite.config.ts`, `clinichm-ui/tsconfig.app.json`, `clinichm-ui/src/test/setup.ts`, `clinichm-ui/src/**/*.test.tsx`
+- **Pasos:** instalar `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event` y `jsdom`; agregar el bloque `test` en `vite.config.ts` con `environment: 'jsdom'` y `setupFiles`; agregar el script `"test": "vitest run"`. Escribir tres pruebas de humo: `PrivateRoute` sin sesión redirige, `apiService` incluye `credentials`, `AuthProvider` arranca sin token.
+- **RED:** `npm run test` debe fallar antes de crear el bloque de configuración.
+- **Verificación:** `npm run test` · `npx tsc -b` · `npm run lint`
+- **Hecho cuando:** el runner ejecuta las tres pruebas de humo en verde.
+
+### T0.1 — Rotar secretos y sacarlos del repositorio
+
+- **Spec:** S1 · **Hallazgo:** M-SEC-04 · **Riesgo:** ítem 2 (credenciales)
+- **Superficie:** `clinichm-api/conf/appsettings.Development.json`, `clinichm-api/conf/appsettings.json`, `clinichm-api/docker-compose.yml`, `.devcontainer/docker-compose.yml`, `clinichm-ui/.env`, `clinichm-ui/.env.example`, `clinichm-ui/src/api/config.ts`, `.gitignore`
+- **Pasos:** rotar `Jwt:SecretKey`, `ApiSettings:ApiKey` y las contraseñas de MySQL; mover todos los valores a variables de entorno (`Jwt__SecretKey`, `ApiSettings__ApiKey`, `Encryption__Key`, `Encryption__IV`, `ConnectionStrings__DefaultConnection`). Mover `Encryption__Key`/`Encryption__IV` **sin cambiar su valor** (ver S1). Quitar el literal de `config.ts` y dejar solo la lectura de entorno. Versionar `.env.example` con marcadores, nunca valores.
+- **RED:** script `clinichm-api/Scripts/check-secrets.ps1` que falla si un archivo rastreado contiene un valor con forma de secreto; agregarlo como verificación previa al commit.
+- **Verificación:** `dotnet build clinichm-api.sln` · `dotnet test Tests/Tests.csproj` · `npm run test` · `npm run build`
+- **Hecho cuando:** el script no encuentra secretos y la aplicación arranca con variables de entorno.
+
+### T0.2 — Versionar migraciones y configuración por entorno
+
+- **Spec:** S2 · **Hallazgo:** M-BE-08 · **Riesgo:** ítem 5 (entrega)
+- **Superficie:** `.gitignore`, `clinichm-api/.dockerignore`, `clinichm-api/Migrations/**`, `clinichm-api/conf/appsettings.Production.json`, `clinichm-api/docker-compose.yml`, `clinichm-api/Dockerfile`, `clinichm-api/README.md`
+- **Pasos:** quitar `Migrations/` de `.gitignore` y `.dockerignore`; versionar `appsettings.Production.json` sin secretos; inyectar `ConnectionStrings__DefaultConnection` por compose; aplicar migraciones en el arranque o en el `entrypoint`; documentar el bootstrap de base de datos.
+- **RED:** en un directorio temporal fuera del worktree, clonar el repo, `docker compose up` y esperar `GET /api/health` con 200. Debe fallar antes del cambio.
+- **Verificación:** el mismo procedimiento en limpio · `dotnet ef migrations list`
+- **Hecho cuando:** un clon limpio crea el esquema y arranca sin archivos manuales.
+
+### T0.3 — Despliegue same-origin
+
+- **Spec:** S6 · **Hallazgo:** M-FE-06 · **Riesgo:** ítem 5 (entrega)
+- **Superficie:** `clinichm-ui/nginx.conf`, `clinichm-ui/.env`, `clinichm-ui/.env.example`, `clinichm-ui/src/api/config.ts`, `clinichm-ui/src/api/endpoints.ts`, `clinichm-ui/vite.config.ts`, `clinichm-api/Program.cs`, `clinichm-api/docker-compose.yml`, `clinichm-ui/docker-compose.yml`
+- **Pasos:** `VITE_API_BASE_URL=/`; en `nginx.conf`, `location /api/ { proxy_pass http://clinichm-api:80/; }` con `X-Forwarded-Proto` y `X-Forwarded-For`; en la API, `UseForwardedHeaders` y no forzar `UseHttpsRedirection` cuando el TLS lo termina el proxy. En `endpoints.ts`, construir rutas contra `window.location.origin` o usar rutas relativas, porque `new URL('api/Medicos', '/')` lanza `TypeError: Invalid URL`.
+- **RED:** prueba que verifica que la URL base se resuelve a un origen absoluto aunque `VITE_API_BASE_URL` sea `/`.
+- **Verificación:** `npm run test` · `npm run build` · `docker compose up` y comprobar que la petición sale al mismo origen.
+- **Hecho cuando:** la UI servida por nginx llama a `/api/...` en el mismo origen, sin CORS.
+
+### T0.4 — BCrypt, migración dual y política de contraseña
+
+- **Spec:** S3, S7 · **Hallazgo:** M-BE-03, M-FE-08 · **Riesgo:** ítem 1 (datos) e ítem 2 (seguridad)
+- **Superficie:** `clinichm-api/Models/Usuario.cs`, `clinichm-api/Data/AppDbContext.cs`, `clinichm-api/Migrations/**`, `clinichm-api/Services/Implements/UsuarioServices.cs`, `clinichm-api/Controllers/UsuarioController.cs`, `clinichm-api/Scripts/**`, `clinichm-ui/src/components/Login/LoginForm.tsx`
+- **Pasos:** agregar `PasswordHash` (`varchar(100)`, prefijo `$2`); login dual (si empieza con `$2` → `BCrypt.Verify`, si no → descifrar, comparar y rehashear); `workFactor: 12`; borrar la verificación comentada `// || !BCrypt.Net.BCrypt.Verify(...)`; validar 12–128 sin filtro de caracteres en el servidor; quitar `maxLength={12}` y el filtro `[a-zA-Z0-9!@#$%]` del cliente; al final, rotar la clave AES y eliminar `EncryptionHelper` del flujo de autenticación.
+- **RED:** (a) dos usuarios con la misma contraseña producen hashes distintos; (b) el valor almacenado empieza con `$2`; (c) una contraseña de 11 caracteres es rechazada por el servidor; (d) una de 12 con `-` y `_` es aceptada.
+- **Verificación:** `dotnet test Tests/Tests.csproj` · `npm run test` · conteo antes/después de usuarios migrados.
+- **Hecho cuando:** ningún `Password` es recuperable y no queda ninguna rama legacy.
+
+### T0.5 — Eliminar `consultarpass` y su UI
+
+- **Spec:** S4 · **Hallazgo:** M-BE-02 · **Riesgo:** ítem 2 (seguridad)
+- **Superficie:** `clinichm-api/Controllers/UsuarioController.cs`, `clinichm-api/Services/Implements/UsuarioServices.cs`, `clinichm-ui/src/api/endpoints.ts`, `clinichm-ui/src/services/usuariosService.ts`, `clinichm-ui/src/components/Usuarios/EditarUsuario.tsx`, `clinichm-ui/src/components/Usuarios/PerfilUsuario.tsx`
+- **Pasos:** eliminar la acción `consultarpass` y el método de servicio que descifra; eliminar `USUARIO_CONSULTAR_PASS` y `ObtenerPasswordUsuario`; en los formularios, mostrar `••••••` y una acción "Cambiar contraseña" que use el endpoint de T0.6.
+- **RED:** petición a `GET /api/Usuario/consultarpass` → 404; `grep` sin coincidencias.
+- **Verificación:** `dotnet test Tests/Tests.csproj` · `npm run test` · `npm run build` · los `grep` del criterio de salida.
+- **Hecho cuando:** no existe forma de leer una contraseña desde el API.
+
+### T0.6 — Cookie de sesión, políticas y autorización por defecto
+
+- **Spec:** S5 · **Hallazgo:** M-BE-01, M-BE-05, M-BE-16 · **Riesgo:** ítem 2 (seguridad) e ítem 3 (contrato)
+- **Superficie:** `clinichm-api/Program.cs`, `clinichm-api/Controllers/AuthController.cs` (nuevo), `clinichm-api/Models/Usuario.cs`, `clinichm-api/Migrations/**`, `clinichm-api/Utils/ApiKeyFilter.cs` (eliminar), `clinichm-api/Middleware/AuthenticationMiddleware.cs` (eliminar), `clinichm-api/conf/AuthRole.json` (eliminar), `clinichm-api/Tests/Integration/**`
+- **Pasos:** `AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(...)` con las propiedades de ADR-001 §9.2; `AddAuthorization` con las ocho políticas de §9.3; `MapControllers().RequireAuthorization()`; `[AllowAnonymous]` en login, `GET /api/health` y `/api/webhook`; `SecurityStamp` y `Activo` en `Usuario`; `OnValidatePrincipal` con caché de 60 s; endpoints `/api/auth/login`, `/logout`, `/me`, `/change-password`, `/users/{id}/reset-password`; eliminar `ApiKeyFilter`, `AuthenticationMiddleware` y `AuthRole.json` (esto cierra también M-BE-16, la comparación no constante de la key); si algún consumidor externo obliga a conservar la key, sustituir `key != _apiKey` por `CryptographicOperations.FixedTimeEquals`; corregir `DateTime.Now` por `DateTime.UtcNow`. Crear el fixture `WebApplicationFactory<Program>` en `Tests/Integration/`.
+- **RED:** sin cookie → 401 en `GET /api/Pacientes`; login válido → `Set-Cookie` con `HttpOnly`, `Secure` y `SameSite=Strict`; rol Caja contra `Users.Manage` → 403; logout y reutilización → 401.
+- **Verificación:** `dotnet test Tests/Tests.csproj`
+- **Hecho cuando:** no existe ningún endpoint de negocio accesible sin sesión.
+
+### T0.7 — Sesión y errores en el frontend
+
+- **Spec:** S6 · **Hallazgo:** M-FE-09, M-FE-05 · **Riesgo:** ítem 2 (seguridad)
+- **Superficie:** `clinichm-ui/src/utils/authProvider.tsx`, `clinichm-ui/src/api/apiService.ts`, `clinichm-ui/src/api/endpoints.ts`, `clinichm-ui/src/components/Login/LoginForm.tsx`, `clinichm-ui/src/App.tsx`, `clinichm-ui/package.json`
+- **Pasos:** bootstrap con `GET /api/auth/me`; eliminar `localStorage["token"]`, `jwt-decode` y los temporizadores que llaman `logoutUsuario(user!.usuarioId)`; `credentials: 'include'` en `apiService`; manejo central de 401/403; `PrivateRoute` consume `permissions` del `/me`; el login muestra un error genérico, sin filtrar ni truncar la contraseña.
+- **RED:** (a) sin cookie, `/me` deja la app sin sesión; (b) con `/me` mockeado, se hidrata el usuario; (c) `logout` no lanza `TypeError` con `user` nulo; (d) el formulario acepta una contraseña con `-`.
+- **Verificación:** `npm run test` · `npx tsc -b` · `npm run lint` · `npm run build`
+- **Hecho cuando:** la sesión se recupera por cookie y el bundle no contiene token ni API Key.
+
+### T0.8 — Suite de aceptación ADR-001 §12
+
+- **Spec:** S5 · **Riesgo:** ítem 2 (seguridad)
+- **Superficie:** `clinichm-api/Tests/Integration/**`
+- **Pasos:** implementar los 12 escenarios de ADR-001 §12; agregar las verificaciones estáticas de §12 como pruebas o script.
+- **RED:** cada escenario debe fallar antes de la implementación correspondiente; se ejecutan al final como cierre.
+- **Verificación:** `dotnet test Tests/Tests.csproj` con los 12 escenarios en verde.
+- **Hecho cuando:** el criterio de salida de la etapa se cumple completo y está registrado en §Log.
+
+---
+
+## Log
+
+- **L1** — 2026-12-03, petición del usuario, verbatim:
+
+  > manejemos las mejoras con metodologia ODD.
+  > Prepara todos los documentos necesarios para comenzar en relacion a los documentos de mejoras creadas dividiendo por etapas segun su severidad.
+  > - Actualiza los readme existentes en clinichm-api/ y clinic-ui/ segun corresponda.
+  > - Trabaja con ramas diferentes, segun corresponda.
+
+- **L2** — 2026-12-03: documento creado a partir de `docs/mejoras.md` y ADR-001. Sin trabajo de
+  implementación iniciado. El arrastre de M-BE-05, M-BE-08, M-BE-16, M-FE-05, M-FE-06, M-FE-08 y
+  M-FE-09 a esta etapa está justificado en [`odd/README.md` §2.1](../README.md#21-cierre-por-dependencia).
+- **L3** — 2026-12-03: se detectó que rotar la clave AES en T0.1 impediría descifrar las contraseñas
+  existentes en T0.4. Se corrigió el orden: en T0.1 la clave se mueve de ubicación sin cambiar de
+  valor; la rotación ocurre al final de T0.4.

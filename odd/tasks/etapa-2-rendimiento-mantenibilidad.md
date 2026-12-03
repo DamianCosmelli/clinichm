@@ -1,0 +1,217 @@
+# Etapa 2 — Rendimiento y mantenibilidad (Medio)
+
+| Campo | Valor |
+|---|---|
+| Rama | `improve/etapa-2-medio` (+ sub-ramas `-be` / `-fe` si el paralelismo lo justifica) |
+| Base | rama que contiene `odd/` |
+| Severidad | Medio |
+| Documentos fuente | [`docs/mejoras.md`](../../docs/mejoras.md) · [`ADR-001`](../../docs/adr/ADR-001-autenticacion-y-autorizacion.md) |
+| Depende de | Etapas 0 y 1 |
+| Estado | `planificado` |
+
+---
+
+## Objetivo
+
+Poner techo al crecimiento de los listados y del bundle, cerrar las fugas de información interna,
+reducir la duplicación del cliente HTTP y descomponer los componentes que hoy concentran la lógica.
+
+Esta es la primera etapa que **no** es bloqueante para la seguridad y admite paralelismo entre
+backend y frontend.
+
+---
+
+## Criterio de salida
+
+- [ ] Los listados grandes aceptan `page`/`pageSize` y devuelven `{ items, total }`.
+- [ ] No queda ningún `.Result` ni `.Wait()` en el código de producción.
+- [ ] Una respuesta 500 no incluye `ex.Message` ni `InnerException`; incluye un `traceId`.
+- [ ] `POST /api/auth/login` responde 429 al superar el límite de intentos.
+- [ ] CORS no usa `*` en ningún entorno; si la UI y el API comparten origen, el middleware se elimina.
+- [ ] `GET /api/health` devuelve un objeto JSON, no un string serializado.
+- [ ] Swagger permite iniciar sesión y probar un endpoint protegido.
+- [ ] La aplicación arranca desde cualquier `cwd`.
+- [ ] `npm run build` no aumenta de tamaño respecto del cierre de la Etapa 1.
+- [ ] Los cinco componentes más grandes delegan su lógica en hooks y quedan por debajo de 400 líneas.
+
+---
+
+## Fallos conocidos de la línea base
+
+Ninguno: la Etapa 1 dejó la suite en verde. Cualquier fallo es una regresión.
+
+---
+
+## Specs
+
+### S1 — Listados paginados y proyectados
+
+`GetAllAsync` deja de materializar la tabla completa en los recursos que crecen sin techo
+(`Pacientes`, `Turnos`, `MovimientosCaja`, `AuditStock`). Cada listado acepta `page`, `pageSize` y
+filtros del servidor, y proyecta a DTO en la consulta.
+
+### S2 — Escrituras atómicas
+
+`Repository<T>` no ejecuta `SaveChanges` por operación. Los flujos que tocan más de un repositorio
+(cobro + movimiento + auditoría) se confirman o revierten como un conjunto.
+
+### S3 — Errores sin detalle interno
+
+Una respuesta 500 devuelve `{ code, message, traceId }`. El detalle vive solo en el log, correlacionado
+por `traceId`.
+
+### S4 — Login con límite de intentos
+
+`POST /api/auth/login` limita por IP y por usuario. Al exceder, responde 429 (y 423 si se habilita el
+bloqueo temporal).
+
+### S5 — Origen acotado
+
+No existe `AllowedOrigins: ["*"]`. Tras el despliegue same-origin de la Etapa 0, la UI y el API
+comparten origen y CORS deja de ser necesario; si se conserva para consumidores externos, usa una
+lista explícita con `AllowCredentials`.
+
+### S6 — Salud y documentación coherentes
+
+`/api/health` devuelve un objeto. Swagger declara el esquema de sesión vigente (cookie) y permite
+probar endpoints protegidos.
+
+### S7 — Configuración estándar
+
+La aplicación no depende de `Directory.GetCurrentDirectory() + "/conf"` ni de `Sources.Clear()`.
+`conf/` se reduce a configuración de dominio (`AuthRole.json` ya no existe) y el resto usa
+`appsettings.{Environment}.json` en el content root.
+
+### S8 — Un cliente HTTP tipado
+
+Existe una función `request<T>(path, options)` que centraliza headers, parseo, `ApiError`,
+`AbortSignal` y manejo de 401/403. Los 28 servicios quedan como declaraciones de endpoints.
+
+### S9 — Una librería por problema
+
+Una sola librería de gráficos y una sola de fechas.
+
+### S10 — Componentes descompuestos
+
+Los componentes de 400–700 líneas extraen su lógica a hooks y separan contenedor de presentación.
+
+---
+
+## Tasks
+
+- [ ] **T2.1** — Paginación y proyección de listados · S1 · M-BE-10 · `pendiente`
+- [ ] **T2.2** — Unidad de trabajo y transacciones · S2 · M-BE-11 · `pendiente`
+- [ ] **T2.3** — Errores 500 sin detalle interno · S3 · M-BE-12 · `pendiente`
+- [ ] **T2.4** — Rate limiting en login · S4 · M-BE-13 · `pendiente`
+- [ ] **T2.5** — CORS acotado o eliminado · S5 · M-BE-14 · `pendiente`
+- [ ] **T2.6** — Health check y Swagger coherentes · S6 · M-BE-17, M-BE-18 · `pendiente`
+- [ ] **T2.7** — Configuración estándar · S7 · M-BE-19 · `pendiente`
+- [ ] **T2.8** — Cliente HTTP tipado · S8 · M-FE-07 · `pendiente`
+- [ ] **T2.9** — Deduplicar librerías · S9 · M-FE-10 · `pendiente`
+- [ ] **T2.10** — Descomponer componentes monolíticos · S10 · M-FE-11 · `pendiente`
+
+### T2.1 — Paginación y proyección de listados
+
+- **Spec:** S1 · **Hallazgo:** M-BE-10 · **Riesgo:** ítem 3 (contrato de listados consumido por la UI)
+- **Superficie:** `clinichm-api/Repositories/Repository.cs`, `clinichm-api/Repositories/*.cs`, `clinichm-api/Controllers/**`, `clinichm-api/DTOs/**`, `clinichm-ui/src/services/**`, `clinichm-ui/src/hooks/**`
+- **Pasos:** agregar `PagedResult<T>` (`items`, `total`, `page`, `pageSize`); filtros y `Skip`/`Take` en la consulta; `Select` a DTO para no traer columnas innecesarias; adaptar los consumidores del frontend en el mismo slice para no romper la pantalla.
+- **RED:** `GET api/Pacientes?page=2&pageSize=10` devuelve 10 ítems y el `total` correcto; sin parámetros, mantiene el contrato anterior durante una release.
+- **Verificación:** `dotnet test clinichm-api.sln` · `npm run test` · `npm run build`
+- **Hecho cuando:** ningún listado de tabla grande materializa la tabla completa.
+
+### T2.2 — Unidad de trabajo y transacciones
+
+- **Spec:** S2 · **Hallazgo:** M-BE-11 · **Riesgo:** ítem 1 (datos) e ítem 4 (concurrencia)
+- **Superficie:** `clinichm-api/Repositories/Repository.cs`, `clinichm-api/Repositories/*.cs`, `clinichm-api/Services/Implements/**`, `clinichm-api/Data/AppDbContext.cs`
+- **Pasos:** quitar `SaveChangesAsync` de `AddAsync`/`UpdateAsync`/`DeleteAsync`; exponer `SaveChangesAsync` en el contexto o en una unidad de trabajo; envolver los flujos compuestos en `IDbContextTransaction`.
+- **RED:** si el segundo repositorio falla, el primero no persiste (prueba con contexto en memoria y fallo simulado).
+- **Verificación:** `dotnet test clinichm-api.sln`
+- **Hecho cuando:** no existe escritura parcial en un flujo de dos o más repositorios.
+
+### T2.3 — Errores 500 sin detalle interno
+
+- **Spec:** S3 · **Hallazgo:** M-BE-12 · **Riesgo:** ítem 2 (seguridad)
+- **Superficie:** `clinichm-api/Middleware/ExceptionMiddleware.cs`, `clinichm-api/Utils/NotFoundFilter.cs`, `clinichm-api/Utils/BadRequestFilter.cs`
+- **Pasos:** responder `{ code, message, traceId }`; registrar el detalle en Serilog con el mismo `traceId`; eliminar la duplicación de normalización entre middleware y filtros.
+- **RED:** una excepción de servicio no expone el mensaje interno en la respuesta.
+- **Verificación:** `dotnet test clinichm-api.sln`
+- **Hecho cuando:** ninguna respuesta contiene nombres de tabla, columnas ni mensajes de MySQL.
+
+### T2.4 — Rate limiting en login
+
+- **Spec:** S4 · **Hallazgo:** M-BE-13 · **Riesgo:** ítem 2 (seguridad)
+- **Superficie:** `clinichm-api/Program.cs`, `clinichm-api/Controllers/AuthController.cs`
+- **Pasos:** `AddRateLimiter` con política fija por IP y por usuario; 5 intentos/minuto; 429 al exceder; auditoría de intentos fallidos en `UsuarioAudit`; bloqueo temporal opcional con `FailedLoginCount`/`LockoutEnd`.
+- **RED:** seis intentos seguidos → el sexto devuelve 429.
+- **Verificación:** `dotnet test clinichm-api.sln`
+- **Hecho cuando:** la fuerza bruta deja de ser ilimitada.
+
+### T2.5 — CORS acotado o eliminado
+
+- **Spec:** S5 · **Hallazgo:** M-BE-14 · **Riesgo:** ítem 2 (seguridad)
+- **Superficie:** `clinichm-api/Program.cs`, `clinichm-api/conf/appsettings.Development.json`, `clinichm-api/conf/appsettings.Production.json`
+- **Pasos:** eliminar `AllowedOrigins: ["*"]`; si tras T0.3 no hay consumidores externos, retirar `UseCors`; en caso contrario, listar orígenes explícitos con `AllowCredentials`.
+- **RED:** un origen no listado no recibe cabeceras CORS.
+- **Verificación:** `dotnet test clinichm-api.sln` · prueba manual desde un origen distinto.
+- **Hecho cuando:** ningún entorno usa comodín.
+
+### T2.6 — Health check y Swagger coherentes
+
+- **Spec:** S6 · **Hallazgo:** M-BE-17, M-BE-18 · **Riesgo:** ninguno
+- **Superficie:** `clinichm-api/Controllers/HealthCheckController.cs`, `clinichm-api/Program.cs`
+- **Pasos:** devolver `StatusCode(code, response)` con el objeto anónimo, sin serializar a string; declarar en Swagger el esquema de cookie (`ApiKey` en cookie o `OpenApiSecurityScheme` tipo `ApiKey` con `In = Cookie`) y el endpoint de login.
+- **RED:** `GET /api/health` deserializa a un objeto con `status` y chequeos; Swagger muestra el esquema.
+- **Verificación:** `dotnet test clinichm-api.sln` · abrir `/swagger` y ejecutar login + endpoint protegido.
+- **Hecho cuando:** el contrato de salud es un objeto y Swagger permite probar un endpoint autenticado.
+
+### T2.7 — Configuración estándar
+
+- **Spec:** S7 · **Hallazgo:** M-BE-19 · **Riesgo:** ítem 5 (entorno)
+- **Superficie:** `clinichm-api/Program.cs`, `clinichm-api/conf/**`, `clinichm-api/clinichm-api.csproj`, `clinichm-api/README.md`
+- **Pasos:** quitar `Sources.Clear()` y el base path fijo; mover `conf/appsettings*.json` a la raíz del proyecto; conservar solo configuración de dominio; verificar `UserSecrets` en desarrollo.
+- **RED:** `dotnet run` desde un directorio distinto del proyecto arranca y lee la configuración.
+- **Verificación:** `dotnet test clinichm-api.sln` · arranque desde dos `cwd` distintos.
+- **Hecho cuando:** el arranque no depende del directorio de trabajo.
+
+### T2.8 — Cliente HTTP tipado
+
+- **Spec:** S8 · **Hallazgo:** M-FE-07 · **Riesgo:** ninguno
+- **Superficie:** `clinichm-ui/src/api/apiService.ts`, `clinichm-ui/src/services/**`, `clinichm-ui/src/api/endpoints.ts`
+- **Pasos:** implementar `request<T>(path, options)` con headers, parseo, `ApiError`, `AbortSignal` y manejo de 401/403; migrar los 28 servicios de forma incremental; unificar el contrato de error (`loginUsuario` ya no devuelve `''`, `cambiarPassUsuario` ya no devuelve `boolean`).
+- **RED:** una prueba por servicio migrado que verifica que un 404 lanza `ApiError` con `status`.
+- **Verificación:** `npm run test` · `npx tsc -b` · `npm run lint`
+- **Hecho cuando:** no queda ningún `try/catch + if (!res.ok) throw` repetido.
+
+### T2.9 — Deduplicar librerías
+
+- **Spec:** S9 · **Hallazgo:** M-FE-10 · **Riesgo:** ninguno
+- **Superficie:** `clinichm-ui/package.json`, `clinichm-ui/src/pages/Reportes/**`, `clinichm-ui/src/utils/**`
+- **Pasos:** elegir una librería de gráficos (Recharts o Chart.js) y una de fechas (`date-fns` o `dayjs`); migrar de forma incremental; medir el bundle antes y después.
+- **RED:** `npm ls` sin duplicados; el build no aumenta.
+- **Verificación:** `npm run test` · `npm run build`
+- **Hecho cuando:** no hay dos librerías para el mismo problema.
+
+### T2.10 — Descomponer componentes monolíticos
+
+- **Spec:** S10 · **Hallazgo:** M-FE-11 · **Riesgo:** ninguno
+- **Superficie:** `clinichm-ui/src/components/Caja/ContenedorDatosCaja.tsx`, `clinichm-ui/src/components/Turnos/FormularioNuevoTurno.tsx`, `clinichm-ui/src/components/Turnos/TurnosPorEstado.tsx`, `clinichm-ui/src/pages/Caja.tsx`, `clinichm-ui/src/components/Recepcion/FormularioRecepcion.tsx`
+- **Pasos:** extraer lógica a hooks (`useCaja`, `useFormularioTurno`); separar contenedor de presentación; reducir `useEffect` encadenados; cubrir el comportamiento extraído con pruebas antes de mover.
+- **RED:** una prueba del hook extraído que falla antes de la extracción.
+- **Verificación:** `npm run test` · `npx tsc -b` · `npm run lint`
+- **Hecho cuando:** los cinco archivos quedan por debajo de 400 líneas sin cambio de comportamiento observable.
+
+---
+
+## Log
+
+- **L1** — 2026-12-03, petición del usuario, verbatim:
+
+  > manejemos las mejoras con metodologia ODD.
+  > Prepara todos los documentos necesarios para comenzar en relacion a los documentos de mejoras creadas dividiendo por etapas segun su severidad.
+  > - Actualiza los readme existentes en clinichm-api/ y clinic-ui/ segun corresponda.
+  > - Trabaja con ramas diferentes, segun corresponda.
+
+- **L2** — 2026-12-03: documento creado a partir de `docs/mejoras.md`. M-BE-15 y M-BE-16 se
+  resolvieron antes, en T1.2 y T0.6 respectivamente, porque su código desaparece en esas tareas.
+- **L3** — 2026-12-03: M-BE-14 queda mayormente resuelto por el despliegue same-origin de T0.3; esta
+  etapa solo retira el comodín y el middleware si ya no son necesarios.
