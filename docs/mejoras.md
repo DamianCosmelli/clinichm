@@ -1,0 +1,809 @@
+# Puntos de mejora — Backend y Frontend
+
+Análisis de mejoras sobre `clinichm-api` (.NET 8) y `clinichm-ui` (React 19).
+Cada hallazgo está **verificado en código o reproducido por un comando**, con referencia `archivo:línea`.
+
+> Base analizada: rama `Refactor`, commit `6a8d690` (== `origin/develop`), 2026-12-02.
+
+---
+
+## Resumen ejecutivo
+
+Cinco problemas concentran el riesgo real del sistema:
+
+1. **El API está abierto a cualquiera que tenga la API Key, y esa key viaja dentro del bundle del frontend.** No hay un solo `[Authorize]` y la matriz de roles del backend está vacía. *(M-BE-01)*
+2. **Existe un endpoint que devuelve la contraseña desencriptada** de cualquier usuario. *(M-BE-02)*
+3. **Las contraseñas no se hashean**: se cifran con AES y IV fijo, es decir, son recuperables y deterministas. *(M-BE-03)*
+4. **Secretos de producción versionados en el repositorio** (JWT, clave AES, API key, usuarios de MySQL). *(M-SEC-04)*
+5. **El JWT se emite pero nunca se exige ni se envía**, por lo que la autenticación del servidor es decorativa. *(M-BE-05)*
+
+El resto es deuda técnica manejable: 5 tests en rojo con causas claras, un `NullReferenceException`
+real, despliegue no reproducible, bundle de 3,16 MB con React duplicado y ausencia total de pruebas
+de frontend.
+
+### Fortalezas a preservar
+
+- `dotnet build` limpio: **0 warnings, 0 errores**.
+- **295 pruebas** de backend con buena cobertura por servicio y controlador.
+- `tsc -b` y `eslint` del frontend pasan sin errores.
+- Separación Controller → Service → Repository consistente y DTOs en todas las fronteras.
+- Migración inicial, health checks, Serilog, Swagger y Docker ya resueltos.
+
+---
+
+## Cómo leer este documento
+
+| Campo | Significado |
+|---|---|
+| **Severidad** | Crítico = riesgo de seguridad/datos · Alto = defecto funcional o de entrega · Medio = deuda que ya duele · Bajo = pulido |
+| **Esfuerzo** | S ≤ 1 día · M ≤ 1 semana · L > 1 semana |
+| **Evidencia** | `archivo:línea` verificada o comando reproducible |
+
+### Índice
+
+| ID | Severidad | Ámbito | Tema |
+|---|---|---|---|
+| M-BE-01 | Crítico | Ambos | Autorización real inexistente (API Key pública) |
+| M-BE-02 | Crítico | Backend | Endpoint que expone contraseñas en claro |
+| M-BE-03 | Crítico | Backend | Contraseñas con cifrado reversible |
+| M-SEC-04 | Crítico | Ambos | Secretos versionados |
+| M-BE-05 | Alto | Ambos | JWT emitido pero no usado |
+| M-BE-06 | Alto | Backend | `NullReferenceException` + sync-over-async |
+| M-BE-07 | Alto | Backend | Import masivo por reflexión sin controles |
+| M-BE-08 | Alto | Backend | Despliegue no reproducible |
+| M-BE-09 | Alto | Backend | Proyecto de tests dentro del proyecto API |
+| M-FE-01 | Alto | Frontend | Sin pruebas ni CI |
+| M-FE-02 | Alto | Frontend | Bundle único de 3,16 MB y React duplicado |
+| M-FE-03 | Alto | Frontend | Errores invisibles: 203 `console.*`, sin `ErrorBoundary` |
+| M-FE-04 | Alto | Frontend | N+1 en carga de auditorías |
+| M-BE-10 | Medio | Backend | Sin paginación en listados |
+| M-BE-11 | Medio | Backend | Sin unidad de trabajo |
+| M-BE-12 | Medio | Backend | Fuga de detalles internos en errores 500 |
+| M-BE-13 | Medio | Backend | Login sin rate limiting |
+| M-BE-14 | Medio | Backend | CORS abierto |
+| M-BE-15 | Medio | Backend | `new ExcelServices(...)` rompe DI |
+| M-BE-16 | Medio | Backend | Comparación de API Key no constante |
+| M-BE-17 | Medio | Backend | Health check doblemente serializado |
+| M-BE-18 | Medio | Backend | Swagger sin esquema JWT |
+| M-BE-19 | Medio | Backend | Configuración frágil (`Sources.Clear` + `conf/`) |
+| M-BE-20 | Medio | Backend | Tests no portables (ruta absoluta) |
+| M-FE-05 | Medio | Frontend | `logout` puede lanzar `TypeError` al expirar |
+| M-FE-06 | Medio | Frontend | `apiBaseUrl` por defecto inválido |
+| M-FE-07 | Medio | Frontend | Duplicación del patrón `fetch` |
+| M-FE-08 | Medio | Frontend | Política de contraseña inconsistente |
+| M-FE-09 | Medio | Frontend | Token en `localStorage` sin refresh |
+| M-FE-10 | Medio | Frontend | Librerías duplicadas (gráficos y fechas) |
+| M-FE-11 | Medio | Frontend | Componentes de 400–700 líneas |
+| M-FE-12 | Medio | Frontend | `@material-tailwind/react` incompatible con React 19 |
+| M-BE-21 | Bajo | Backend | READMEs desactualizados |
+| M-BE-22 | Bajo | Backend | Mensajes y typos inconsistentes |
+| M-BE-23 | Bajo | Backend | Puertos y MySQL expuestos en compose |
+| M-BE-24 | Bajo | Backend | `TimeZoneInfo.ClearCachedData()` global |
+| M-FE-13 | Bajo | Frontend | Assets sin optimizar |
+| M-FE-14 | Bajo | Frontend | Estados de carga/vacío heterogéneos |
+
+---
+
+# Crítico
+
+## M-BE-01 — La autorización real no existe; la API Key es pública
+
+**Evidencia**
+- `grep "[Authorize" Controllers/*.cs` → **0 coincidencias** en los 25 controladores.
+- `Utils/ApiKeyFilter.cs:22-31`: exige `X-API-KEY` en todos los endpoints y la compara con `ApiSettings:ApiKey`.
+- `conf/AuthRole.json`: solo declara `RolController`, `SucursalesController` y `UsuarioController`, todos con objetos vacíos → `Middleware/AuthenticationMiddleware.cs:33-46` nunca bloquea.
+- `clinichm-ui/src/api/config.ts:3`: la API Key tiene **valor literal hardcodeado** como fallback.
+- `clinichm-ui/.env.example`: la misma key, versionada.
+- El rol se aplica solo en el cliente: `App.tsx:60-68` (`PrivateRoute`).
+
+**Impacto**
+Cualquiera que abra el bundle descubre la API Key y puede ejecutar los 135 endpoints:
+leer y modificar pacientes, turnos, caja, stock y usuarios. El login y el rol no protegen la API.
+
+**Propuesta**
+1. Rotar la API Key y dejar de enviarla al cliente (el backend no la necesita si hay JWT).
+2. Exigir JWT por defecto: `builder.Services.AddAuthorization();` + `[Authorize]` global con
+   `options.Filters.Add(new AuthorizeFilter())` o `app.MapControllers().RequireAuthorization()`,
+   dejando `[AllowAnonymous]` solo en `login`, `health` y `webhook`.
+3. Enviar `Authorization: Bearer <token>` desde `apiService`.
+4. Reemplazar `AuthRole.json` por políticas por rol (`[Authorize(Roles = "Admin")]`) o por
+   policies nombradas; si se conserva el archivo, poblarlo y cubrirlo con tests.
+5. Añadir un test de integración que verifique 401 sin token y 403 con rol insuficiente.
+
+**Esfuerzo** M · **Riesgo de no hacerlo** Muy alto
+
+---
+
+## M-BE-02 — `consultarpass` devuelve contraseñas en texto claro
+
+**Evidencia**
+- `Controllers/UsuarioController.cs:63-80` → `GET api/Usuario/consultarpass?id=|username=`.
+- `Services/Implements/UsuarioServices.cs` (`GetByIdOrUsernameAsync`) → `EncryptionHelper.Decrypt(usuario.Password!)`.
+- Consumido por `clinichm-ui/src/services/usuariosService.ts` (`ObtenerPasswordUsuario`).
+
+**Impacto**
+Con la API Key (M-BE-01) se obtiene la contraseña de cualquier usuario, incluido `Admin`.
+Es una exfiltración de credenciales por diseño.
+
+**Propuesta**
+Eliminar el endpoint y su uso en el frontend. Si hay un caso de negocio (p. ej. soporte),
+sustituirlo por un flujo de *reset* con token de un solo uso, expiración y auditoría.
+
+**Esfuerzo** S · **Riesgo de no hacerlo** Muy alto
+
+---
+
+## M-BE-03 — Contraseñas con cifrado reversible y IV fijo
+
+**Evidencia**
+- `Utils/EncryptionHelper.cs` cifra/descifra con AES y `IV` tomado de configuración (fijo para todos los registros).
+- `Services/Implements/UsuarioServices.cs`: `Encrypt` al crear/actualizar; `Decrypt` para comparar en login.
+- `Controllers/UsuarioController.cs:91`: `// || !BCrypt.Net.BCrypt.Verify(...)` → verificación por hash **comentada**.
+- `Program.cs:163` inicializa el helper con `conf/appsettings.Development.json` (`Encryption:Key`, `Encryption:IV`).
+
+**Impacto**
+- El hash de dos contraseñas iguales es idéntico (IV fijo) → permite comparar usuarios por hash.
+- Si se filtra la clave (hoy está en el repo, M-SEC-04), **todas** las contraseñas se recuperan.
+- El modelo de amenaza de un sistema de salud exige hashing unidireccional con sal.
+
+**Propuesta**
+1. Migrar a `BCrypt.Net.BCrypt.HashPassword` (ya está la dependencia) con `WorkFactor` ≥ 11.
+2. `Verificate` en login; `NeedsRehash` para re-hashear al iniciar sesión.
+3. Script de migración único: leer el valor descifrado actual, hashearlo y escribir el nuevo campo.
+4. Nunca descifrar en lectura: eliminar `Decrypt` del flujo de autenticación.
+
+**Esfuerzo** M · **Riesgo de no hacerlo** Muy alto
+
+---
+
+## M-SEC-04 — Secretos versionados en el repositorio
+
+**Evidencia (archivos rastreados por Git)**
+
+| Archivo | Secreto |
+|---|---|
+| `clinichm-api/conf/appsettings.Development.json` | `Jwt:SecretKey`, `Encryption:Key`, `Encryption:IV`, `ApiSettings:ApiKey`, `ConnectionStrings:DefaultConnection` |
+| `clinichm-api/docker-compose.yml` | `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD` |
+| `.devcontainer/docker-compose.yml` | `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD` |
+| `clinichm-ui/.env.example` | `VITE_API_KEY` |
+| `clinichm-ui/src/api/config.ts` | API Key literal |
+
+**Impacto**
+Los secretos quedan en el historial de Git para siempre; rotarlos no borra el historial.
+Se combinan con M-BE-01/M-BE-03 y convierten una filtración del repo en compromiso total.
+
+**Propuesta**
+1. Rotar **todos** los valores (JWT, AES, API Key, DB).
+2. Mover a variables de entorno / gestor de secretos (`ConnectionStrings__DefaultConnection`,
+   `Jwt__SecretKey`, `ApiSettings__ApiKey`). El `Program.cs` ya lee `AddEnvironmentVariables()`.
+3. Versionar solo `appsettings.json` sin secretos y un `.env.example` con placeholders.
+4. Añadir `gitleaks` o `detect-secrets` como pre-commit/CI.
+5. Si el repo es público o compartido, considerar reescritura de historial (decisión del equipo).
+
+**Esfuerzo** S–M · **Riesgo de no hacerlo** Muy alto
+
+---
+
+# Alto
+
+## M-BE-05 — El JWT se emite pero no se exige ni se envía
+
+**Evidencia**
+- `Program.cs:69-82` configura `AddJwtBearer`.
+- `Services/Implements/AuthServices.cs` emite el token con `expires: DateTime.Now.AddHours(1)`.
+- Ningún controlador tiene `[Authorize]` (M-BE-01).
+- `clinichm-ui/src/api/apiService.ts` no agrega `Authorization` (solo `X-API-KEY`).
+
+**Impacto**
+- La autenticación del servidor no se usa: no hay identidad de usuario en el backend.
+- `AuthenticationMiddleware` consulta `context.User` y siempre encontrará un usuario anónimo.
+- Uso de `DateTime.Now` en lugar de `DateTime.UtcNow` hace que la vigencia del token dependa de la
+  zona horaria del servidor. **Defecto latente**: hoy no se manifiesta porque el token nunca se valida.
+
+**Propuesta**
+1. Enviar el token desde el frontend y exigirlo en el backend (con M-BE-01).
+2. Cambiar a `DateTime.UtcNow.AddHours(1)`.
+3. Añadir refresh token o renovación deslizante; definir `ClockSkew`.
+4. Test de integración: token vencido → 401; token válido de rol insuficiente → 403.
+
+**Esfuerzo** M · **Riesgo de no hacerlo** Alto
+
+---
+
+## M-BE-06 — `NullReferenceException` en `GetByIdAsync` de caja + `sync-over-async`
+
+**Evidencia**
+- `Services/Implements/MovimientoCajaService.cs:84-85`:
+  ```csharp
+  Notas = _repositoryCobroNotas.GetAllAsync().Result
+          .FirstOrDefault(n => n.MovId == movimientoCaja.MovRelation)!.Notas
+  ```
+  El `!` fuerza la desreferencia de `null` cuando el movimiento no tiene nota → excepción.
+- La misma consulta en `GetAllAsync` (`:46-47`) sí usa `?.Notas`: inconsistencia.
+- **Reproducido**: 3 tests fallan por esta causa.
+- Otros `sync-over-async` en producción: `CierreCajaController.cs:75,87`,
+  `MovimientoCajaController.cs:64`, `StockController.cs:58`, `AgendaMedicaServices.cs:261`,
+  `PagoDeComisionesService.cs:156`, `NotFoundFilter.cs:33`.
+
+**Impacto**
+- El detalle de cualquier movimiento de caja sin nota devuelve 500.
+- `.Result` sobre una tarea asíncrona en ASP.NET puede provocar *thread pool starvation* y bajo carga, deadlocks.
+
+**Propuesta**
+1. Reemplazar por `await` y `?.Notas` (o `?? string.Empty`).
+2. Cachear las notas con una sola consulta (`WHERE MovId IN (...)`) en lugar de traer toda la tabla.
+3. Prohibir `.Result`/`.Wait()` con una regla de analizador (`CA2007` / `AsyncFixer`) y en revisión.
+4. Añadir test de regresión: movimiento sin nota → 200 con `Notas = null`.
+
+**Esfuerzo** S–M · **Riesgo de no hacerlo** Alto
+
+---
+
+## M-BE-07 — Import masivo por reflexión sin controles
+
+**Evidencia**
+- `Controllers/ImportDataController.cs:38-43`: `POST api/ImportData/import/{modelo}` recibe `IFormFile`.
+- `Services/Implements/ExcelServices.cs:74-160`: `ObtenerModelo(modelo)`, `Activator.CreateInstance`,
+  `prop.SetValue`, y `typeof(AppDbContext).GetMethod("Set").MakeGenericMethod(tipoModelo)`.
+- No hay validación de tamaño de archivo (`file.Length` solo se compara con 0, `:71`).
+- `ImportDataController.cs:19`: `_excelService = new ExcelServices(_context)` — instanciación directa.
+
+**Impacto**
+- El nombre del modelo es una entrada libre que se resuelve por reflexión: permite escribir en
+  **cualquier** `DbSet`, incluido `Usuario` (con el hash de contraseña que elija el atacante).
+- Sin límite de tamaño ni de filas: un Excel grande agota memoria/CPU.
+- Rompe DI y el ciclo de vida del servicio.
+
+**Propuesta**
+1. Lista blanca explícita de modelos importables (`switch` o diccionario) — nunca `Type.GetType` libre.
+2. Límite de `RequestSizeLimit` y de filas; validación de extensión y MIME.
+3. Inyectar `IExcelService` por constructor y registrarlo en DI.
+4. Ejecutar la importación en lote con transacción y reporte de errores por fila.
+5. Eliminar `Console.WriteLine` (`ExcelServices.cs:78`) a favor de `ILogger`.
+
+**Esfuerzo** M · **Riesgo de no hacerlo** Alto
+
+---
+
+## M-BE-08 — El despliegue no es reproducible desde el repositorio
+
+**Evidencia**
+- `Migrations/` está en `.gitignore` **y** en `.dockerignore`: `git ls-files clinichm-api/Migrations` → vacío.
+- `conf/appsettings.Production.json` está en `.gitignore` y no está versionado.
+- `clinichm-api/docker-compose.yml` solo define `ASPNETCORE_ENVIRONMENT=Production` y `TZ`; no inyecta connection string.
+- `Program.cs:59` y `:119` usan `GetConnectionString("DefaultConnection")!`: sin ese valor la app falla al arrancar.
+- `conf/appsettings.json` (versionado) solo contiene `Logging`.
+
+**Impacto**
+- Un clon limpio no puede crear la base (`dotnet ef database update` imposible sin migraciones).
+- El contenedor de producción no arranca sin un archivo colocado manualmente fuera de Git.
+- El esquema real solo existe en `Scripts/datamodelDB.sql`, sin proceso documentado de aplicación.
+
+**Propuesta**
+1. Versionar `Migrations/` (quitar de ambos `.gitignore`/`.dockerignore`) o mover el esquema a un
+   proyecto de migraciones dedicado.
+2. Versionar `appsettings.Production.json` **sin secretos** y resolver credenciales por variables
+   de entorno en compose (referencia a M-SEC-04).
+3. Añadir un paso de migración al arranque o al `entrypoint` del contenedor.
+4. Documentar el bootstrap de BD en `README.md`.
+
+**Esfuerzo** S–M · **Riesgo de no hacerlo** Alto
+
+---
+
+## M-BE-09 — El proyecto de tests vive dentro del proyecto API
+
+**Evidencia**
+- `clinichm-api/Tests/Tests.csproj` está anidado bajo el directorio del proyecto API.
+- `clinichm-api.csproj:27-29,40` referencia `xunit`, `Microsoft.NET.Test.Sdk`, `EF InMemory` y `Moq`
+  (dependencias de test en el proyecto de producción).
+- Verificado: `bin/Debug/net8.0/clinichm-api.deps.json` publica `xunit 2.5.3` y el runtime lleva
+  `xunit.*.dll`.
+- `Dockerfile:11`: `RUN rm -rf Tests` como parche para que `dotnet publish` no incluya las pruebas.
+
+**Impacto**
+- El artefacto de producción incluye framework de test y dobles de prueba (superficie y peso extra).
+- `dotnet publish` depende de un `rm -rf` frágil; el `deps.json` sigue arrastrando xunit.
+- Los archivos de test se compilan dos veces (en API y en Tests).
+
+**Propuesta**
+1. Mover `Tests/` a `clinichm-api.Tests/` como hermano del proyecto API.
+2. Quitar de `clinichm-api.csproj` los paquetes `xunit`, `Moq`, `Test.Sdk`, `EF InMemory`.
+3. Eliminar `RUN rm -rf Tests` del Dockerfile.
+4. Actualizar la `.sln` y el pipeline.
+
+**Esfuerzo** S · **Riesgo de no hacerlo** Alto
+
+---
+
+## M-FE-01 — Sin pruebas automatizadas ni CI
+
+**Evidencia**
+- `package.json`: scripts `dev`, `build`, `lint`, `preview` — **no existe `test`**.
+- No hay `vitest`, `jest`, `@testing-library/*` en dependencias.
+- No existe `.github/workflows/` ni configuración de CI en el repositorio.
+- 57 páginas, 18 hooks y 28 servicios sin cobertura.
+
+**Impacto**
+Cualquier refactor del frontend (que es donde está el 60 % del código) es una apuesta.
+El backend tiene 295 pruebas; el frontend, cero: asimetría que desincentiva tocar la UI.
+
+**Propuesta**
+1. Añadir Vitest + React Testing Library + `jsdom`.
+2. Empezar por lo de mayor valor: `AuthProvider`, `PrivateRoute`, `apiService`, mappers y
+   los hooks de carga (con `fetch` mockeado).
+3. Añadir `npm run test` y `npm run typecheck` al pipeline.
+4. Crear CI (GitHub Actions) que ejecute en cada PR: `dotnet build` + `dotnet test`,
+   `npm ci` + `lint` + `typecheck` + `test` + `build`.
+
+**Esfuerzo** M · **Riesgo de no hacerlo** Alto
+
+---
+
+## M-FE-02 — Bundle único de 3,16 MB y React duplicado
+
+**Evidencia**
+- Build: `dist/assets/index-*.js` = **3.159,49 kB** (786,13 kB gzip); Vite advierte sobre chunks > 500 kB.
+- No hay `React.lazy`, `Suspense` ni `manualChunks` en `vite.config.ts`.
+- `npm ls react` → `react@19.1.0` (app) y **`react@18.3.1` anidado** en `@material-tailwind/react@2.0.5`
+  (`peerDependencies: "react": "^16 || ^17 || ^18"`).
+- `@heroicons/react` también duplicado: 1.0.6 directo + 2.2.0 transitivo.
+
+**Impacto**
+- Primera carga muy lenta en redes móviles o clínicas con mala conectividad.
+- Dos copias de React pueden romper hooks/contexto dentro de componentes Material.
+- Un `preview`/`build` lento desincentiva el despliegue continuo.
+
+**Propuesta**
+1. Rutas con `React.lazy` + `Suspense` por módulo (`Caja`, `Stock`, `Reportes`, `Turnos`).
+2. `build.rollupOptions.output.manualChunks` para `react`, `charts`, `calendar`.
+3. Resolver M-FE-12 (React 19 vs Material Tailwind) — actualizar la librería o migrar a otra
+   alternativa, y deduplicar React.
+4. Cargar gráficos solo en las páginas de reportes (import dinámico).
+5. Objetivo medible: chunk inicial < 500 kB gzip.
+
+**Esfuerzo** M · **Riesgo de no hacerlo** Alto
+
+---
+
+## M-FE-03 — Errores invisibles para el usuario
+
+**Evidencia**
+- **203** ocurrencias de `console.log/error/warn` en `src/`.
+- **0** `ErrorBoundary` / `componentDidCatch` en todo `src/`.
+- Patrón repetido en los 28 servicios: `catch (e) { console.error(...); throw e; }`, y el componente
+  que llama muchas veces no captura (p. ej. `useCargarDatosUsuarios.ts:26-28` solo registra).
+- Solo **2** usos de `alert()`.
+
+**Impacto**
+Un fallo de red, un 500 o un 403 se traducen en una pantalla vacía o congelada sin explicación.
+El equipo se entera solo por la consola del navegador del usuario.
+
+**Propuesta**
+1. `ErrorBoundary` raíz y por módulo, con pantalla de recuperación.
+2. Capa de notificación central (toast) conectada a los errores de `apiService`.
+3. Normalizar `apiService` para lanzar un `ApiError` tipado (`status`, `code`, `message`) y dejar
+   que un hook/contexto decida cómo mostrarlo.
+4. Retirar `console.*` del bundle de producción (regla ESLint `no-console` con `allow` en dev).
+
+**Esfuerzo** M · **Riesgo de no hacerlo** Alto
+
+---
+
+## M-FE-04 — N+1 en la carga de auditorías de usuarios
+
+**Evidencia**
+- `src/hooks/useCargarDatosUsuarios.ts:39-40`:
+  ```ts
+  for (const usuario of usuarios) {
+    const auditorias = await ObtenerUsuarioAudit(usuario.id);
+  ```
+  Serie de peticiones HTTP, una por usuario, sin paralelismo ni caché.
+
+**Impacto**
+Con 50 usuarios son 50 round-trips secuenciales al abrir la pantalla de Usuarios; el tiempo crece
+linealmente con la plantilla.
+
+**Propuesta**
+1. Endpoint backend que devuelva auditorías de todos los usuarios en una llamada
+   (`GET api/UsuarioAudit?desde=&hasta=`).
+2. Mientras tanto, `Promise.all` en lugar de `for await`.
+3. Cachear el resultado mientras la vista está montada.
+
+**Esfuerzo** S–M · **Riesgo de no hacerlo** Alto
+
+---
+
+# Medio
+
+## M-BE-10 — Listados sin paginación ni filtros
+
+**Evidencia** `Repositories/Repository.cs:14`: `GetAllAsync()` devuelve `_dbSet.ToListAsync()` completo.
+En todo el backend solo hay **2** usos de `Skip`/`Take`.
+
+**Impacto** `Pacientes`, `Turnos`, `MovimientosCaja` y `AuditStock` crecen sin techo; cada listado
+materializa la tabla entera y la serializa.
+
+**Propuesta** Paginación por `page`/`pageSize` con envelope (`items`, `total`), filtros del lado del
+servidor y proyección a DTO en la consulta (`Select`) para no traer columnas innecesarias.
+
+**Esfuerzo** M
+
+---
+
+## M-BE-11 — Sin unidad de trabajo
+
+**Evidencia** `Repository<T>` ejecuta `SaveChangesAsync` en `AddAsync`, `UpdateAsync` y `DeleteAsync`.
+Un servicio que toca dos repositorios no puede confirmar o revertir el conjunto.
+
+**Impacto** Escrituras parciales ante error a mitad de un flujo (cobro + movimiento + auditoría).
+
+**Propuesta** Mover `SaveChanges` a la capa de servicio/proyecto (patrón Unit of Work) y envolver
+los flujos compuestos en `IDbContextTransaction`.
+
+**Esfuerzo** M
+
+---
+
+## M-BE-12 — Fuga de detalles internos en respuestas 500
+
+**Evidencia** `Middleware/ExceptionMiddleware.cs`: la respuesta incluye `ex.Message` y
+`InnerException?.InnerException?.Message`. Además duplica la normalización que ya hacen
+`NotFoundFilter` y `BadRequestFilter` (registrados en `Program.cs:106-107`).
+
+**Impacto** Expone nombres de tablas, columnas y mensajes de MySQL al cliente; facilita
+reconocimiento en un ataque.
+
+**Propuesta** Responder `{ code, message }` genérico con un `traceId` correlacionado en Serilog;
+mantener el detalle solo en el log.
+
+**Esfuerzo** S
+
+---
+
+## M-BE-13 — Login sin rate limiting ni bloqueo
+
+**Evidencia** `UsuarioController.cs:82-135` no tiene throttling; no hay `AddRateLimiter` en `Program.cs`.
+
+**Impacto** Fuerza bruta ilimitada sobre `api/Usuario/login` (y la política de contraseñas permite
+6–12 caracteres alfanuméricos).
+
+**Propuesta** `AddRateLimiter` por IP + usuario, backoff progresivo, bloqueo temporal tras N fallos
+y auditoría de intentos fallidos.
+
+**Esfuerzo** S
+
+---
+
+## M-BE-14 — CORS abierto
+
+**Evidencia** `conf/appsettings.Development.json` → `"AllowedOrigins": ["*"]`; `Program.cs:87-99`
+aplica `WithOrigins(allowedOrigins)`.
+
+**Impacto** Cualquier origen puede llamar al API desde un navegador (combinado con M-BE-01,
+facilita ataques desde páginas de terceros).
+
+**Propuesta** Listar explícitamente los orígenes por entorno; nunca `*` en producción.
+
+**Esfuerzo** S
+
+---
+
+## M-BE-15 — Instanciación directa de servicios
+
+**Evidencia** `ImportDataController.cs:19`: `_excelService = new ExcelServices(_context);`
+También `ExcelServices.cs:78` usa `Console.WriteLine` en lugar de `ILogger`.
+
+**Impacto** Rompe DI, impide mockear en tests y duplica la configuración de logging.
+
+**Propuesta** Registrar `IExcelService` en `ServiceCollectionExtensions` e inyectarlo.
+
+**Esfuerzo** S
+
+---
+
+## M-BE-16 — Comparación de API Key no constante en tiempo
+
+**Evidencia** `ApiKeyFilter.cs:28`: `key != _apiKey` compara strings con salida temprana.
+
+**Impacto** Aunque el riesgo práctico es bajo por latencia de red, es una mala práctica en
+comparaciones de secretos.
+
+**Propuesta** `CryptographicOperations.FixedTimeEquals` sobre bytes UTF-8.
+
+**Esfuerzo** S
+
+---
+
+## M-BE-17 — Health check doblemente serializado
+
+**Evidencia** `Controllers/HealthCheckController.cs`: serializa a `jsonResponse` y luego
+`return Ok(jsonResponse)` → el cliente recibe un **string** JSON escapado, no un objeto.
+
+**Impacto** Los consumidores (monitoreo, `serviceHealthCheck.sh`) deben parsear dos veces; el
+contrato no es el esperado.
+
+**Propuesta** `return StatusCode(code, response)` con el objeto anónimo.
+
+**Esfuerzo** S
+
+---
+
+## M-BE-18 — Swagger incompleto
+
+**Evidencia** `Program.cs:132-161` declara solo el esquema `ApiKey`; no hay `Bearer`.
+
+**Impacto** No se puede probar un endpoint protegido con JWT desde Swagger UI, lo que empuja a
+probar contra producción.
+
+**Propuesta** Añadir `OpenApiSecurityScheme` tipo `Http`/`bearer`, junto con el de API Key mientras
+convivan.
+
+**Esfuerzo** S
+
+---
+
+## M-BE-19 — Configuración frágil
+
+**Evidencia** `Program.cs:46-53`: `builder.Configuration.Sources.Clear()` y
+`SetBasePath(Directory.GetCurrentDirectory() + "/conf")`.
+
+**Impacto** La app solo arranca si el proceso se lanza desde un directorio que contenga `conf/`;
+`dotnet run` desde otro cwd o un test de integración falla. Se pierden `appsettings` por defecto y
+`UserSecrets`.
+
+**Propuesta** Usar la configuración estándar (base path = content root) y mover `conf/` a
+`appsettings.{Environment}.json` en la raíz del proyecto; conservar solo `AuthRole.json` como
+configuración de dominio.
+
+**Esfuerzo** S–M
+
+---
+
+## M-BE-20 — Tests no portables
+
+**Evidencia** `Tests/ImportDataControllerTest.cs:38` y `Tests/ExcelServicesTest.cs:62` usan la ruta
+absoluta `C:\Clinichm-api\Mocks\Medicos_TestPlantilla.xlsx`.
+
+**Impacto** 2 tests fallan en cualquier máquina que no sea la original (verificado aquí).
+
+**Propuesta** Resolver con `Path.Combine(AppContext.BaseDirectory, "Mocks", ...)` y copiar el mock
+al output (`<None CopyToOutputDirectory="PreserveNewest" />`). Eliminar el path absoluto.
+
+**Esfuerzo** S
+
+---
+
+## M-FE-05 — `logout` puede lanzar `TypeError` al expirar el token
+
+**Evidencia** `src/utils/authProvider.tsx:149-150`:
+```ts
+localStorage.removeItem("token");
+logoutUsuario(user!.usuarioId);
+```
+`logout` se invoca desde los `setTimeout` de las líneas 66 y 142, creados en un render donde
+`user` todavía es `null`. Al cumplirse el temporizador, `user!` es `null` → `Cannot read properties of null`.
+
+**Impacto** Al vencer la sesión, la app lanza una excepción en el callback y no completa la limpieza
+ni la navegación. Los timers tampoco se cancelan al desmontar.
+
+**Propuesta** Guardar `usuarioId` en una ref antes de programar el timeout; `logout` debe aceptar el id
+como parámetro, limpiar el timer con `clearTimeout` en cleanup y navegar a `/login`.
+
+**Esfuerzo** S
+
+---
+
+## M-FE-06 — `apiBaseUrl` por defecto inválido
+
+**Evidencia** `src/api/config.ts:2`: `apiBaseUrl: import.meta.env.VITE_API_BASE_URL || '/'`.
+`config.endpoints.ts` hace `new URL('api/Medicos', config.apiBaseUrl)`. **Verificado en Node**:
+`new URL('api/Medicos','/')` → `TypeError: Invalid URL`.
+
+**Impacto** Cualquier build sin `VITE_API_BASE_URL` (o un `.env` mal copiado) rompe en el import
+del módulo, con un error opaco en el arranque.
+
+**Propuesta** Validar la variable al cargar (fallar rápido con mensaje claro) y construir URLs con
+`new URL(path, new URL(base, window.location.origin))` o concatenación normalizada.
+
+**Esfuerzo** S
+
+---
+
+## M-FE-07 — Duplicación del patrón de acceso a datos
+
+**Evidencia** 82 llamadas a `apiService` repartidas en 28 servicios; el bloque
+`try/catch + if (!res.ok) throw` se repite casi idéntico. `loginUsuario` devuelve `''`,
+`cambiarPassUsuario` devuelve `boolean` y el resto lanza excepción.
+
+**Impacto** Cambiar el manejo de errores o añadir `Authorization` obliga a tocar 28 archivos;
+el contrato de error es distinto según el servicio.
+
+**Propuesta** Un cliente tipado (`request<T>(path, options)`) que centralice headers, parseo,
+`ApiError` y `AbortSignal`; los servicios quedan como declaraciones de endpoints.
+
+**Esfuerzo** M
+
+---
+
+## M-FE-08 — Política de contraseña inconsistente entre capas
+
+**Evidencia**
+- `src/components/Login/LoginForm.tsx:97-101`: filtra a `[a-zA-Z0-9!@#$%]` en `onInput`, mutando
+  silenciosamente lo que el usuario escribe.
+- `:96`: `maxLength={12}`; `:141`: mensaje "Debe tener entre 6 y 12 caracteres".
+- Backend: no valida longitud ni complejidad; `EncryptionHelper` no impone nada.
+
+**Impacto** Contraseñas débiles, y usuarios cuya contraseña contiene otro carácter no pueden
+iniciar sesión sin explicación. La regla vive solo en el cliente.
+
+**Propuesta** Definir la política en el backend (DataAnnotations/validator) y reflejarla en Zod;
+permitir cualquier carácter imprimible, longitud mínima 12, y no truncar entrada del usuario.
+
+**Esfuerzo** S
+
+---
+
+## M-FE-09 — Token en `localStorage` sin renovación
+
+**Evidencia** `authProvider.tsx:90` (`localStorage.setItem`), `:34` (lectura), sin refresh token.
+
+**Impacto** Expuesto a XSS (el token se puede leer desde cualquier script inyectado); sesión
+cortada cada 60 minutos sin aviso.
+
+**Propuesta** Evaluar cookie `HttpOnly; Secure; SameSite=Strict` con el backend emitiendo cookie,
+o mantener memoria + refresh token. En cualquier caso, añadir aviso de expiración próxima.
+
+**Esfuerzo** M
+
+---
+
+## M-FE-10 — Librerías redundantes
+
+**Evidencia** `package.json`: `apexcharts` + `chart.js` + `recharts` (gráficos) y `date-fns` + `dayjs` (fechas).
+
+**Impacto** Peso y APIs distintas para el mismo problema; más superficie de actualización.
+
+**Propuesta** Elegir una de cada (Recharts o Chart.js; `date-fns` o `dayjs`) y migrar de forma
+incremental; medir el impacto en el bundle.
+
+**Esfuerzo** M
+
+---
+
+## M-FE-11 — Componentes monolíticos
+
+**Evidencia** Archivos más grandes: `ContenedorDatosCaja.tsx` 694 líneas,
+`FormularioNuevoTurno.tsx` 700, `TurnosPorEstado.tsx` 566, `Caja.tsx` 543,
+`FormularioRecepcion.tsx` 489. **87** `useEffect` en `src/`.
+
+**Impacto** Difícil de testear y de revisar; los `useEffect` encadenados generan renders y
+peticiones innecesarias.
+
+**Propuesta** Extraer lógica a hooks (`useCaja`, `useFormularioTurno`), dividir en
+contenedor/presentacional y aplicar el patrón ya usado en `hooks/`.
+
+**Esfuerzo** L
+
+---
+
+## M-FE-12 — `@material-tailwind/react` incompatible con React 19
+
+**Evidencia** `@material-tailwind/react@2.0.5` declara `peerDependencies: react ^16 || ^17 || ^18`.
+`npm ls react` muestra `react@18.3.1` anidado bajo la librería y `react@19.1.0` en la app.
+
+**Impacto** Dos runtimes de React en el bundle; riesgo de contexto/hooks rotos en componentes
+Material; actualizaciones bloqueadas.
+
+**Propuesta** Evaluar `@material-tailwind/react` v3 (si soporta React 19) o reemplazar los
+componentes usados (`Card`, `Typography`, `Tooltip`, `Dialog`) por alternativas compatibles.
+Mientras tanto, `overrides` en `package.json` para forzar una sola copia de React.
+
+**Esfuerzo** M
+
+---
+
+# Bajo
+
+## M-BE-21 — READMEs desactualizados
+
+`clinichm-api/README.md` describe `Services/Implements/` como si estuviera vacío, lista 62 tests
+(hay 295) y menciona 28 DbSets con nombres que no coinciden uno a uno. `clinichm-ui/README.md`
+omite módulos existentes (`Reportes/Paciente`, `stock/NuevoIngreso`).
+
+**Propuesta** Regenerar los README a partir de esta documentación y añadir una verificación en CI
+que falle si cambia el inventario de controladores sin actualizar la tabla.
+
+---
+
+## M-BE-22 — Mensajes y typos inconsistentes
+
+`"Error al agregar un usario"` (`UsuarioServices.cs`), `EncrytionSettings.cs` (typo en el nombre del
+archivo), mezcla de español e inglés en identificadores y mensajes (`GetAll`, `AddAsync` + "Error al...").
+
+**Propuesta** Unificar mensajes de error en español neutro y corregir nombres de archivo/clase.
+
+---
+
+## M-BE-23 — Puertos y base de datos expuestos
+
+`clinichm-api/docker-compose.yml` publica MySQL en `3306:3306` con contraseña en claro y la API en
+`8080:80` sin TLS. `command` desactiva `sql_mode` y usa `mysql_native_password`.
+
+**Propuesta** No publicar MySQL fuera de la red de compose; usar secretos; habilitar TLS en el
+reverse proxy; no desactivar `sql_mode`.
+
+---
+
+## M-BE-24 — `TimeZoneInfo.ClearCachedData()` global
+
+`Program.cs:39-41` limpia la caché de zonas horarias del proceso para fijar Argentina.
+
+**Propuesta** No modificar la caché global; usar `TimeProvider`/`DateTimeOffset` con la zona
+explícita y `DateTime.UtcNow` en persistencia (relacionado con M-BE-05).
+
+---
+
+## M-FE-13 — Assets sin optimizar
+
+`src/assets/logo-chm.png` pesa **626,26 kB** y llega al bundle como asset. Hay 68 archivos en
+`assets/`.
+
+**Propuesta** Comprimir a WebP/AVIF, generar `srcset` y mover imágenes grandes a `public/`.
+
+---
+
+## M-FE-14 — Estados de carga y vacío heterogéneos
+
+Cada hook maneja `loading` a su manera (o no lo maneja); no hay componente común de skeleton,
+estado vacío ni reintento.
+
+**Propuesta** Componentes `LoadingState`, `EmptyState`, `ErrorState` reutilizables y un hook
+`useAsync` común (o adoptar React Query, que resuelve caché, reintentos y estados).
+
+---
+
+# Hoja de ruta sugerida
+
+### Fase 0 — Contención de seguridad (1–2 días)
+
+1. M-SEC-04: rotar y sacar secretos del repo.
+2. M-BE-02: eliminar `consultarpass` y su uso en el frontend.
+3. M-BE-03: hashear contraseñas con BCrypt + migración.
+4. M-BE-01 + M-BE-05: `[Authorize]` por defecto, `Authorization` desde el frontend,
+   `AuthRole` reemplazado por políticas.
+
+> El diseño detallado de esta fase —cookie `HttpOnly`, BCrypt, políticas por capacidad, same-origin,
+> migración dual y criterios de aceptación— está en
+> [ADR-001](./adr/ADR-001-autenticacion-y-autorizacion.md).
+
+> Sin esta fase, cualquier mejora funcional se construye sobre un API abierto.
+
+### Fase 1 — Estabilización (1 sprint)
+
+5. M-BE-06 (`NullReferenceException` + `.Result`).
+6. M-BE-20 y M-BE-09: tests portables y proyecto de tests separado.
+7. M-FE-05 y M-FE-06: dos bugs de arranque/sesión de bajo costo.
+8. M-FE-03 + M-BE-12: manejo de errores consistente en ambos lados.
+9. M-FE-01: CI con build + tests de ambos proyectos.
+
+### Fase 2 — Rendimiento y mantenibilidad (2–3 sprints)
+
+10. M-FE-02 + M-FE-12: bundle, code splitting y deduplicación de React.
+11. M-BE-10 + M-FE-04: paginación y eliminación de N+1.
+12. M-BE-08: despliegue reproducible con migraciones.
+13. M-FE-07 + M-FE-11: cliente HTTP tipado y descomposición de componentes grandes.
+
+### Fase 3 — Endurecimiento continuo
+
+14. M-BE-13, M-BE-14, M-BE-16: rate limiting, CORS cerrado, comparación constante.
+15. M-FE-09, M-FE-10, M-FE-13: sesión, librerías y assets.
+16. M-BE-17…M-BE-24 y M-FE-14: pulido.
+
+---
+
+## Nota sobre el estado del árbol
+
+Al momento del análisis, `AGENTS.md` y `opencode.json` aparecen **eliminados sin commitear**
+(`git status`: ` D AGENTS.md`, ` D opencode.json`). Conviene decidir si esa eliminación es
+intencional antes de abrir el próximo PR.
