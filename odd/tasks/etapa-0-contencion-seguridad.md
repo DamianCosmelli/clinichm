@@ -106,7 +106,7 @@ regla del servidor.
 
 ## Tasks
 
-- [ ] **T0.0** — Andamiaje de pruebas de frontend · Habilita S6/S7 · `pendiente`
+- [x] **T0.0** - Andamiaje de pruebas de frontend · Habilita S6/S7 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [x] **T0.1** - Rotar secretos y sacarlos del repositorio · S1 · M-SEC-04 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [x] **T0.2** - Versionar migraciones y configuración por entorno · S2 · M-BE-08 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [ ] **T0.3** — Despliegue same-origin · S6 · M-FE-06 · `pendiente`
@@ -304,3 +304,22 @@ regla del servidor.
     `review_due=false`, `review_due_reason=under_budget`. No se inicia revisión. Por rúbrica el
     cambio toca entrega (compose, Dockerfile, migraciones), así que la línea de riesgo de la tarea es
     ítem 5 y correspondería verificador independiente; sigue no disponible en este runtime.
+
+- **L8** - 2026-12-03, T0.0 completada en `improve/etapa-0-critico`:
+  - RED: `npm run test` devolvió `npm error Missing script: "test"` (exit 1). No había runner.
+  - Se instalaron como devDependencies `vitest@3`, `@testing-library/react@16`,
+    `@testing-library/jest-dom@6`, `@testing-library/user-event@14` y `jsdom@26`. No se modificó
+    `tsconfig.app.json`: las pruebas importan `describe/it/expect` de `vitest` explícitamente y el
+    setup importa `@testing-library/jest-dom/vitest`, que aporta los matchers a `tsc -b`.
+  - `vite.config.ts` usa `defineConfig` de `vitest/config` y declara `test.environment='jsdom'`,
+    `setupFiles=['./src/test/setup.ts']`, `globals=false`. Script nuevo: `"test": "vitest run"`.
+  - `PrivateRoute` vivía dentro de `App.tsx` y no era importable. Se extrajo a
+    `src/components/PrivateRoute.tsx` (mismo comportamiento) y `App.tsx` la importa. Archivos fuera
+    de la superficie declarada, justificados: sin la extracción la prueba de humo no puede montar el
+    componente sin cargar todo el árbol de páginas (apexcharts, chart.js, big-calendar).
+  - Tres pruebas de humo en verde: `PrivateRoute` sin sesión redirige a `/login`; `apiService` envía
+    `X-API-KEY` y reenvía `credentials` cuando el llamador lo pasa (T0.7 lo vuelve el valor por
+    defecto); `AuthProvider` sin token renderiza sus hijos (con `usuariosService` mockeado para no
+    depender de `endpoints.ts`, que todavía tiene el bug de `new URL` de T0.3).
+  - GREEN: `npm run test` 3/3, `npx tsc -b` 0, `npm run lint` 0, `npm run build` OK (3.159,52 kB,
+    786,17 kB gzip, sin cambio).

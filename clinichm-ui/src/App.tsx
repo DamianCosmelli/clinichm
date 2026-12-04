@@ -1,6 +1,6 @@
 // src/App.tsx
-import React, { useContext } from 'react';
-import { BrowserRouter as Router, Route, Routes, Navigate, useOutlet } from 'react-router-dom';
+import React from 'react';
+import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
 import Layout from './components/Layout/Layout';
 //import Home from './pages/Home';
 import Turnos from './pages/Turnos';
@@ -49,23 +49,9 @@ import Stock from './pages/stock/Stock'; // Importar la página Stock
 import NuevoIngreso from './pages/stock/NuevoIngreso'; // Importar la nueva página
 import { ROLES , ROLE_GROUPS} from './utils/roles';
 import { AuthProvider } from './utils/authProvider';
-import { AuthContext } from './utils/authContext';
+import { PrivateRoute } from './components/PrivateRoute';
 import Login from './pages/Login';
 import NoAutorizado from './pages/common/NoAutorizado';
-
-interface PrivateRouteProps {
-  allowedRoles: string[];
-}
-
-const PrivateRoute = ({ allowedRoles }: PrivateRouteProps) => {
-  const { user } = useContext(AuthContext);
-  const outlet = useOutlet();
-
-  if (!user) return <Navigate to="/login" replace />;
-  if (!allowedRoles.includes(user.role)) return <Navigate to="/noautorizado" replace />;
-
-  return <>{outlet}</>;
-};
 
 const App: React.FC = () => {
   return (
