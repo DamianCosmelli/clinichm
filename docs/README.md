@@ -29,10 +29,13 @@ Las mejoras se ejecutan con ODD, agrupadas por severidad en cuatro etapas:
 | Ámbito | Comando | Resultado |
 |---|---|---|
 | Backend · build | `dotnet build clinichm-api.sln` | Correcto — 0 advertencias, 0 errores |
-| Backend · tests | `dotnet test Tests/Tests.csproj` | 295 total · 290 pasan · 5 fallan |
+| Backend · tests | `dotnet test Tests/Tests.csproj` | 310 total · 305 pasan · 5 fallan |
 | Frontend · tipos | `npx tsc -b` | Correcto |
 | Frontend · lint | `npm run lint` | Correcto |
 | Frontend · build | `npm run build` | Correcto — 3,16 MB (chunk único) |
-| Frontend · tests | — | No existe suite de pruebas |
+| Frontend · tests | `npm run test` | 5 archivos / 6 pruebas (Vitest + jsdom + Testing Library) |
+
+La auditoría de esta carpeta corresponde al commit `6a8d690`; el estado de ejecución y las
+verificaciones de cada etapa viven en [`odd/`](../odd/README.md).
 
 Para el detalle de cada fallo y su causa raíz, ver [mejoras.md](./mejoras.md).

@@ -8,7 +8,7 @@
 | Documentos fuente | [`docs/mejoras.md`](../../docs/mejoras.md) · [`ADR-001`](../../docs/adr/ADR-001-autenticacion-y-autorizacion.md) |
 | Depende de | — (primera etapa) |
 | Bloquea | Etapas 1, 2 y 3 |
-| Estado | `planificado` |
+| Estado | `en curso` |
 
 ---
 
@@ -32,7 +32,7 @@ Cada casilla es un comando reproducible, no una intención.
 - [ ] `grep -rn "localStorage.*token" clinichm-ui/src` → 0 coincidencias.
 - [ ] `grep -rn "\[Authorize" clinichm-api/Controllers` → cobertura por política (distinto de 0).
 - [ ] `dotnet build clinichm-api.sln` → 0 advertencias, 0 errores.
-- [ ] `dotnet test Tests/Tests.csproj` → 295 pruebas + las nuevas; solo fallan las 5 conocidas de §Fallos.
+- [ ] `dotnet test Tests/Tests.csproj` → 310 pruebas (295 previas + 15 nuevas); solo fallan las 5 conocidas de §Fallos.
 - [ ] `npm run test` → verde.
 - [ ] `npx tsc -b` y `npm run lint` → sin errores.
 - [ ] `npm run build` → el bundle no contiene `X-API-KEY`, la API Key literal ni `localStorage.token`.
@@ -110,7 +110,7 @@ regla del servidor.
 - [x] **T0.1** - Rotar secretos y sacarlos del repositorio · S1 · M-SEC-04 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [x] **T0.2** - Versionar migraciones y configuración por entorno · S2 · M-BE-08 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [x] **T0.3** - Despliegue same-origin · S6 · M-FE-06 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
-- [ ] **T0.4** — BCrypt, migración dual y política de contraseña · S3, S7 · M-BE-03, M-FE-08 · `pendiente`
+- [ ] **T0.4** — BCrypt, migración dual y política de contraseña · S3, S7 · M-BE-03, M-FE-08 · `parcial` (2026-12-04, `improve/etapa-0-critico`; pendiente cerrar la ventana de migración AES)
 - [ ] **T0.5** — Eliminar `consultarpass` y su UI · S4 · M-BE-02 · `pendiente`
 - [ ] **T0.6** — Cookie de sesión, políticas y autorización por defecto · S5 · M-BE-01, M-BE-05, M-BE-16 · `pendiente`
 - [ ] **T0.7** — Sesión y errores en el frontend · S6 · M-FE-09, M-FE-05 · `pendiente`
@@ -156,10 +156,15 @@ regla del servidor.
 
 - **Spec:** S3, S7 · **Hallazgo:** M-BE-03, M-FE-08 · **Riesgo:** ítem 1 (datos) e ítem 2 (seguridad)
 - **Superficie:** `clinichm-api/Models/Usuario.cs`, `clinichm-api/Data/AppDbContext.cs`, `clinichm-api/Migrations/**`, `clinichm-api/Services/Implements/UsuarioServices.cs`, `clinichm-api/Controllers/UsuarioController.cs`, `clinichm-api/Scripts/**`, `clinichm-ui/src/components/Login/LoginForm.tsx`
-- **Pasos:** agregar `PasswordHash` (`varchar(100)`, prefijo `$2`); login dual (si empieza con `$2` → `BCrypt.Verify`, si no → descifrar, comparar y rehashear); `workFactor: 12`; borrar la verificación comentada `// || !BCrypt.Net.BCrypt.Verify(...)`; validar 12–128 sin filtro de caracteres en el servidor; quitar `maxLength={12}` y el filtro `[a-zA-Z0-9!@#$%]` del cliente; al final, rotar la clave AES y eliminar `EncryptionHelper` del flujo de autenticación.
+- **Pasos:** agregar `PasswordHash` (`varchar(255)`: debe admitir transitoriamente el cifrado AES heredado, cuyo base64 supera 100; el hash BCrypt ocupa 60); login dual (si empieza con `$2` → `BCrypt.Verify`, si no → descifrar, comparar y rehashear); `workFactor: 12`; borrar la verificación comentada `// || !BCrypt.Net.BCrypt.Verify(...)`; validar 12–128 sin filtro de caracteres en el servidor; quitar `maxLength={12}` y el filtro `[a-zA-Z0-9!@#$%]` del cliente; al final, rotar la clave AES y eliminar `EncryptionHelper` del flujo de autenticación.
 - **RED:** (a) dos usuarios con la misma contraseña producen hashes distintos; (b) el valor almacenado empieza con `$2`; (c) una contraseña de 11 caracteres es rechazada por el servidor; (d) una de 12 con `-` y `_` es aceptada.
 - **Verificación:** `dotnet test Tests/Tests.csproj` · `npm run test` · conteo antes/después de usuarios migrados.
 - **Hecho cuando:** ningún `Password` es recuperable y no queda ninguna rama legacy.
+- **Cierre diferido (ventana de migración):** la rama legacy de verificación sigue activa a propósito
+  para convertir en BCrypt las filas AES en el primer login correcto. Se elimina, junto con la clave
+  AES, cuando esta consulta devuelva 0:
+  `SELECT COUNT(*) FROM Usuario WHERE PasswordHash IS NOT NULL AND PasswordHash NOT LIKE '$2%';`
+  Hasta entonces el hallazgo M-BE-03 queda `parcial`.
 
 ### T0.5 — Eliminar `consultarpass` y su UI
 
@@ -346,3 +351,35 @@ regla del servidor.
     `dotnet build` 0/0.
   - Nota: el health sigue exigiendo `X-API-KEY` hasta T0.6. El orden de arranque es API primero
     (crea la red y la base), después UI.
+
+- **L10** - 2026-12-04, T0.4 implementada en `improve/etapa-0-critico`:
+  - RED: `Tests/PasswordSecurityTests.cs` no compilaba (`Usuario` sin `PasswordHash`,
+    `ValidateCredentialsAsync`, `PasswordHasher` ni `PasswordPolicy`). Tras implementar, una
+    aserción estaba mal escrita (`Assert.IsType<CreatedAtActionResult>(result)` en vez de
+    `result.Result`) y falló antes de la corrección.
+  - Cambios: `Usuario.Password` → `PasswordHash`; `AppDbContext` excluye `PasswordHash` del
+    `CapitalizeStringConverter` (si no, el convertidor corrompe el prefijo `$2` y el hash nunca
+    verifica) y fija `varchar(255)`; `Utils/PasswordPolicy.cs` (12–128, sin filtro de caracteres,
+    `BadHttpRequestException` → 400); `Utils/PasswordHasher.cs` (`workFactor` 12, prefijo `$2`);
+    `UsuarioServices` hashea en alta/edición, `ValidateCredentialsAsync` verifica BCrypt o el cifrado
+    AES heredado (comparación de tiempo fijo) y rehashea al acierto, `ChangePassAsync` hace lo mismo,
+    `GetByIdOrUsernameAsync` ya no descifra y devuelve `Password = null`; `UsuarioController` valida la
+    política en Create/Update/ChangePassword y elimina la comparación en claro del login;
+    `DesignTimeDbContextFactory` permite generar migraciones sin base viva (el `ServerVersion.AutoDetect`
+    abría una conexión en tiempo de diseño).
+  - Migración `20261204030449_AddPasswordHash`: generada, luego reescrita a mano porque EF proponía
+    `DropColumn Password` antes de copiar. La versión final agrega `PasswordHash`,
+    `UPDATE Usuario SET PasswordHash = Password WHERE Password IS NOT NULL` y recién ahí elimina
+    `Password`; el `Down` hace lo inverso. El `Designer` y el snapshot se regeneraron con 255.
+  - Verificación de datos (base limpia `data/mysql`, esquema v1.0 + fila con contraseña cifrada AES):
+    `dotnet ef database update` aplicó la migración; `PasswordHash` conservó el cifrado heredado
+    byte a byte y la columna `Password` desapareció. Login real contra la API: primera entrada con la
+    contraseña heredada devolvió token y reescribió la fila como `$2a$12$...`; segundo login con
+    BCrypt devolvió token; contraseña incorrecta devolvió 401.
+  - `dotnet test` 310 total · 305 pasan · 5 fallan (solo las 5 conocidas de §Fallos);
+    `dotnet build` 0/0. Cliente: `LoginForm.tsx` sin `maxLength` ni filtro de caracteres, aviso
+    12–128; `src/test/setup.ts` agrega `cleanup()` (con `globals: false` Testing Library no lo
+    registra y el DOM se filtraba entre pruebas); `LoginForm.test.tsx` cubre ambos cambios.
+    `npm run test` 5 archivos / 6 pruebas, `npx tsc -b` 0, `npm run lint` 0, `npm run build` OK.
+  - Residual: la rama legacy de descifrado sigue activa para la ventana de migración. M-BE-03 queda
+    `parcial` hasta que no queden filas AES; M-FE-08 queda `hecho`.

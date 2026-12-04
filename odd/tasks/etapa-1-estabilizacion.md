@@ -101,7 +101,7 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
 - **Pasos:** reemplazar `GetAllAsync().Result.FirstOrDefault(...)!.Notas` por `await` y `?.Notas ?? string.Empty`; resolver las notas con una consulta `WHERE MovId IN (...)` en vez de traer la tabla; sustituir todos los `.Result`/`.Wait()` listados; habilitar `CA2007` o `AsyncFixer` como advertencia.
 - **RED:** movimiento sin nota → 200 con `Notas = null`; las 3 pruebas que hoy fallan deben pasar.
 - **Verificación:** `dotnet test Tests/Tests.csproj`
-- **Hecho cuando:** 290/295 → 295/295 y no quedan `.Result` en producción.
+- **Hecho cuando:** 305/310 → 310/310 y no quedan `.Result` en producción.
 
 ### T1.2 — Importación con lista blanca y límites
 
@@ -119,7 +119,7 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
 - **Pasos:** mover `Tests/` a `clinichm-api.Tests/` como hermano; quitar `xunit`, `Moq`, `Microsoft.NET.Test.Sdk` y `EF InMemory` de `clinichm-api.csproj`; eliminar `RUN rm -rf Tests` del `Dockerfile`; resolver los mocks con `Path.Combine(AppContext.BaseDirectory, "Mocks", ...)` y `<None CopyToOutputDirectory="PreserveNewest" />`; actualizar la `.sln`.
 - **RED:** en una máquina sin `C:\Clinichm-api`, `dotnet test` falla antes del cambio y pasa después.
 - **Verificación:** `dotnet test clinichm-api.sln` · `dotnet publish` e inspeccionar `deps.json`
-- **Hecho cuando:** 295/295 en verde y el artefacto de producción no referencia xunit.
+- **Hecho cuando:** 310/310 en verde y el artefacto de producción no referencia xunit.
 
 ### T1.4 — Cobertura de frontend y CI
 

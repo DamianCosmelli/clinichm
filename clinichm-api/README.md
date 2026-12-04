@@ -23,7 +23,7 @@ API RESTful para la gestión integral de una clínica médica: turnos, pacientes
 | Swashbuckle (Swagger) | 6.6.2 | Documentación interactiva |
 | ClosedXML | 0.104.2 | Generación de reportes Excel |
 | Health Checks | 8.0.3 / 8.0.1 | Health checks de app y BD |
-| xUnit + Moq + EF InMemory | 2.5.3 / 4.20.70 / 8.0.3 | 295 pruebas unitarias |
+| xUnit + Moq + EF InMemory | 2.5.3 / 4.20.70 / 8.0.3 | 310 pruebas unitarias |
 
 ---
 
@@ -93,8 +93,8 @@ clinichm-api/
 ├── Middleware/               # AuthenticationMiddleware, ExceptionMiddleware
 ├── Utils/                   # Filtros globales (ApiKey, BadRequest, NotFound), EncryptionHelper
 ├── Extensions/              # DI registration (ServiceCollectionExtensions)
-├── Migrations/              # Migración inicial — ⚠ no versionada (.gitignore), ver M-BE-08
-├── Tests/                   # 49 archivos / 295 casos (xUnit + Moq) — anidado en el proyecto API
+├── Migrations/              # Migraciones versionadas; se aplican al arrancar
+├── Tests/                   # 50 archivos / 310 casos (xUnit + Moq) — anidado en el proyecto API
 ├── Properties/              # launchSettings.json
 ├── Scripts/                 # Scripts de utilidad (SQL, bash)
 ├── Mocks/                   # Datos de prueba (Excel, JSON)
@@ -145,7 +145,7 @@ Copiar `.env.example` a `.env` (ignorado por Git) y completar cada `CHANGE_ME`:
 | `ConnectionStrings__DefaultConnection` | Cadena de conexión MySQL |
 | `Jwt__SecretKey` | Clave de firma JWT (mínimo 32 caracteres) |
 | `ApiSettings__ApiKey` | Valor esperado del header `X-API-KEY` |
-| `Encryption__Key` / `Encryption__IV` | Clave e IV de AES para contraseñas heredadas |
+| `Encryption__Key` / `Encryption__IV` | Clave e IV de AES, solo para verificar filas heredadas durante la migración a BCrypt |
 | `MYSQL_ROOT_PASSWORD` / `MYSQL_PASSWORD` | Credenciales del contenedor MySQL |
 
 Con Docker Compose, `.env` se carga con `env_file`. Para `dotnet run` directo, cargar el archivo en la sesión:
@@ -216,8 +216,18 @@ La API queda disponible en `http://localhost:8080` y MySQL en `localhost:3306`.
 | JWT emitido en login | Sí | `POST /api/Usuario/login` |
 | JWT exigido por el servidor | **No** | 0 atributos `[Authorize]` |
 | Matriz de roles del servidor | **No** | `conf/AuthRole.json` vacío |
-| Contraseñas hasheadas | **No** (AES reversible) | `Utils/EncryptionHelper.cs` |
-| Endpoint que devuelve la contraseña | **Sí** | `GET /api/Usuario/consultarpass` |
+| Contraseñas hasheadas | **Sí** (BCrypt, `workFactor` 12) | `Utils/PasswordHasher.cs` |
+| Endpoint que devuelve la contraseña | **No** (devuelve `null`; se elimina en T0.5) | `GET /api/Usuario/consultarpass` |
+
+### Política de contraseña
+
+La regla vive en el servidor, en `Utils/PasswordPolicy.cs`: entre **12 y 128 caracteres**, sin
+restringir el juego de caracteres. Se aplica en alta, edición y cambio de contraseña; una violación
+devuelve `400` con `La contraseña debe tener entre 12 y 128 caracteres.`
+
+El hash es BCrypt con `workFactor` 12 y prefijo `$2`. Las filas que todavía guardan el cifrado AES
+heredado se verifican con la clave de `Encryption__Key` y se reescriben como BCrypt en el primer
+login correcto; ninguna lectura devuelve la contraseña ni el hash.
 
 ### API Key (global)
 
@@ -366,14 +376,14 @@ dotnet test
 ```
 
 Framework: **xUnit** + **Moq** + **EF Core InMemory**.  
-49 archivos de prueba con **295 casos** distribuidos entre servicios y controladores.
+50 archivos de prueba con **310 casos** distribuidos entre servicios y controladores.
 
 ### Estado de verificación
 
 | Comprobación | Comando | Resultado |
 |---|---|---|
 | Build | `dotnet build clinichm-api.sln` | 0 advertencias, 0 errores |
-| Pruebas | `dotnet test Tests/Tests.csproj` | 295 total · 290 pasan · 5 fallan |
+| Pruebas | `dotnet test Tests/Tests.csproj` | 310 total · 305 pasan · 5 fallan |
 
 Los 5 fallos tienen causa identificada: 2 pruebas usan la ruta absoluta
 `C:\Clinichm-api\Mocks\Medicos_TestPlantilla.xlsx` y 3 caen por un `NullReferenceException` real en
@@ -402,8 +412,10 @@ docker-compose up -d
   `{"status":"Healthy"}` cuando la API y MySQL responden. Hasta T0.6 el endpoint exige la API key;
   después quedará anónimo.
 
-Verificación de referencia (clon limpio, 2026-12-03): 29 tablas creadas, `__EFMigrationsHistory`
-con `20260629230013_migrations_v1.0`, health `200`.
+Verificación de referencia (2026-12-04): el esquema v1.0 más `AddPasswordHash` deja 29 tablas;
+`__EFMigrationsHistory` contiene `20260629230013_migrations_v1.0` y
+`20261204030449_AddPasswordHash`. La migración conservó una contraseña AES sembrada, la reescribió
+como BCrypt en el primer login y eliminó la columna `Password`.
 
 El `Dockerfile` usa build multi-stage:
 1. `dotnet restore` + `dotnet publish` con `mcr.microsoft.com/dotnet/sdk:8.0`

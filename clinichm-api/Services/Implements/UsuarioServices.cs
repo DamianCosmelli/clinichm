@@ -2,7 +2,10 @@ using clinichm_api.DTOs;
 using clinichm_api.Models;
 using clinichm_api.Data;
 using clinichm_api.Repositories;
+using clinichm_api.Utils;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace clinichm_api.Services
 {
@@ -25,7 +28,7 @@ namespace clinichm_api.Services
                     UserName = usuarioDTO.UserName,
                     Nombre = usuarioDTO.Nombre,
                     Apellido = usuarioDTO.Apellido,
-                    Password = EncryptionHelper.Encrypt(usuarioDTO.Password!), // Encriptar la contraseña
+                    PasswordHash = PasswordHasher.Hash(usuarioDTO.Password!), // Hash BCrypt, nunca reversible
                     RolId = usuarioDTO.RolId,
                     Celular = usuarioDTO.Celular,
                     SucursalID = usuarioDTO.SucursalID
@@ -142,7 +145,8 @@ namespace clinichm_api.Services
                 return new UsuarioPassResponseDTO
                 {
                     UserName = usuario.UserName,
-                    Password = EncryptionHelper.Decrypt(usuario.Password!), // Desencriptar la contraseña
+                    // Un hash no se descifra: consultarpass deja de exponer contraseñas (T0.5 lo elimina).
+                    Password = null,
                 };
             }
             catch (DbUpdateException dbEx)
@@ -164,10 +168,10 @@ namespace clinichm_api.Services
                 usuario.UserName = usuarioDTO.UserName;
                 usuario.Nombre = usuarioDTO.Nombre;
                 usuario.Apellido = usuarioDTO.Apellido;
-                // Si la contraseña ha sido modificada, encriptarla antes de actualizar
+                // Si la contraseña ha sido modificada, guardar su hash BCrypt
                 if (!string.IsNullOrEmpty(usuarioDTO.Password))
                 {
-                    usuario.Password = EncryptionHelper.Encrypt(usuarioDTO.Password!); // Encriptar la contraseña
+                    usuario.PasswordHash = PasswordHasher.Hash(usuarioDTO.Password!);
                 }
                 usuario.RolId = usuarioDTO.RolId;
                 usuario.Celular = usuarioDTO.Celular;
@@ -194,12 +198,17 @@ namespace clinichm_api.Services
                 throw new Exception($"Error al actualizar el usuario con ID {id}", ex);
             }
         }
-        public async Task<UsuarioFullDTO?> GetByUserNameAsync(UsuarioAuthDTO usuarioDTO)
+        public async Task<UsuarioFullDTO?> ValidateCredentialsAsync(UsuarioAuthDTO usuarioDTO)
         {
             try
             {
                 var usuario = await _repository.GetByUserNameAsync(usuarioDTO);
                 if (usuario == null)
+                {
+                    return null;
+                }
+
+                if (!await VerifyPasswordAsync(usuario, usuarioDTO.Password ?? string.Empty))
                 {
                     return null;
                 }
@@ -211,7 +220,6 @@ namespace clinichm_api.Services
                     Nombre = usuario.Nombre,
                     Apellido = usuario.Apellido,
                     RolId = usuario.RolId,
-                    Password = EncryptionHelper.Decrypt(usuario.Password!),
                     Celular = usuario.Celular,
                     SucursalID = usuario.SucursalID
                 };
@@ -222,9 +230,51 @@ namespace clinichm_api.Services
             }
             catch (Exception ex)
             {
-                throw new Exception($"Error al obtener el usuario {usuarioDTO.UserName}", ex);
+                throw new Exception($"Error al validar el usuario {usuarioDTO.UserName}", ex);
             }
         }
+
+        /// <summary>
+        /// Verifica una contraseña contra el hash guardado. Si la fila todavía contiene
+        /// un cifrado AES (migración pendiente), compara y al acierto reescribe con BCrypt.
+        /// </summary>
+        private async Task<bool> VerifyPasswordAsync(Usuario usuario, string password)
+        {
+            if (string.IsNullOrEmpty(usuario.PasswordHash))
+            {
+                return false;
+            }
+
+            if (PasswordHasher.IsBcryptHash(usuario.PasswordHash))
+            {
+                return PasswordHasher.Verify(password, usuario.PasswordHash);
+            }
+
+            if (!LegacyPasswordMatches(password, usuario.PasswordHash))
+            {
+                return false;
+            }
+
+            usuario.PasswordHash = PasswordHasher.Hash(password);
+            await _repository.UpdateAsync(usuario);
+            return true;
+        }
+
+        private static bool LegacyPasswordMatches(string password, string cipherText)
+        {
+            try
+            {
+                var decrypted = EncryptionHelper.Decrypt(cipherText);
+                return CryptographicOperations.FixedTimeEquals(
+                    Encoding.UTF8.GetBytes(decrypted),
+                    Encoding.UTF8.GetBytes(password));
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public async Task<UsuarioAuthDTO?> ChangePassAsync(UsuarioCambioPassDTO usuarioRequest)
         {
             try
@@ -240,19 +290,18 @@ namespace clinichm_api.Services
                     return null; // Usuario no encontrado
                 }
 
-                if (usuario.Password != EncryptionHelper.Encrypt(usuarioRequest.OldPassword!))
+                if (!await VerifyPasswordAsync(usuario, usuarioRequest.OldPassword ?? string.Empty))
                 {
                     throw new Exception("La contraseña actual no coincide.");
                 }
 
-                // Actualizar la contraseña en el objeto usuario
-                usuario.Password = EncryptionHelper.Encrypt(usuarioRequest.NewPassword!); // Encriptar la nueva contraseña
+                usuario.PasswordHash = PasswordHasher.Hash(usuarioRequest.NewPassword!);
                 await _repository.UpdateAsync(usuario);
 
                 return new UsuarioAuthDTO
                 {
                     UserName = usuario.UserName,
-                    Password = EncryptionHelper.Decrypt(usuario.Password!) // Devolver la contraseña desencriptada
+                    Password = null
                 };
             }
             catch (DbUpdateException dbEx)

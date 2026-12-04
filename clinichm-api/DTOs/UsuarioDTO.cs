@@ -26,8 +26,6 @@ public class UsuarioFullDTO
 
     public string? Apellido {get; set;}
 
-    public string? Password {get; set;}
-
     public int RolId {get; set;}
 
     public string? Celular {get; set;}

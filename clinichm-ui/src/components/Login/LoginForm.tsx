@@ -86,17 +86,16 @@ const LoginForm: React.FC = () => {
             <div className="flex items-center relative">
               <input
                 //className="input-style pr-10"
-                className={`${password.length > 0 && password.length < 6 ? 'input-style-red' : 'input-style'}`}
+                className={`${password.length > 0 && password.length < 12 ? 'input-style-red' : 'input-style'}`}
                 type={showPassword ? "text" : "password"}
                 placeholder="Ingresar contraseña"
                 value={password}
                 //onChange={e => setPassword(e.target.value)}
                 spellCheck={false}
                 autoComplete="current-password"
-                maxLength={12}
                 onInput={(e) => {
                 const input = e.target as HTMLInputElement;
-                input.value = input.value.replace(/[^a-zA-Z0-9!@#$%]/g, ""); // Permite letras, números y caracteres especiales comunes
+                // Sin filtro de caracteres: la regla de contraseña vive en el servidor.
                 setPassword(input.value)
               }}
               onKeyDown={(e) => {
@@ -138,7 +137,7 @@ const LoginForm: React.FC = () => {
                 className="mr-1 w-[14px] h-[14px]"
               />
               <span className="text-[#5E5D5D] text-sm font-poppins font-normal leading-[19.6px]" title='Letras (mayúsculas y minúsculas), números y caracteres especiales !@#$%'>
-                Debe tener entre 6 y 12 caracteres.
+                Debe tener entre 12 y 128 caracteres.
               </span>
             </div>)}         
           </div>

@@ -11,7 +11,8 @@ public class Usuario
 
     public string? Apellido {get; set;}
 
-    public string? Password {get; set;}
+    // BCrypt hash (workFactor 12, prefijo $2). Nunca se descifra en lectura.
+    public string? PasswordHash {get; set;}
 
     public int RolId {get; set;}
 

@@ -4,7 +4,7 @@ Mapeo completo de los 38 hallazgos de [`docs/mejoras.md`](../docs/mejoras.md) a 
 por severidad definidas en [`odd/README.md`](./README.md).
 
 > **Cobertura: 38 / 38 hallazgos asignados.** Ninguno queda sin etapa ni tarea.
-> Última actualización: 2026-12-03.
+> Última actualización: 2026-12-04.
 
 ---
 
@@ -13,7 +13,7 @@ por severidad definidas en [`odd/README.md`](./README.md).
 | Etapa | Severidad | Ítems | Tareas | Rama | Criterio de salida |
 |---|---|---:|---:|---|---|
 | 0 | Crítico | 11 | 9 | `improve/etapa-0-critico` | 12 escenarios de ADR-001 §12 en verde; sin secretos rastreados; sin `consultarpass`; sin API Key en el bundle |
-| 1 | Alto | 10 | 7 | `improve/etapa-1-alto` | Suite de backend verde (295/295); CI ejecutando build + test + lint + typecheck |
+| 1 | Alto | 10 | 7 | `improve/etapa-1-alto` | Suite de backend verde (310/310); CI ejecutando build + test + lint + typecheck |
 | 2 | Medio | 11 | 10 | `improve/etapa-2-medio` | Listados paginados; errores sin detalle interno; cliente HTTP tipado; componentes descompuestos |
 | 3 | Bajo | 6 | 6 | `improve/etapa-3-bajo` | READMEs coherentes y verificados en CI; assets optimizados; estados de UI homogéneos |
 | — | **Total** | **38** | **32** | — | — |
@@ -31,12 +31,12 @@ Leyenda de estado: `pendiente` · `en curso` · `hecha` · `parcial` · `bloquea
 |---|---|---|---|---|---|---|
 | M-SEC-04 | Crítico | Ambos | Secretos versionados | 0 | T0.1 | `hecho` |
 | M-BE-02 | Crítico | Backend | Endpoint que expone contraseñas | 0 | T0.5 | `pendiente` |
-| M-BE-03 | Crítico | Backend | Contraseñas con cifrado reversible | 0 | T0.4 | `pendiente` |
+| M-BE-03 | Crítico | Backend | Contraseñas con cifrado reversible | 0 | T0.4 | `parcial` |
 | M-BE-01 | Crítico | Ambos | Autorización real inexistente | 0 | T0.6 | `pendiente` |
 | M-BE-05 | Alto → 0 | Ambos | JWT emitido pero no usado | 0 | T0.6 | `pendiente` |
 | M-BE-08 | Alto → 0 | Backend | Despliegue no reproducible | 0 | T0.2 | `hecho` |
 | M-FE-06 | Medio → 0 | Frontend | `apiBaseUrl` por defecto inválido | 0 | T0.3 | `hecho` |
-| M-FE-08 | Medio → 0 | Frontend | Política de contraseña inconsistente | 0 | T0.4 | `pendiente` |
+| M-FE-08 | Medio → 0 | Frontend | Política de contraseña inconsistente | 0 | T0.4 | `hecho` |
 | M-FE-09 | Medio → 0 | Frontend | Token en `localStorage` sin refresh | 0 | T0.7 | `pendiente` |
 | M-FE-05 | Medio → 0 | Frontend | `logout` con `TypeError` al expirar | 0 | T0.7 | `pendiente` |
 | M-BE-06 | Alto | Backend | `NullReferenceException` + sync-over-async | 1 | T1.1 | `pendiente` |

@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using clinichm_api.DTOs;
 using clinichm_api.Services;
+using clinichm_api.Utils;
 
 namespace clinichm_api.Controllers
 {
@@ -45,6 +46,7 @@ namespace clinichm_api.Controllers
         [HttpPost]
         public async Task<ActionResult<UsuarioResponseDTO>> Create(UsuarioDTO UsuarioDTO)
         {
+            PasswordPolicy.EnsureValid(UsuarioDTO.Password);
             var newUsuario = await _usuarioService.AddAsync(UsuarioDTO);
             return CreatedAtAction(nameof(GetAll), new { id = newUsuario!.Id }, newUsuario);
         }
@@ -52,6 +54,11 @@ namespace clinichm_api.Controllers
         [HttpPut("{id}")]
         public async Task<ActionResult<UsuarioResponseDTO>> Update(int id, UsuarioDTO UsuarioDTO)
         {
+            if (!string.IsNullOrEmpty(UsuarioDTO.Password))
+            {
+                PasswordPolicy.EnsureValid(UsuarioDTO.Password);
+            }
+
             var updateUsuario = await _usuarioService.UpdateAsync(id, UsuarioDTO);
             return updateUsuario == null ? NotFound() : Ok(updateUsuario);
         }
@@ -87,14 +94,8 @@ namespace clinichm_api.Controllers
                 //return BadRequest("Debe proporcionar un nombre de usuario y contraseña.");
                 throw new BadHttpRequestException("Debe proporcionar un nombre de usuario y contraseña.");
             }
-            var usuario = await _usuarioService.GetByUserNameAsync(request);
-            if (usuario == null) // || !BCrypt.Net.BCrypt.Verify(request.Password, usuario.Password))
-            {
-                throw new UnauthorizedAccessException("Usuario o contraseña incorrectos");
-            }
-
-            // Compara con la contraseña enviada
-            if (request.Password != usuario.Password)
+            var usuario = await _usuarioService.ValidateCredentialsAsync(request);
+            if (usuario == null)
             {
                 throw new UnauthorizedAccessException("Usuario o contraseña incorrectos");
             }
@@ -131,6 +132,8 @@ namespace clinichm_api.Controllers
             {
                 throw new BadHttpRequestException("Debe proporcionar un nombre de usuario, contraseña antigua y nueva.");
             }
+
+            PasswordPolicy.EnsureValid(request.NewPassword);
 
             var usuario = await _usuarioService.ChangePassAsync(request);
             if (usuario == null)

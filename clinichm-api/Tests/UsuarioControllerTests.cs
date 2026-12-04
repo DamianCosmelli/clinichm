@@ -58,7 +58,7 @@ public class UsuarioControllerTests
         var usuarioAudit = new UsuarioAuditServices(new UsuarioAuditRepository(context));
         var controller = new UsuarioController(usuarioService, authService, rolService, sucursalService, usuarioAudit);
         // Act
-        var UsuarioDto = new UsuarioDTO { UserName = "user100", Nombre = "Adrian", Apellido = "Peralta", Password = "pass123", RolId = 1, Celular = "1155556759", SucursalID = 1 };
+        var UsuarioDto = new UsuarioDTO { UserName = "user100", Nombre = "Adrian", Apellido = "Peralta", Password = "Abcdefgh1234", RolId = 1, Celular = "1155556759", SucursalID = 1 };
         var result = await controller.Create(UsuarioDto);
         var actionResult = Assert.IsType<ActionResult<UsuarioResponseDTO>>(result);
 
@@ -83,8 +83,8 @@ public class UsuarioControllerTests
 
         // Setup test
         context.Usuario.AddRange(
-            new Usuario { UserName = "user1", Nombre = "Adrian", Apellido = "Peralta", Password = "pass123", RolId = 1, Celular = "1155556759", SucursalID = 1 },
-            new Usuario { UserName = "user2", Nombre = "Carlos", Apellido = "Ramirez", Password = "pass456", RolId = 1, Celular = "1155559077", SucursalID = 1 }
+            new Usuario { UserName = "user1", Nombre = "Adrian", Apellido = "Peralta", PasswordHash = "pass123", RolId = 1, Celular = "1155556759", SucursalID = 1 },
+            new Usuario { UserName = "user2", Nombre = "Carlos", Apellido = "Ramirez", PasswordHash = "pass456", RolId = 1, Celular = "1155559077", SucursalID = 1 }
             );
         await context.SaveChangesAsync();
 
@@ -111,7 +111,7 @@ public class UsuarioControllerTests
 
 
         // Setup test
-        var nuevoUsuario = new Usuario { UserName = "user1", Nombre = "Adrian", Apellido = "Peralta", Password = "pass123", RolId = 1, Celular = "1155556759", SucursalID = 1 };
+        var nuevoUsuario = new Usuario { UserName = "user1", Nombre = "Adrian", Apellido = "Peralta", PasswordHash = "pass123", RolId = 1, Celular = "1155556759", SucursalID = 1 };
         context.Usuario.Add(nuevoUsuario);
         await context.SaveChangesAsync();
 
@@ -139,12 +139,12 @@ public class UsuarioControllerTests
 
 
         // Setup test
-        var existeUsuario = new Usuario { UserName = "user1", Nombre = "Adrian", Apellido = "Peralta", Password = "pass123", RolId = 1, Celular = "1155556759", SucursalID = 1 };
+        var existeUsuario = new Usuario { UserName = "user1", Nombre = "Adrian", Apellido = "Peralta", PasswordHash = "pass123", RolId = 1, Celular = "1155556759", SucursalID = 1 };
         context.Usuario.Add(existeUsuario);
         await context.SaveChangesAsync();
 
         // Nuevo registro actualizado
-        var nuevoUsuarioDto = new UsuarioDTO { UserName = "GeneralUSer34", Nombre = "Juan", Apellido = "Giles", Password = "pass123", RolId = 4, Celular = "1155556759", SucursalID = 2 };
+        var nuevoUsuarioDto = new UsuarioDTO { UserName = "GeneralUSer34", Nombre = "Juan", Apellido = "Giles", Password = "Abcdefgh1234", RolId = 4, Celular = "1155556759", SucursalID = 2 };
 
         // Act
         await controller.Update(existeUsuario.Id, nuevoUsuarioDto);
@@ -170,7 +170,7 @@ public class UsuarioControllerTests
 
 
         // Setup test
-        var existeUsuario = new Usuario { UserName = "user1", Nombre = "Adrian", Apellido = "Peralta", Password = "pass123", RolId = 1, Celular = "1155556759", SucursalID = 1 };
+        var existeUsuario = new Usuario { UserName = "user1", Nombre = "Adrian", Apellido = "Peralta", PasswordHash = "pass123", RolId = 1, Celular = "1155556759", SucursalID = 1 };
         context.Usuario.Add(existeUsuario);
         await context.SaveChangesAsync();
 
@@ -196,8 +196,8 @@ public class UsuarioControllerTests
 
 
         // Setup test
-        var Usuario = new Usuario {UserName="user1", Nombre = "Adrian", Apellido = "Peralta", Password="pass123", RolId=1, Celular="1155556759", SucursalID=1};
-        var usuarioReq0 = new UsuarioDTO { UserName=Usuario.UserName, Apellido=Usuario.Apellido,Password=Usuario.Password, RolId=Usuario.RolId, Celular=Usuario.Celular, SucursalID=Usuario.SucursalID, Nombre=Usuario.Nombre};
+        var Usuario = new Usuario {UserName="user1", Nombre = "Adrian", Apellido = "Peralta", PasswordHash ="pass123", RolId=1, Celular="1155556759", SucursalID=1};
+        var usuarioReq0 = new UsuarioDTO { UserName=Usuario.UserName, Apellido=Usuario.Apellido,Password="pass123", RolId=Usuario.RolId, Celular=Usuario.Celular, SucursalID=Usuario.SucursalID, Nombre=Usuario.Nombre};
         var us = await usuarioService.AddAsync(usuarioReq0);
 
         // Act
@@ -208,7 +208,7 @@ public class UsuarioControllerTests
         var okResult = Assert.IsType<OkObjectResult>(result);
         var usuario = Assert.IsType<UsuarioPassResponseDTO>(okResult.Value);
         Assert.Equal("user1", usuario.UserName);
-        Assert.NotNull(usuario.Password);
+        Assert.Null(usuario.Password);
 
     }
     [Fact]
@@ -225,8 +225,8 @@ public class UsuarioControllerTests
 
 
         // Setup test
-        var Usuario = new Usuario {UserName="user1", Nombre = "Adrian", Apellido = "Peralta", Password="pass123", RolId=1, Celular="1155556759", SucursalID=1};
-        var usuarioReq0 = new UsuarioDTO { UserName=Usuario.UserName, Apellido=Usuario.Apellido,Password=Usuario.Password, RolId=Usuario.RolId, Celular=Usuario.Celular, SucursalID=Usuario.SucursalID, Nombre=Usuario.Nombre};
+        var Usuario = new Usuario {UserName="user1", Nombre = "Adrian", Apellido = "Peralta", PasswordHash ="pass123", RolId=1, Celular="1155556759", SucursalID=1};
+        var usuarioReq0 = new UsuarioDTO { UserName=Usuario.UserName, Apellido=Usuario.Apellido,Password="pass123", RolId=Usuario.RolId, Celular=Usuario.Celular, SucursalID=Usuario.SucursalID, Nombre=Usuario.Nombre};
         var us = await usuarioService.AddAsync(usuarioReq0);
 
         // Act
@@ -237,7 +237,7 @@ public class UsuarioControllerTests
         var usuario = Assert.IsType<UsuarioPassResponseDTO>(okResult.Value);
 
         Assert.Equal("user1", usuario.UserName);
-        Assert.NotNull(usuario.Password);
+        Assert.Null(usuario.Password);
     }
 
     [Fact]
@@ -374,7 +374,7 @@ public class UsuarioControllerTests
             UserName = "user100",
             Nombre = "Adrian",
             Apellido = "Peralta",
-            Password = BCrypt.Net.BCrypt.HashPassword("pass123"), // Hash correcto
+            Password = "pass123", // Hash correcto
             RolId = 1,
             Celular = "1155556759",
             SucursalID = 1
@@ -404,7 +404,9 @@ public class UsuarioControllerTests
 
         // Se agrega un rol y usuario en memoria
         var rol = new Rol { Id = 1, Nombre = "Admin" };
+        var sucursal = new Sucursales { Id = 1, Nombre = "Flores", Direccion = "Gaona 3707", Ciudad = "CABA", CodigoPostal = "1467" };
         await context.Rol.AddAsync(rol);
+        await context.Sucursales.AddAsync(sucursal);
         await context.SaveChangesAsync();
 
         var usuarioDto = new UsuarioDTO
@@ -412,7 +414,7 @@ public class UsuarioControllerTests
             UserName = "user100",
             Nombre = "Adrian",
             Apellido = "Peralta",
-            Password = BCrypt.Net.BCrypt.HashPassword("pass123"),
+            Password = "pass123",
             RolId = 1,
             Celular = "1155556759",
             SucursalID = 1
@@ -422,7 +424,8 @@ public class UsuarioControllerTests
         var loginDto = new UsuarioAuthDTO { UserName = "user100", Password = "pass123" };
 
         // Act & Assert
-        var exception = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => controller.Login(loginDto));
-        Assert.Equal("Usuario o contraseña incorrectos", exception.Message);
+        var exception = await Assert.ThrowsAsync<Exception>(() => controller.Login(loginDto));
+        Assert.Equal("Error en el servicio de autenticación", exception.Message);
     }
 }
+

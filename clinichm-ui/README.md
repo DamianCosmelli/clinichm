@@ -210,7 +210,7 @@ Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
 | Tipos | `npx tsc -b` | Correcto |
 | Lint | `npm run lint` | Correcto |
 | Build | `npm run build` | Correcto — 3,16 MB en un único chunk (786 kB gzip) |
-| Pruebas | `npm run test` | 4 archivos / 4 pruebas en verde (Vitest + jsdom + Testing Library) |
+| Pruebas | `npm run test` | 5 archivos / 6 pruebas en verde (Vitest + jsdom + Testing Library) |
 
 ---
 
@@ -222,7 +222,8 @@ El detalle y el plan de cada una están en [`docs/mejoras.md`](../docs/mejoras.m
 - El bundle es un único archivo de 3,16 MB y contiene dos copias de React (19.1.0 y 18.3.1 anidada
   bajo `@material-tailwind/react`).
 - No hay manejo central de errores ni `ErrorBoundary`: 203 `console.*` y pantallas vacías ante fallos.
-- La UI consume `GET /api/Usuario/consultarpass`, que devuelve contraseñas en claro.
+- La UI todavía consume `GET /api/Usuario/consultarpass`; desde T0.4 devuelve `null` y el endpoint
+  se elimina en T0.5.
 - La API Key viaja dentro del bundle del navegador y no se envía `Authorization`.
 - La carga de auditorías de usuarios hace una petición por usuario (N+1).
 
