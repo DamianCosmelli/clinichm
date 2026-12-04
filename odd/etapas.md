@@ -35,7 +35,7 @@ Leyenda de estado: `pendiente` · `en curso` · `hecha` · `parcial` · `bloquea
 | M-BE-01 | Crítico | Ambos | Autorización real inexistente | 0 | T0.6 | `pendiente` |
 | M-BE-05 | Alto → 0 | Ambos | JWT emitido pero no usado | 0 | T0.6 | `pendiente` |
 | M-BE-08 | Alto → 0 | Backend | Despliegue no reproducible | 0 | T0.2 | `hecho` |
-| M-FE-06 | Medio → 0 | Frontend | `apiBaseUrl` por defecto inválido | 0 | T0.3 | `pendiente` |
+| M-FE-06 | Medio → 0 | Frontend | `apiBaseUrl` por defecto inválido | 0 | T0.3 | `hecho` |
 | M-FE-08 | Medio → 0 | Frontend | Política de contraseña inconsistente | 0 | T0.4 | `pendiente` |
 | M-FE-09 | Medio → 0 | Frontend | Token en `localStorage` sin refresh | 0 | T0.7 | `pendiente` |
 | M-FE-05 | Medio → 0 | Frontend | `logout` con `TypeError` al expirar | 0 | T0.7 | `pendiente` |

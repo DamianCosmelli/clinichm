@@ -128,11 +128,15 @@ cp .env.example .env
 
 | Variable | Descripción |
 |---|---|
-| `VITE_API_BASE_URL` | URL base de la API (ej: `http://localhost:5121/`) |
+| `VITE_API_BASE_URL` | Base de la API. Usar `/` para mismo origen: en desarrollo el proxy de Vite reenvía `/api` y en producción nginx lo hace. Una URL absoluta solo si la API vive en otro origen. |
 | `VITE_API_KEY` | API Key para autenticación |
 
 > `.env` está ignorado por Git y contiene la key real. `.env.example` solo lleva marcadores.
 > No existe valor de respaldo en el código: si `VITE_API_KEY` falta, las peticiones fallan con 401.
+
+> **Base relativa:** `ENDPOINTS` resuelve cada ruta contra `window.location.origin`. Con
+> `VITE_API_BASE_URL=/` el resultado es absoluto y del mismo origen; `new URL('api/Medicos', '/')`
+> lanzaba `TypeError: Invalid URL` y rompía el módulo al importarse.
 
 ---
 
@@ -156,10 +160,24 @@ npm run preview
 ### Docker
 
 ```bash
+cp .env.example .env   # completar VITE_API_KEY
 docker-compose up -d
 ```
 
 Sirve los archivos estáticos vía nginx en el puerto 80.
+
+**Mismo origen:** nginx expone `location /api/` y hace proxy a `http://clinichm-api:80` conservando
+el prefijo `/api`. Por eso el contenedor de la UI y el de la API comparten la red `clinichm-net`
+(declarada como red `default` en ambos `docker-compose.yml`). Orden de arranque:
+
+```bash
+cd clinichm-api && docker-compose up -d --build
+cd clinichm-ui  && docker-compose up -d --build
+```
+
+El upstream se resuelve por request (`resolver 127.0.0.11`), así nginx puede arrancar antes que la
+API. El límite de cuerpo sube a 25 MB para no romper las importaciones de Excel que ahora pasan por
+el proxy.
 
 ---
 
@@ -192,7 +210,7 @@ Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
 | Tipos | `npx tsc -b` | Correcto |
 | Lint | `npm run lint` | Correcto |
 | Build | `npm run build` | Correcto — 3,16 MB en un único chunk (786 kB gzip) |
-| Pruebas | `npm run test` | **No existe suite** (se crea en la Etapa 0, T0.0) |
+| Pruebas | `npm run test` | 4 archivos / 4 pruebas en verde (Vitest + jsdom + Testing Library) |
 
 ---
 

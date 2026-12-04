@@ -109,7 +109,7 @@ regla del servidor.
 - [x] **T0.0** - Andamiaje de pruebas de frontend · Habilita S6/S7 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [x] **T0.1** - Rotar secretos y sacarlos del repositorio · S1 · M-SEC-04 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [x] **T0.2** - Versionar migraciones y configuración por entorno · S2 · M-BE-08 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
-- [ ] **T0.3** — Despliegue same-origin · S6 · M-FE-06 · `pendiente`
+- [x] **T0.3** - Despliegue same-origin · S6 · M-FE-06 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [ ] **T0.4** — BCrypt, migración dual y política de contraseña · S3, S7 · M-BE-03, M-FE-08 · `pendiente`
 - [ ] **T0.5** — Eliminar `consultarpass` y su UI · S4 · M-BE-02 · `pendiente`
 - [ ] **T0.6** — Cookie de sesión, políticas y autorización por defecto · S5 · M-BE-01, M-BE-05, M-BE-16 · `pendiente`
@@ -323,3 +323,26 @@ regla del servidor.
     depender de `endpoints.ts`, que todavía tiene el bug de `new URL` de T0.3).
   - GREEN: `npm run test` 3/3, `npx tsc -b` 0, `npm run lint` 0, `npm run build` OK (3.159,52 kB,
     786,17 kB gzip, sin cambio).
+
+- **L9** - 2026-12-03, T0.3 completada en `improve/etapa-0-critico`:
+  - RED: con `VITE_API_BASE_URL=/`, `src/api/endpoints.test.ts` falló al importar el módulo con
+    `TypeError: Invalid base URL: /` en `endpoints.ts:5`. Es el bug de M-FE-06: `new URL('api/Medicos', '/')`
+    no acepta una base relativa y rompe el módulo completo.
+  - Cambios (`0cf66d9` más este commit): `endpoints.ts` resuelve la base contra
+    `window.location.origin` y expone URLs absolutas del mismo origen; `nginx.conf` proxya
+    `location /api/` a `http://clinichm-api:80` conservando el prefijo, con `X-Real-IP`,
+    `X-Forwarded-For` y `X-Forwarded-Proto`, resolución por request (`resolver 127.0.0.11`) y
+    `client_max_body_size 25m` para no romper importaciones de Excel; `Program.cs` agrega
+    `UseForwardedHeaders` y deja de forzar `UseHttpsRedirection` en Production porque el TLS lo
+    termina el proxy; ambos compose comparten `clinichm-net` (la crea el stack de API, la UI la
+    declara `external`); `.env.example` usa `/` y el `.env` local también.
+  - Se agregó `test.env.VITE_API_BASE_URL='/'` en `vite.config.ts` para que las pruebas no dependan
+    del `.env` de cada máquina.
+  - GREEN (clon limpio, HEAD `0cf66d9`, dos stacks con `docker compose up -d --build`): UI en
+    `http://localhost:80` devuelve 200 con `id="root"`; `GET http://localhost/api/health` con
+    `X-API-KEY` devuelve **200** `{"status":"Healthy"}` a través de nginx, sin CORS. El API directo
+    en `:8080` también responde 200. Red `clinichm-net` compartida, sin el aviso de red ajena.
+  - `npm run test` 4/4, `npx tsc -b` 0, `npm run lint` 0, `npm run build` OK (3.158,68 kB),
+    `dotnet build` 0/0.
+  - Nota: el health sigue exigiendo `X-API-KEY` hasta T0.6. El orden de arranque es API primero
+    (crea la red y la base), después UI.
