@@ -14,6 +14,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var MyAllowSpecificOrigins = "_myAllowSpecificOrigins";
 var builder = WebApplication.CreateBuilder(args);
@@ -164,6 +165,16 @@ try
 
     var app = builder.Build();
 
+    // nginx termina TLS y reenvía X-Forwarded-Proto/For. La API solo es alcanzable desde
+    // la red interna del compose, así que se aceptan los proxies de esa red.
+    var forwardedHeaders = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+    };
+    forwardedHeaders.KnownNetworks.Clear();
+    forwardedHeaders.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwardedHeaders);
+
     // Aplicar migraciones pendientes al arrancar: un clon limpio no debe requerir pasos manuales.
     // Reintenta mientras MySQL termina de aceptar conexiones; si nunca responde, la aplicación
     // falla al iniciar en lugar de quedar arriba con un esquema incompleto.
@@ -203,7 +214,12 @@ try
 
     app.UseCors(MyAllowSpecificOrigins);
 
-    app.UseHttpsRedirection();
+    // En producción el TLS (si existe) lo termina nginx. Redirigir a https desde la API
+    // rompería el proxy HTTP interno.
+    if (!app.Environment.IsProduction())
+    {
+        app.UseHttpsRedirection();
+    }
 
     app.UseAuthentication();
     
