@@ -111,7 +111,7 @@ regla del servidor.
 - [x] **T0.2** - Versionar migraciones y configuración por entorno · S2 · M-BE-08 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [x] **T0.3** - Despliegue same-origin · S6 · M-FE-06 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [ ] **T0.4** — BCrypt, migración dual y política de contraseña · S3, S7 · M-BE-03, M-FE-08 · `parcial` (2026-12-04, `improve/etapa-0-critico`; pendiente cerrar la ventana de migración AES)
-- [x] **T0.5** — Eliminar `consultarpass` y su UI · S4 · M-BE-02 · `hecho` (2026-12-06, `improve/etapa-0-critico`)
+- [x] **T0.5** — Eliminar `consultarpass` y su UI · S4 · M-BE-02 · `hecho` (2026-12-06, `improve/etapa-0-critico`, `ae0bcc2`)
 - [ ] **T0.6** — Cookie de sesión, políticas y autorización por defecto · S5 · M-BE-01, M-BE-05, M-BE-16 · `pendiente`
 - [ ] **T0.7** — Sesión y errores en el frontend · S6 · M-FE-09, M-FE-05 · `pendiente`
 - [ ] **T0.8** — Suite de aceptación ADR-001 §12 · S5 · `pendiente`
@@ -400,6 +400,7 @@ regla del servidor.
   - GREEN: `dotnet build clinichm-api.sln` 0 advertencias / 0 errores; `dotnet test` 301 total ·
     296 pasan · 5 fallan (solo las conocidas de §Fallos); `npm run test` 5 archivos / 6 pruebas;
     `npx tsc -b` 0; `npm run lint` 0; `npm run build` OK.
+  - Commit: `ae0bcc2` (24 archivos, +120/-388).
   - Limitación declarada: no se ejecutó el 404 en vivo porque el stack de la API no está levantado
     (solo Jellyfin en Docker). El guard estático cubre la ruta; T0.8 la verificará con
     `WebApplicationFactory`.
