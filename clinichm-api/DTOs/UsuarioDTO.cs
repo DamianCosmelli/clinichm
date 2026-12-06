@@ -48,18 +48,6 @@ public class UsuarioResponseDTO
     public int? SucursalID {get; set;}
 }
 
-public class UsuarioPassResponseDTO 
-{
-    public string? UserName {get; set;}
-    public string? Password {get; set;}
-}
-
-public class UsuarioPassRequestDTO 
-{
-    public int? Id {get; set;}
-    public string? UserName {get; set;}
-}
-
 public class UsuarioAuthDTO
 {
     public string? UserName { get; set; }

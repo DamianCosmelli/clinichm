@@ -29,7 +29,6 @@ export const ENDPOINTS = {
     ROL: endpoint('api/Rol'),
     ROLE_COMISION: endpoint('api/RoleComision'),
     USUARIO_AUDIT: endpoint('api/UsuarioAudit'),
-    USUARIO_CONSULTAR_PASS: endpoint('api/Usuario/consultarpass'),
     STOCK: endpoint('api/Stock'),
     //Rutas especiales
     PACIENTES_BUSCAR_POR_DNI: endpoint('api/Pacientes/buscar-por-dni'),

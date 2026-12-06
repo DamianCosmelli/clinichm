@@ -235,11 +235,15 @@ El detalle y la propuesta de corrección están en [`mejoras.md`](./mejoras.md) 
 
 ### Contraseñas
 
-- Almacenamiento: `EncryptionHelper.Encrypt` (AES-256 con **IV fijo** y clave en configuración).
-- Login: se desencripta la contraseña almacenada y se compara en texto plano
-  (`UsuarioController.cs:97`).
-- Existe `GET api/Usuario/consultarpass?id=|username=` que **devuelve la contraseña desencriptada**.
-- `BCrypt` está referenciado pero la verificación por hash está comentada (`UsuarioController.cs:91`).
+- Almacenamiento: BCrypt con `workFactor` 12 y prefijo `$2` (`Utils/PasswordHasher.cs`).
+- Login: `UsuarioServices` verifica el hash BCrypt; las filas heredadas con cifrado AES se
+  verifican con `Encryption__Key` y se reescriben como BCrypt en el primer login correcto (ventana
+  de migración). Ver detalle en `docs/mejoras.md` (M-BE-03).
+- Política: entre 12 y 128 caracteres, sin restringir el juego de caracteres (`Utils/PasswordPolicy.cs`);
+  se aplica en alta, edición y cambio de contraseña.
+- No existe endpoint que devuelva la contraseña ni el hash. El cambio de contraseña es
+  `POST api/Usuario/cambiarpass` (requiere la contraseña actual). El antiguo endpoint de consulta
+  se eliminó en T0.5 (M-BE-02).
 
 ---
 

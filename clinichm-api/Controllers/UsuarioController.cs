@@ -67,25 +67,6 @@ namespace clinichm_api.Controllers
         public async Task<ActionResult> Delete(int id) =>
             await _usuarioService.DeleteAsync(id) ? NoContent() : NotFound();
 
-        [HttpGet("consultarpass")]
-        public async Task<IActionResult> GetUsuarioPass([FromQuery] int? id, [FromQuery] string? username)
-        {
-            if (id == null && string.IsNullOrEmpty(username))
-            {
-                return BadRequest("Debe proporcionar al menos un parámetro: id o username.");
-            }
-
-            var usuarioDTO = new UsuarioPassRequestDTO { Id = id, UserName = username };
-            var usuarioResponse = await _usuarioService.GetByIdOrUsernameAsync(usuarioDTO);
-
-            if (usuarioResponse == null)
-            {
-                return NotFound();
-            }
-
-            return Ok(usuarioResponse);
-        }
-
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] UsuarioAuthDTO request)
         {

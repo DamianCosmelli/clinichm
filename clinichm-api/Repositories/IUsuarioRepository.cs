@@ -6,6 +6,5 @@ using System.Threading.Tasks;
 
 public interface IUsuarioRepository : IRepository<Usuario>
 {
-    Task<Usuario?> GetByIdOrUsernameAsync(UsuarioPassRequestDTO usuarioDTO);
     Task<Usuario?> GetByUserNameAsync(UsuarioAuthDTO usuarioDTO);
 }

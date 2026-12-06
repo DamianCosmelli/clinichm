@@ -326,7 +326,7 @@ Tablas reutilizables (`TableListados`, `EditableTableListados`), modales (`Elimi
 | Aspecto | Regla actual |
 |---|---|
 | Protocolo | REST sobre HTTP, JSON |
-| Rutas | `api/{Controlador}` con `[controller]`; acciones especiales por subruta (`rango-fecha`, `buscar-por-dni`, `consultarpass`…) |
+| Rutas | `api/{Controlador}` con `[controller]`; acciones especiales por subruta (`rango-fecha`, `buscar-por-dni`, `cambiarpass`…) |
 | Autenticación | Header `X-API-KEY` obligatorio; JWT emitido pero no exigido |
 | Nomenclatura | camelCase en JSON (frontend) ↔ PascalCase en C# |
 | Decimales | `DecimalJsonConverter` redondea **todo** `decimal` a 2 posiciones al serializar |
@@ -443,8 +443,8 @@ flowchart LR
 | Autorización por rol en el API | **Ausente** | `AuthRole.json` vacío |
 | Autorización por rol en el cliente | Presente | `PrivateRoute` en `App.tsx` |
 | Secreto compartido (API Key) | Presente, **público** | `config.ts:3`, `.env.example` |
-| Hashing de contraseñas | **Ausente** (AES reversible) | `EncryptionHelper`, `UsuarioServices` |
-| Exposición de contraseñas | **Presente** | `GET consultarpass` |
+| Hashing de contraseñas | **Presente** (BCrypt; ventana AES heredada) | `PasswordHasher`, `UsuarioServices` |
+| Exposición de contraseñas | **Eliminada** | Sin endpoint de lectura; hash irreversible |
 | Validación de entrada | Parcial | DTOs sin `DataAnnotations`; Zod solo en cliente |
 | CORS | Abierto en desarrollo | `AllowedOrigins: ["*"]` |
 | TLS | Fuera de la aplicación | Depende del proxy externo |
@@ -545,8 +545,9 @@ Los límites con mayor impacto arquitectónico, con su referencia al plan de mej
 
 1. **Identidad y autorización no existen del lado servidor** → rediseñar el modelo de acceso
    (M-BE-01, M-BE-05). Es la decisión que condiciona todo lo demás.
-2. **Credenciales reversibles y expuestas** → hashing + eliminación de `consultarpass`
-   (M-BE-02, M-BE-03).
+2. **Credenciales reversibles y expuestas** → hashing BCrypt y eliminación de `consultarpass`
+   (M-BE-02, M-BE-03). Queda la ventana AES: las filas heredadas se rehashean en su primer login
+   correcto y la clave AES se retira al cerrarla.
 3. **Configuración y despliegue no reproducibles** → versionar migraciones, inyectar secretos por
    entorno, definir proxy/TLS (M-BE-08, M-SEC-04, M-BE-19).
 4. **Contrato API↔UI mantenido a mano** → evaluar generación de tipos desde OpenAPI si el contrato

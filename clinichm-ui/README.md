@@ -222,8 +222,8 @@ El detalle y el plan de cada una están en [`docs/mejoras.md`](../docs/mejoras.m
 - El bundle es un único archivo de 3,16 MB y contiene dos copias de React (19.1.0 y 18.3.1 anidada
   bajo `@material-tailwind/react`).
 - No hay manejo central de errores ni `ErrorBoundary`: 203 `console.*` y pantallas vacías ante fallos.
-- La UI todavía consume `GET /api/Usuario/consultarpass`; desde T0.4 devuelve `null` y el endpoint
-  se elimina en T0.5.
+- La UI ya no consulta contraseñas: desde T0.5 no existe endpoint de lectura y el cambio de
+  contraseña usa el flujo autenticado (`POST api/Usuario/cambiarpass`).
 - La API Key viaja dentro del bundle del navegador y no se envía `Authorization`.
 - La carga de auditorías de usuarios hace una petición por usuario (N+1).
 

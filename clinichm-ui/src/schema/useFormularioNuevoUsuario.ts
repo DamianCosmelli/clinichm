@@ -2,27 +2,43 @@ import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
-export const schema = z.object({
+// Política del servidor (S7): 12–128 caracteres, sin filtro de juego de caracteres.
+export const passwordRule = z
+  .string()
+  .min(12, "La contraseña debe tener entre 12 y 128 caracteres")
+  .max(128, "La contraseña debe tener entre 12 y 128 caracteres");
+
+const baseFields = {
   nombreApellido: z.string().min(1, "El nombre y apellido es obligatorio"),
-  userName: z.string()
-    .min(1, "El nombre de usuario es obligatorio")
-    .regex(/^[a-z0-9]+$/, "Solo se permiten letras minúsculas y números"), // Actualización: solo minúsculas y números
-  password: z
+  userName: z
     .string()
-    .min(6, "La contraseña debe tener mínimo 6 y máximo 12 caracteres")
-    .max(12, "La contraseña debe tener mínimo 6 y máximo 12 caracteres")
-    .regex(/^[a-zA-Z0-9!@#$%]+$/, "La contraseña solo puede contener letras, números y caracteres especiales !@#$%"), // Actualización: solo minúsculas y números
+    .min(1, "El nombre de usuario es obligatorio")
+    .regex(/^[a-z0-9]+$/, "Solo se permiten letras minúsculas y números"),
   celular: z
     .string()
     .min(1, "El celular es obligatorio")
-    .regex(/^\d{1,11}$/, "El celular debe contener solo números y tener un máximo de 11 dígitos"), // Actualización: solo números, máximo 11
+    .regex(/^\d{1,11}$/, "El celular debe contener solo números y tener un máximo de 11 dígitos"),
   rolId: z.string().min(1, "El rol es obligatorio"),
   sucursalID: z.string().min(1, "La sucursal es obligatoria"),
+};
+
+export const schema = z.object({
+  ...baseFields,
+  password: passwordRule,
 });
 
-export const useFormularioNuevoUsuario = () => {
+// En edición la contraseña es opcional: vacío conserva el hash actual.
+export const schemaEditarUsuario = z.object({
+  ...baseFields,
+  password: z.union([z.literal(""), passwordRule]),
+});
+
+export type FormularioNuevoUsuarioData = z.infer<typeof schema>;
+
+export const useFormularioNuevoUsuario = (options?: { optionalPassword?: boolean }) => {
+  const activeSchema = options?.optionalPassword ? schemaEditarUsuario : schema;
   const { register, handleSubmit, setValue, reset, control, watch, formState } = useForm({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(activeSchema),
     defaultValues: {
       nombreApellido: "",
       userName: "",

@@ -114,7 +114,10 @@ leer y modificar pacientes, turnos, caja, stock y usuarios. El login y el rol no
 
 ---
 
-## M-BE-02 — `consultarpass` devuelve contraseñas en texto claro
+## M-BE-02 - `consultarpass` devuelve contraseñas en texto claro
+
+**Estado:** `hecho` (T0.5, 2026-12-06) — el endpoint y su uso en la UI fueron eliminados; el
+reemplazo es el flujo autenticado de cambio de contraseña.
 
 **Evidencia**
 - `Controllers/UsuarioController.cs:63-80` → `GET api/Usuario/consultarpass?id=|username=`.
@@ -768,7 +771,7 @@ estado vacío ni reintento.
 ### Fase 0 — Contención de seguridad (1–2 días)
 
 1. M-SEC-04: rotar y sacar secretos del repo.
-2. M-BE-02: eliminar `consultarpass` y su uso en el frontend.
+2. M-BE-02: eliminar `consultarpass` y su uso en el frontend. ✅ (T0.5)
 3. M-BE-03: hashear contraseñas con BCrypt + migración.
 4. M-BE-01 + M-BE-05: `[Authorize]` por defecto, `Authorization` desde el frontend,
    `AuthRole` reemplazado por políticas.

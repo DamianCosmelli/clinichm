@@ -23,7 +23,7 @@ API RESTful para la gestión integral de una clínica médica: turnos, pacientes
 | Swashbuckle (Swagger) | 6.6.2 | Documentación interactiva |
 | ClosedXML | 0.104.2 | Generación de reportes Excel |
 | Health Checks | 8.0.3 / 8.0.1 | Health checks de app y BD |
-| xUnit + Moq + EF InMemory | 2.5.3 / 4.20.70 / 8.0.3 | 310 pruebas unitarias |
+| xUnit + Moq + EF InMemory | 2.5.3 / 4.20.70 / 8.0.3 | 301 pruebas unitarias |
 
 ---
 
@@ -94,7 +94,7 @@ clinichm-api/
 ├── Utils/                   # Filtros globales (ApiKey, BadRequest, NotFound), EncryptionHelper
 ├── Extensions/              # DI registration (ServiceCollectionExtensions)
 ├── Migrations/              # Migraciones versionadas; se aplican al arrancar
-├── Tests/                   # 50 archivos / 310 casos (xUnit + Moq) — anidado en el proyecto API
+├── Tests/                   # 50 archivos / 301 casos (xUnit + Moq) - anidado en el proyecto API
 ├── Properties/              # launchSettings.json
 ├── Scripts/                 # Scripts de utilidad (SQL, bash)
 ├── Mocks/                   # Datos de prueba (Excel, JSON)
@@ -217,7 +217,7 @@ La API queda disponible en `http://localhost:8080` y MySQL en `localhost:3306`.
 | JWT exigido por el servidor | **No** | 0 atributos `[Authorize]` |
 | Matriz de roles del servidor | **No** | `conf/AuthRole.json` vacío |
 | Contraseñas hasheadas | **Sí** (BCrypt, `workFactor` 12) | `Utils/PasswordHasher.cs` |
-| Endpoint que devuelve la contraseña | **No** (devuelve `null`; se elimina en T0.5) | `GET /api/Usuario/consultarpass` |
+| Endpoint que devuelve la contraseña | **Eliminado** (T0.5) | Sin acción de lectura; el cambio usa `POST api/Usuario/cambiarpass` |
 
 ### Política de contraseña
 
@@ -376,14 +376,14 @@ dotnet test
 ```
 
 Framework: **xUnit** + **Moq** + **EF Core InMemory**.  
-50 archivos de prueba con **310 casos** distribuidos entre servicios y controladores.
+50 archivos de prueba con **301 casos** distribuidos entre servicios y controladores.
 
 ### Estado de verificación
 
 | Comprobación | Comando | Resultado |
 |---|---|---|
 | Build | `dotnet build clinichm-api.sln` | 0 advertencias, 0 errores |
-| Pruebas | `dotnet test Tests/Tests.csproj` | 310 total · 305 pasan · 5 fallan |
+| Pruebas | `dotnet test Tests/Tests.csproj` | 301 total · 296 pasan · 5 fallan |
 
 Los 5 fallos tienen causa identificada: 2 pruebas usan la ruta absoluta
 `C:\Clinichm-api\Mocks\Medicos_TestPlantilla.xlsx` y 3 caen por un `NullReferenceException` real en

@@ -130,35 +130,6 @@ namespace clinichm_api.Services
                 throw new Exception($"Error al obtener el usuario con ID {id}", ex);
             }
         }
-        // Consulta el password de un usuario consultado por id o username
-        public async Task<UsuarioPassResponseDTO?> GetByIdOrUsernameAsync(UsuarioPassRequestDTO usuarioDTO)
-        {
-            try
-            {
-                var usuario = await _repository.GetByIdOrUsernameAsync(usuarioDTO);
-
-                if (usuario == null)
-                {
-                    return null;
-                }
-
-                return new UsuarioPassResponseDTO
-                {
-                    UserName = usuario.UserName,
-                    // Un hash no se descifra: consultarpass deja de exponer contraseñas (T0.5 lo elimina).
-                    Password = null,
-                };
-            }
-            catch (DbUpdateException dbEx)
-            {
-                throw new Exception("Error en la base de datos", dbEx);
-            }
-            catch (Exception ex)
-            {
-                throw new Exception("Ocurrió un error al obtener el usuario.", ex);
-            }
-        }
-
         public async Task<UsuarioResponseDTO> UpdateAsync(int id, UsuarioDTO usuarioDTO)
         {
             try

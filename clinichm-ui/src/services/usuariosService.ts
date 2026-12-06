@@ -30,30 +30,6 @@ export const ListaUsuarios = async (): Promise<Usuario[]> => {
   }
 };
 
-export const ObtenerPasswordUsuario = async (id?: number, userName?: string): Promise<string> => {
-  try {
-    const params = new URLSearchParams();
-    if (id) params.append('id', id.toString());
-    if (userName) params.append('username', userName);
-
-    const response = await apiService(`${ENDPOINTS.USUARIO_CONSULTAR_PASS}?${params.toString()}`, {
-      headers: {
-        Accept: 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error('Error al obtener la contraseña del usuario');
-    }
-
-    const data = await response.json();
-    return data.password; // Asumimos que el endpoint devuelve un objeto con la propiedad "password"
-  } catch (error) {
-    console.error('Error al obtener la contraseña del usuario:', error);
-    throw error;
-  }
-};
-
 export const crearUsuario = async (usuario: Partial<Usuario>): Promise<void> => {
   try {
     const response = await apiService(ENDPOINTS.USUARIOS, {

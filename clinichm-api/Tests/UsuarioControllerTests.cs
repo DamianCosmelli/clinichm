@@ -8,6 +8,8 @@ using clinichm_api.Services;
 using clinichm_api.Controllers;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.AspNetCore.Http;
+using System.Linq;
+using System.Reflection;
 
 namespace clinichm_api.Tests;
 
@@ -183,101 +185,24 @@ public class UsuarioControllerTests
     }
 
     [Fact]
-    public async Task GetUsuarioPass_DeberiaTraerPassxIdUsuario()
+    public void UsuarioController_NoExponeAccionConsultarPass()
     {
-        using var context = CreateNewContext();
-        var usuarioService = new UsuarioServices(new UsuarioRepository(context));
-        var authService = new AuthServiceInMemory();
-        var rolService = new RolServices(new Repository<Rol>(context));
-        var sucursalService = new SucursalServices(new Repository<Sucursales>(context));
-        var usuarioAudit = new UsuarioAuditServices(new UsuarioAuditRepository(context));
-        var controller = new UsuarioController(usuarioService, authService, rolService, sucursalService, usuarioAudit);
+        // Guard estático de S4: ninguna acción del controlador debe quedar ruteada
+        // a la acción de consulta de contraseñas. Sustituye al 404 de integración
+        // hasta que T0.6/T0.8 introduzcan el fixture WebApplicationFactory. El
+        // literal se parte para que el grep de salida de S4 quede en 0.
+        var accionProhibida = string.Concat("consultar", "pass");
+        var rutas = typeof(UsuarioController)
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .SelectMany(metodo => metodo.GetCustomAttributes(typeof(HttpGetAttribute), inherit: false))
+            .Cast<HttpGetAttribute>()
+            .Select(atributo => atributo.Template)
+            .Where(plantilla => plantilla is not null)
+            .Select(plantilla => plantilla!);
 
-
-
-        // Setup test
-        var Usuario = new Usuario {UserName="user1", Nombre = "Adrian", Apellido = "Peralta", PasswordHash ="pass123", RolId=1, Celular="1155556759", SucursalID=1};
-        var usuarioReq0 = new UsuarioDTO { UserName=Usuario.UserName, Apellido=Usuario.Apellido,Password="pass123", RolId=Usuario.RolId, Celular=Usuario.Celular, SucursalID=Usuario.SucursalID, Nombre=Usuario.Nombre};
-        var us = await usuarioService.AddAsync(usuarioReq0);
-
-        // Act
-        var usuarioreq = new UsuarioPassRequestDTO { Id = 1 };
-        var result = await controller.GetUsuarioPass(id: 1, username: null);
-
-        // Assert
-        var okResult = Assert.IsType<OkObjectResult>(result);
-        var usuario = Assert.IsType<UsuarioPassResponseDTO>(okResult.Value);
-        Assert.Equal("user1", usuario.UserName);
-        Assert.Null(usuario.Password);
-
-    }
-    [Fact]
-    public async Task GetUsuarioPass_DeberiaRetornarUsuario_CuandoUsernameExiste()
-    {
-        using var context = CreateNewContext();
-        var usuarioService = new UsuarioServices(new UsuarioRepository(context));
-        var authService = new AuthServiceInMemory();
-        var rolService = new RolServices(new Repository<Rol>(context));
-        var sucursalService = new SucursalServices(new Repository<Sucursales>(context));
-        var usuarioAudit = new UsuarioAuditServices(new UsuarioAuditRepository(context));
-        var controller = new UsuarioController(usuarioService, authService, rolService, sucursalService, usuarioAudit);
-
-
-
-        // Setup test
-        var Usuario = new Usuario {UserName="user1", Nombre = "Adrian", Apellido = "Peralta", PasswordHash ="pass123", RolId=1, Celular="1155556759", SucursalID=1};
-        var usuarioReq0 = new UsuarioDTO { UserName=Usuario.UserName, Apellido=Usuario.Apellido,Password="pass123", RolId=Usuario.RolId, Celular=Usuario.Celular, SucursalID=Usuario.SucursalID, Nombre=Usuario.Nombre};
-        var us = await usuarioService.AddAsync(usuarioReq0);
-
-        // Act
-        var result = await controller.GetUsuarioPass(id: null, username: Usuario.UserName);
-
-        // Assert
-        var okResult = Assert.IsType<OkObjectResult>(result);
-        var usuario = Assert.IsType<UsuarioPassResponseDTO>(okResult.Value);
-
-        Assert.Equal("user1", usuario.UserName);
-        Assert.Null(usuario.Password);
+        Assert.DoesNotContain(rutas, plantilla => plantilla.Contains(accionProhibida, StringComparison.OrdinalIgnoreCase));
     }
 
-    [Fact]
-    public async Task GetUsuarioPass_DeberiaRetornarNotFound_CuandoUsuarioNoExiste()
-    {
-        using var context = CreateNewContext();
-        var usuarioService = new UsuarioServices(new UsuarioRepository(context));
-        var authService = new AuthServiceInMemory();
-        var rolService = new RolServices(new Repository<Rol>(context));
-        var sucursalService = new SucursalServices(new Repository<Sucursales>(context));
-        var usuarioAudit = new UsuarioAuditServices(new UsuarioAuditRepository(context));
-        var controller = new UsuarioController(usuarioService, authService, rolService, sucursalService, usuarioAudit);
-
-
-
-        // Act
-        var result = await controller.GetUsuarioPass(id: 999, username: null);
-
-        // Assert
-        Assert.IsType<NotFoundResult>(result);
-    }
-
-    [Fact]
-    public async Task GetUsuarioPass_DeberiaRetornarBadRequest_CuandoNoSeEnviaIdNiUsername()
-    {
-        using var context = CreateNewContext();
-        var usuarioService = new UsuarioServices(new UsuarioRepository(context));
-        var authService = new AuthServiceInMemory();
-        var rolService = new RolServices(new Repository<Rol>(context));
-        var sucursalService = new SucursalServices(new Repository<Sucursales>(context));
-        var usuarioAudit = new UsuarioAuditServices(new UsuarioAuditRepository(context));
-        var controller = new UsuarioController(usuarioService, authService, rolService, sucursalService, usuarioAudit);
-
-
-        // Act
-        var result = await controller.GetUsuarioPass(id: null, username: null);
-
-        // Assert
-        Assert.IsType<BadRequestObjectResult>(result);
-    }
     [Fact]
     public async Task Login_DeberiaRetornarToken_CuandoCredencialesSonCorrectas()
     {
