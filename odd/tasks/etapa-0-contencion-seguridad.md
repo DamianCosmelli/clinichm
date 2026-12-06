@@ -409,3 +409,17 @@ regla del servidor.
     `subagent`, por lo que el prompt del revisor llega solo con la línea de binding. La corrección es
     instalar el plugin `plugins-v2` que ya trae `gentle-ai` 5.1.0 y reiniciar OpenCode; queda
     pendiente de decisión del usuario.
+
+- **L12** - 2026-12-06, reparación del transporte de review nativa (ambiente local, sin cambios de producto):
+  - Diagnóstico: con el plugin V2 instalado, `gentle-ai` exige que `opencode --version` reporte 2.x,
+    pero el PATH resolvía un shim Chocolatey 1.1.12 anterior a todo. El host real es OpenCode Desktop
+    2.4.3 y su CLI (`.../ai.opencode.desktop/resources/opencode-cli.exe`) reporta `opencode v2.4.3`.
+  - Corrección: hardlink `~/bin/opencode.exe` → CLI del desktop (2.4.3) y parche local del plugin V2
+    instalado para anteponer `~/bin` al PATH del proceso `gentle-ai review opencode-transport`.
+    El plugin gestionado quedó respaldado como `opencode-review-transport.ts.v2-pristine` (sin `.ts`
+    para que no se cargue como plugin).
+  - Verificado: `gentle-ai review opencode-transport` ya pasa el gate de runtime (solo rechaza por
+    envelope vacío); el STATUS por lineage devuelve los 4 slots de revisión.
+  - Pendiente: reiniciar OpenCode para cargar el plugin parcheado y reanudar
+    `review-a6831670a96145b9` (T0.4). La quota gratuita del proveedor de modelos de review sigue siendo
+    un riesgo aparte.
