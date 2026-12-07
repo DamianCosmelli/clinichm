@@ -31,6 +31,11 @@ public class UsuarioFullDTO
     public string? Celular {get; set;}
 
     public int SucursalID {get; set;}
+
+    // Estado de seguridad; solo lo consumen el login y la validación de cookie.
+    public string? SecurityStamp { get; set; }
+
+    public bool Activo { get; set; } = true;
 }
 public class UsuarioResponseDTO
 {
