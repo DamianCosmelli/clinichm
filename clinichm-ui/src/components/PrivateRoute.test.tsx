@@ -7,7 +7,7 @@ import { AuthContext } from '../utils/authContext';
 const renderAt = (path: string) =>
   render(
     <AuthContext.Provider
-      value={{ user: null, login: () => {}, logout: () => {}, isAuthorized: () => false }}
+      value={{ user: null, login: async () => false, logout: async () => {}, isAuthorized: () => false }}
     >
       <MemoryRouter initialEntries={[path]}>
         <Routes>

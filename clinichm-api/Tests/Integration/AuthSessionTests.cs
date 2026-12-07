@@ -77,6 +77,9 @@ public class AuthSessionTests : IClassFixture<ApiFactory>
 
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Admin", body.GetProperty("role").GetString());
+        // La UI muestra el nombre de la sucursal; /api/Sucursales exige Catalog.Manage,
+        // así que el dato viaja con la sesión.
+        Assert.Equal("Flores", body.GetProperty("sucursal").GetString());
         var permissions = body.GetProperty("permissions")
             .EnumerateArray()
             .Select(entry => entry.GetString())

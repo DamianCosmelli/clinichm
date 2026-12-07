@@ -9,7 +9,7 @@ const InfoPass = () =>  (
         style={{ filter: "grayscale(50%)" }} // Aplicar filtro para que sea gris
       />
       <div className="text-[#5E5D5D] text-sm font-normal font-poppins leading-[19.6px] break-words" title='Letras (mayúsculas y minúsculas), números y caracteres especiales !@#$%'>
-        Debe tener entre 6 y 12 caracteres.
+        Debe tener entre 12 y 128 caracteres.
       </div>
     </div>
   )

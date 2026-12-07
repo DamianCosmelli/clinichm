@@ -3,7 +3,6 @@ import BotonConIcono from '../common/BotonConIcono';
 // Importa los iconos de ojo
 import { EyeIcon, EyeOffIcon } from '@heroicons/react/solid';
 import { AuthContext } from '../../utils/authContext';
-import { loginUsuario } from '../../services/usuariosService';
 import iconoInfo from '../../assets/iconoInfo.svg'; 
 import iconoError from '../../assets/triang_Error.svg'; 
 import logo from "../../assets/logo-db-3.png"; 
@@ -17,14 +16,10 @@ const LoginForm: React.FC = () => {
   const { login } = useContext(AuthContext);
 
   const handleLogin = async () => {
-    // Petición al backend para autenticar y obtener el token
-    const loginToken = await loginUsuario(usuario, password);
-    
-    if (loginToken) {
-      await login(loginToken); // Espera a que el login termine antes de navegar
-    } 
-  else {
-      // Aquí podrías mostrar un mensaje de error
+    // La sesión la crea el servidor con la cookie; la UI solo recibe el resultado.
+    const ok = await login(usuario, password);
+
+    if (!ok) {
       setFailLogin(true);
       console.error('Credenciales incorrectas');
     }

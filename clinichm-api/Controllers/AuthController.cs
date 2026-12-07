@@ -22,17 +22,20 @@ public class AuthController : ControllerBase
     private readonly IUsuarioService _usuarioService;
     private readonly IRolService _rolService;
     private readonly IUsuarioAuditService _usuarioAuditService;
+    private readonly ISucursalService _sucursalService;
     private readonly IMemoryCache _memoryCache;
 
     public AuthController(
         IUsuarioService usuarioService,
         IRolService rolService,
         IUsuarioAuditService usuarioAuditService,
+        ISucursalService sucursalService,
         IMemoryCache memoryCache)
     {
         _usuarioService = usuarioService;
         _rolService = rolService;
         _usuarioAuditService = usuarioAuditService;
+        _sucursalService = sucursalService;
         _memoryCache = memoryCache;
     }
 
@@ -72,7 +75,7 @@ public class AuthController : ControllerBase
 
         await _usuarioAuditService.AddAsync(new UsuarioAuditReqDTO { UsuarioId = usuario.Id }, HttpContext);
 
-        return Ok(BuildMe(usuario.Id, usuario.UserName, usuario.Nombre, usuario.Apellido, rol, usuario.SucursalID));
+        return Ok(await BuildMeAsync(usuario.Id, usuario.UserName, usuario.Nombre, usuario.Apellido, rol, usuario.RolId, usuario.SucursalID));
     }
 
     [HttpPost("logout")]
@@ -92,7 +95,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpGet("me")]
-    public IActionResult Me()
+    public async Task<IActionResult> Me()
     {
         if (!TryGetUserId(out var userId))
         {
@@ -100,16 +103,20 @@ public class AuthController : ControllerBase
         }
 
         var rol = User.FindFirstValue(ClaimTypes.Role) ?? "Guest";
+        var rolId = int.TryParse(User.FindFirstValue("rol_id"), out var parsedRol)
+            ? parsedRol
+            : 0;
         var sucursalId = int.TryParse(User.FindFirstValue("sucursal_id"), out var parsedSucursal)
             ? parsedSucursal
             : 0;
 
-        return Ok(BuildMe(
+        return Ok(await BuildMeAsync(
             userId,
             User.FindFirstValue(ClaimTypes.Name),
             User.FindFirstValue("nombre"),
             User.FindFirstValue("apellido"),
             rol,
+            rolId,
             sucursalId));
     }
 
@@ -158,7 +165,7 @@ public class AuthController : ControllerBase
             BuildPrincipal(usuario, rol),
             new AuthenticationProperties { IsPersistent = true });
 
-        return Ok(BuildMe(usuario.Id, usuario.UserName, usuario.Nombre, usuario.Apellido, rol, usuario.SucursalID));
+        return Ok(await BuildMeAsync(usuario.Id, usuario.UserName, usuario.Nombre, usuario.Apellido, rol, usuario.RolId, usuario.SucursalID));
     }
 
     [HttpPost("users/{id:int}/reset-password")]
@@ -207,20 +214,35 @@ public class AuthController : ControllerBase
         return new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
     }
 
-    private static object BuildMe(
+    /// <summary>
+    /// Datos de sesión que consume la UI. Incluye el nombre de la sucursal porque
+    /// <c>GET /api/Sucursales</c> exige <c>Catalog.Manage</c> y los roles operativos
+    /// igual necesitan mostrarla.
+    /// </summary>
+    private async Task<object> BuildMeAsync(
         int id,
         string? userName,
         string? nombre,
         string? apellido,
         string role,
-        int sucursalId) => new
+        int rolId,
+        int sucursalId)
+    {
+        var sucursal = sucursalId > 0
+            ? await _sucursalService.GetByIdAsync(sucursalId)
+            : null;
+
+        return new
         {
             id,
             userName,
             nombre,
             apellido,
             role,
+            rolId,
             sucursalId,
+            sucursal = sucursal?.Nombre ?? string.Empty,
             permissions = AuthPolicies.PermissionsFor(role)
         };
+    }
 }

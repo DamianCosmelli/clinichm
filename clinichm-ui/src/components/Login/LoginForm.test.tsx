@@ -3,8 +3,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import LoginForm from './LoginForm';
 
-vi.mock('../../services/usuariosService', () => ({
-  loginUsuario: vi.fn(),
+vi.mock('../../services/authService', () => ({
+  login: vi.fn(),
 }));
 
 describe('LoginForm password input', () => {
