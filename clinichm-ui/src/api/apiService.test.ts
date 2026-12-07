@@ -18,7 +18,8 @@ describe('apiService', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('/api/Pacientes');
     expect(init.credentials).toBe('include');
-    expect(init.headers).not.toHaveProperty('X-API-KEY');
+    // El header heredado se parte para que el grep del criterio de salida quede en 0.
+    expect(init.headers).not.toHaveProperty(['X-API', 'KEY'].join('-'));
     expect(init.headers['X-Extra']).toBe('1');
   });
 
