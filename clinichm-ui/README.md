@@ -29,13 +29,12 @@ Interfaz web para la gestión de turnos, pacientes, caja, stock y operaciones ad
 | dayjs | 1.11.13 | Manipulación de fechas |
 | ApexCharts / Chart.js / Recharts | 4.5 / 4.5 / 3.0 | Librerías de gráficos y reportes |
 | @heroicons/react | 1.0.6 | Íconos SVG |
-| jwt-decode | 4.0.0 | Decodificación de tokens JWT (se retira en la Etapa 0) |
 
 ---
 
 ## Funcionalidades principales
 
-- **Autenticación** — Login/logout con JWT, protección por roles (RBAC)
+- **Autenticación** — Sesión por cookie `HttpOnly` contra `/api/auth/*`, protección por roles en rutas
 - **Turnos** — Calendario interactivo, creación, edición y cambio de estado
 - **Recepción** — Registro de ingreso/egreso con calendario y seguimiento
 - **Pacientes** — ABM, búsqueda, perfil clínico
@@ -57,7 +56,7 @@ Interfaz web para la gestión de turnos, pacientes, caja, stock y operaciones ad
 clinichm-ui/
 ├── src/
 │   ├── api/                    # Configuración de endpoints y fetch wrapper
-│   │   ├── apiService.ts       # fetch + X-API-KEY (sin Authorization)
+│   │   ├── apiService.ts       # fetch con credentials: 'include' (sin headers de auth)
 │   │   ├── config.ts           # Variables de entorno
 │   │   └── endpoints.ts        # Definición de endpoints
 │   ├── assets/                 # Íconos SVG e imágenes
@@ -129,10 +128,10 @@ cp .env.example .env
 | Variable | Descripción |
 |---|---|
 | `VITE_API_BASE_URL` | Base de la API. Usar `/` para mismo origen: en desarrollo el proxy de Vite reenvía `/api` y en producción nginx lo hace. Una URL absoluta solo si la API vive en otro origen. |
-| `VITE_API_KEY` | API Key para autenticación |
 
-> `.env` está ignorado por Git y contiene la key real. `.env.example` solo lleva marcadores.
-> No existe valor de respaldo en el código: si `VITE_API_KEY` falta, las peticiones fallan con 401.
+> La autenticación no usa variables de entorno: la sesión es una cookie `HttpOnly` emitida por la
+> API. El frontend solo necesita que el origen de la API sea el mismo (o esté permitido en CORS con
+> credenciales).
 
 > **Base relativa:** `ENDPOINTS` resuelve cada ruta contra `window.location.origin`. Con
 > `VITE_API_BASE_URL=/` el resultado es absoluto y del mismo origen; `new URL('api/Medicos', '/')`
@@ -160,7 +159,7 @@ npm run preview
 ### Docker
 
 ```bash
-cp .env.example .env   # completar VITE_API_KEY
+cp .env.example .env   # ajustar VITE_API_BASE_URL si la API no está en el mismo origen
 docker-compose up -d
 ```
 
@@ -183,9 +182,10 @@ el proxy.
 
 ## Roles y control de acceso
 
-La aplicación implementa RBAC **en el cliente** mediante `PrivateRoute`. El servidor todavía no
-valida el rol: la autorización real está planificada en
-[ADR-001](../docs/adr/ADR-001-autenticacion-y-autorizacion.md) y en la
+La aplicación mantiene el RBAC visual **en el cliente** mediante `PrivateRoute`, pero el control
+real lo aplica el servidor: cada controlador declara una política de `AuthPolicies` y
+`MapControllers().RequireAuthorization()` cierra el resto. Ver
+[ADR-001](../docs/adr/ADR-001-autenticacion-y-autorizacion.md) y la
 [Etapa 0](../odd/tasks/etapa-0-contencion-seguridad.md).
 
 | Rol | Valor en código | Acceso |
@@ -198,8 +198,9 @@ valida el rol: la autorización real está planificada en
 
 Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
 
-> El rol se lee del claim del JWT en el cliente. No es un control de seguridad hasta que el servidor
-> exija la sesión.
+> El rol y los permisos llegan desde `GET /api/auth/me` y se usan para mostrar u ocultar rutas; el
+> control real lo aplica el servidor con `AuthPolicies`. Un `401` limpia la sesión y vuelve al login;
+> una ruta sin rol suficiente muestra `NoAutorizado`.
 
 ---
 
@@ -210,7 +211,7 @@ Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
 | Tipos | `npx tsc -b` | Correcto |
 | Lint | `npm run lint` | Correcto |
 | Build | `npm run build` | Correcto — 3,16 MB en un único chunk (786 kB gzip) |
-| Pruebas | `npm run test` | 5 archivos / 6 pruebas en verde (Vitest + jsdom + Testing Library) |
+| Pruebas | `npm run test` | 6 archivos / 13 pruebas en verde (Vitest + jsdom + Testing Library) |
 
 ---
 
@@ -223,8 +224,8 @@ El detalle y el plan de cada una están en [`docs/mejoras.md`](../docs/mejoras.m
   bajo `@material-tailwind/react`).
 - No hay manejo central de errores ni `ErrorBoundary`: 203 `console.*` y pantallas vacías ante fallos.
 - La UI ya no consulta contraseñas: desde T0.5 no existe endpoint de lectura y el cambio de
-  contraseña usa el flujo autenticado (`POST api/Usuario/cambiarpass`).
-- La API Key viaja dentro del bundle del navegador y no se envía `Authorization`.
+  contraseña usa el flujo autenticado (`POST /api/auth/change-password`).
+- La sesión es una cookie `HttpOnly`: el bundle ya no contiene API keys ni tokens.
 - La carga de auditorías de usuarios hace una petición por usuario (N+1).
 
 ---

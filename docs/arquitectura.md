@@ -81,7 +81,8 @@ flowchart TB
   DB[("MySQL 8.0<br/>clinichmdb")]
 
   SPA -->|"1. carga bundle"| NGX
-  SPA -->|"2. fetch JSON + X-API-KEY"| API
+  SPA -->|"2. fetch JSON + cookie de sesión"| NGX
+  NGX -->|"proxy /api"| API
   API -->|"EF Core / Pomelo"| DB
 ```
 
@@ -91,9 +92,9 @@ flowchart TB
 | `clinichm-api` | .NET 8, ASP.NET Core, EF Core 8, Serilog | Reglas de negocio, autorización, persistencia, integraciones | `5121` (dev) · `80` interno / `8080` publicado |
 | `clinichmdb` | MySQL 8.0 (Pomelo) | Persistencia relacional | `3306` |
 
-> En desarrollo, Vite hace proxy de `/api` hacia `http://localhost:5121`. En producción **nginx no
-> proxya `/api`**: el navegador llama directamente a la URL absoluta fijada en build
-> (`VITE_API_BASE_URL`). Ver §11.3.
+> En desarrollo, Vite hace proxy de `/api` hacia `http://localhost:5121`. En producción nginx
+> también expone `location /api/` y hace proxy a `clinichm-api`, de modo que el navegador usa el
+> mismo origen. Ver §11.3.
 
 ---
 
@@ -106,15 +107,15 @@ flowchart TB
 | Runtime | .NET / ASP.NET Core | 8.0 (LTS) | Host web, DI, middleware |
 | ORM | EF Core + Pomelo MySQL | 8.0.3 / 8.0.2 | Code-First, DbContext único |
 | Base de datos | MySQL | 8.0.x | Persistencia |
-| Autenticación | JWT Bearer | 8.0.3 | Emisión y validación de token |
-| Hashing (sin uso) | BCrypt.Net-Next | 4.0.3 | Referenciado; verificación comentada |
-| Cifrado | `System.Security.Cryptography` AES | — | Cifrado reversible de contraseñas |
+| Autenticación | Cookie Authentication | 8.0.3 | Sesión `HttpOnly` con revocación por stamp |
+| Hashing | BCrypt.Net-Next | 4.0.3 | Hash de contraseñas (`workFactor` 12) |
+| Cifrado | `System.Security.Cryptography` AES | - | Solo verificación de filas heredadas |
 | Logging | Serilog (Console + File) | 4.2.0 | Logs estructurados |
 | API docs | Swashbuckle | 6.6.2 | Swagger UI (solo Development) |
 | Excel | ClosedXML | 0.104.2 | Importación/exportación |
 | Salud | HealthChecks + MySQL | 8.0.3 / 8.0.1 | `/api/health` |
 | Cliente HTTP | `IHttpClientFactory` (`HttpClient` inyectado) | — | WhatsApp y Dólar |
-| Pruebas | xUnit + Moq + EF InMemory | 2.5.3 / 4.20.70 / 8.0.3 | 295 pruebas |
+| Pruebas | xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 307 pruebas (unitarias + integración) |
 
 ### 4.2 Frontend
 
@@ -132,7 +133,7 @@ flowchart TB
 | Fechas | `date-fns` + `dayjs` | 4.1.0 / 1.11.13 | Utilidades (duplicadas) |
 | Gráficos | `apexcharts`, `chart.js`, `recharts` | 4.5 / 4.5 / 3.0 | Reportes (triplicados) |
 | Iconos | `@heroicons/react` | 1.0.6 (+ 2.2.0 transitiva) | Iconografía |
-| Token | `jwt-decode` | 4.0.0 | Lectura de claims |
+| Sesión | cookie `HttpOnly` emitida por el API | - | JS no la lee; el navegador la reenvía |
 | Calidad | ESLint 9 flat config + typescript-eslint | 9.19 / 8.22 | Lint |
 
 ### 4.3 Infraestructura
@@ -191,22 +192,20 @@ sequenceDiagram
   participant B as Navegador
   participant M as ExceptionMiddleware
   participant C as CORS / HTTPS
-  participant A as Authentication
-  participant RB as AuthenticationMiddleware
-  participant F as ApiKeyFilter
+  participant A as Cookie Authentication
+  participant Z as Authorization
   participant CT as Controller
   participant S as Service
   participant R as Repository
   participant D as MySQL
 
-  B->>M: HTTP request
+  B->>M: HTTP request + cookie de sesión
   M->>C: try
   C->>A: origen / redirección
-  A->>RB: valida JWT si existe (hoy no llega)
-  RB->>RB: consulta AuthRole.json (hoy vacío)
-  RB->>F: continúa
-  F->>F: compara X-API-KEY
-  F->>CT: autorizado
+  A->>A: valida la cookie y el SecurityStamp (caché 60 s)
+  A->>Z: principal autenticado
+  Z->>Z: exige la política del endpoint
+  Z->>CT: autorizado
   CT->>S: DTO
   S->>R: entidad / consulta
   R->>D: SQL
@@ -218,8 +217,8 @@ sequenceDiagram
 ```
 
 Orden real registrado en `Program.cs`: `ExceptionMiddleware` → `UseCors` → `UseHttpsRedirection` →
-`UseAuthentication` → `AuthenticationMiddleware` → `UseAuthorization` → filtros MVC (`ApiKeyFilter`,
-`NotFoundResultFilter`, `BadRequestResultFilter`).
+`UseAuthentication` → `UseAuthorization` → filtros MVC (`NotFoundResultFilter`,
+`BadRequestResultFilter`).
 
 ### 5.4 Inyección de dependencias por convención
 
@@ -258,8 +257,7 @@ assembly.GetTypes()
 ### 5.7 Zona horaria
 
 `Program.cs:39-41` obtiene `America/Argentina/Buenos_Aires` y ejecuta `TimeZoneInfo.ClearCachedData()`
-(estado global del proceso). El token JWT usa `DateTime.Now` en lugar de `DateTime.UtcNow`
-(ver M-BE-05).
+(estado global del proceso). Desde T0.6 la auditoría de usuarios usa `DateTime.UtcNow`.
 
 ---
 
@@ -283,7 +281,7 @@ main.tsx → App.tsx (Router) → AuthProvider (sesión)
 ### 6.2 Composición y routing
 
 - `App.tsx` declara ~50 rutas agrupadas por rol mediante `<PrivateRoute allowedRoles={...}>`.
-- El rol se lee del claim del JWT decodificado (`user.role`), no del servidor.
+- El rol llega desde `GET /api/auth/me`; el servidor vuelve a decidir con `AuthPolicies`.
 - Fallback `*` → `/login`.
 - No hay carga diferida por ruta: todas las páginas entran en el chunk inicial.
 
@@ -291,7 +289,7 @@ main.tsx → App.tsx (Router) → AuthProvider (sesión)
 
 | Estado | Dónde vive | Persistencia |
 |---|---|---|
-| Sesión (`user`) | `AuthContext` (`utils/authProvider.tsx`) | `localStorage["token"]` |
+| Sesión (`user`) | `AuthContext` (`utils/authProvider.tsx`) | cookie `HttpOnly` (no accesible desde JS) |
 | Datos de pantalla | `useState` en hooks/páginas | efímero |
 | Catálogos (médicos, roles, sucursales) | hooks `useCargarDropdown*` | efímero, recargado por pantalla |
 | Formularios | `react-hook-form` | efímero |
@@ -304,14 +302,15 @@ No hay caché compartida entre pantallas: cada montaje vuelve a pedir catálogos
 services/*.ts  →  apiService(fetch)  →  ENDPOINTS (new URL)  →  API
 ```
 
-- `apiService` agrega `Content-Type` y `X-API-KEY`. **No agrega `Authorization`.**
-- Sin timeout, reintentos, cancelación ni interceptor de 401.
-- 82 llamadas repartidas en 28 módulos, con manejo de error repetido y heterogéneo.
+- `apiService` agrega `Content-Type` y `credentials: 'include'`. **No agrega `Authorization` ni API key.**
+- Un `401` emite `auth:unauthorized` y limpia la sesión; sin timeout, reintentos ni cancelación.
+- 82 llamadas repartidas en 29 módulos, con manejo de error repetido y heterogéneo.
 
 ### 6.5 Formularios
 
 `react-hook-form` + `zod` mediante hooks en `src/schema/` (`useFormularioNuevoTurno`, etc.).
-Excepción: el login valida con estado local y saneamiento manual del input.
+Excepción: el login valida con estado local y no filtra ni trunca la contraseña; la regla de
+fortaleza vive en el servidor.
 
 ### 6.6 UI
 
@@ -326,8 +325,8 @@ Tablas reutilizables (`TableListados`, `EditableTableListados`), modales (`Elimi
 | Aspecto | Regla actual |
 |---|---|
 | Protocolo | REST sobre HTTP, JSON |
-| Rutas | `api/{Controlador}` con `[controller]`; acciones especiales por subruta (`rango-fecha`, `buscar-por-dni`, `cambiarpass`…) |
-| Autenticación | Header `X-API-KEY` obligatorio; JWT emitido pero no exigido |
+| Rutas | `api/{Controlador}` con `[controller]`; acciones especiales por subruta (`rango-fecha`, `buscar-por-dni`); sesión bajo `api/auth/*` |
+| Autenticación | Cookie `HttpOnly` validada por el servidor; autorización por política en todos los controladores |
 | Nomenclatura | camelCase en JSON (frontend) ↔ PascalCase en C# |
 | Decimales | `DecimalJsonConverter` redondea **todo** `decimal` a 2 posiciones al serializar |
 | Errores | `{ message, error }` en 401/500; los filtros normalizan 400/404 |
@@ -423,26 +422,24 @@ Sin caché ni *timeout* explícito: cada movimiento de caja puede disparar una l
 ```mermaid
 flowchart LR
   subgraph Internet
-    BR["Navegador<br/>(bundle con API Key embebida)"]
+    BR["Navegador<br/>(cookie de sesión HttpOnly)"]
   end
   subgraph Servidor
-    NG["nginx<br/>(estáticos)"]
-    AP["API<br/>(X-API-KEY)"]
+    NG["nginx<br/>(estáticos + proxy /api)"]
+    AP["API<br/>(cookie + políticas)"]
     DB[("MySQL")]
   end
   BR -->|"HTTPS"| NG
-  BR -->|"HTTP + X-API-KEY"| AP
+  NG -->|"proxy /api"| AP
   AP --> DB
-  classDef risk fill:#fee,stroke:#c00,color:#900;
-  class BR risk;
 ```
 
 | Control | Estado | Evidencia |
 |---|---|---|
-| Autenticación de usuario en el API | **Ausente** | 0 `[Authorize]`; JWT no exigido |
-| Autorización por rol en el API | **Ausente** | `AuthRole.json` vacío |
-| Autorización por rol en el cliente | Presente | `PrivateRoute` en `App.tsx` |
-| Secreto compartido (API Key) | Presente, **público** | `config.ts:3`, `.env.example` |
+| Autenticación de usuario en el API | **Presente** | Cookie `HttpOnly` + `CookieAuthEvents` |
+| Autorización por rol en el API | **Presente** | 8 políticas en `AuthPolicies`; `RequireAuthorization()` |
+| Autorización por rol en el cliente | Presente (informativa) | `PrivateRoute` en `App.tsx` |
+| Secreto compartido (API Key) | **Eliminado** | `ApiKeyFilter` ya no existe; bundle sin claves |
 | Hashing de contraseñas | **Presente** (BCrypt; ventana AES heredada) | `PasswordHasher`, `UsuarioServices` |
 | Exposición de contraseñas | **Eliminada** | Sin endpoint de lectura; hash irreversible |
 | Validación de entrada | Parcial | DTOs sin `DataAnnotations`; Zod solo en cliente |
@@ -508,17 +505,17 @@ flowchart LR
 | AD-02 | DI por convención de nombre | Evitar registro manual | Agregar servicios sin tocar composición | Registro implícito, fallos en runtime | Aceptada con reservas |
 | AD-03 | Repositorio genérico + específicos | Reducir duplicación | CRUD uniforme | `SaveChanges` por operación, sin UoW | Aceptada |
 | AD-04 | DTOs mapeados a mano | Control explícito del contrato | Sin magia, fácil de leer | Duplicación y divergencia con TS | Aceptada |
-| AD-05 | RBAC declarativo por `AuthRole.json` | Configurar permisos sin recompilar | Flexible en teoría | Archivo vacío ⇒ control inexistente | **A revisar** |
-| AD-06 | Secreto compartido API Key cliente-servidor | Simplicidad inicial | Una sola barrera para todo | Secreto público; sin identidad | **Reemplazar** |
-| AD-07 | JWT emitido y consumido solo por el cliente | Mostrar rol en la UI | UI con RBAC | Servidor sin identidad; `DateTime.Now` latente | **Reemplazar** |
-| AD-08 | Cifrado reversible de contraseñas | Poder "consultar" la clave | Recuperación directa | Contraseñas recuperables y deterministas | **Reemplazar** |
+| AD-05 | RBAC declarativo por `AuthRole.json` | Configurar permisos sin recompilar | Flexible en teoría | Archivo vacío ⇒ control inexistente | Reemplazada (T0.6) |
+| AD-06 | Secreto compartido API Key cliente-servidor | Simplicidad inicial | Una sola barrera para todo | Secreto público; sin identidad | Reemplazada (T0.6) |
+| AD-07 | JWT emitido y consumido solo por el cliente | Mostrar rol en la UI | UI con RBAC | Servidor sin identidad; `DateTime.Now` latente | Reemplazada (T0.6) |
+| AD-08 | Cifrado reversible de contraseñas | Poder "consultar" la clave | Recuperación directa | Contraseñas recuperables y deterministas | Reemplazada (T0.4) |
 | AD-09 | Configuración centralizada en `conf/` | Agrupar settings | Un único punto visible | `Sources.Clear()` + base path fijo; pierde estándares | Aceptada con reservas |
-| AD-10 | SPA estática en nginx sin proxy | Separar UI y API | Despliegues independientes | CORS obligatorio; URL de API horneada en build | Aceptada con reservas |
+| AD-10 | SPA estática en nginx con proxy `/api` | Separar UI y API | Mismo origen; sin CORS en producción | Un contenedor más en la red interna | Aceptada |
 | AD-11 | Tailwind 4 + Material Tailwind 2.0.5 | Velocidad de maquetado | Componentes listos | Incompatibilidad con React 19; React duplicado | **Revisar** |
 | AD-12 | Estado local + fetch manual | Evitar dependencias | Stack pequeño | Sin caché ni manejo de error central | Aceptada |
 
 > Las decisiones **AD-05, AD-06, AD-07 y AD-08** quedan reemplazadas por
-> [ADR-001](./adr/ADR-001-autenticacion-y-autorizacion.md) (estado: propuesto).
+> [ADR-001](./adr/ADR-001-autenticacion-y-autorizacion.md) (implementado en la Etapa 0).
 
 
 ---
@@ -528,7 +525,7 @@ flowchart LR
 | Atributo | Evaluación | Evidencia |
 |---|---|---|
 | **Mantenibilidad** | Regular | Capas claras y convenciones consistentes; componentes de 400–700 líneas y 203 `console.*` restan |
-| **Testabilidad** | Asimétrica | Backend 295 pruebas; frontend 0 y sin runner |
+| **Testabilidad** | Mejorando | Backend 307 pruebas; frontend 13 con Vitest |
 | **Seguridad** | Débil | Ver §10: autorización inexistente y contraseñas reversibles |
 | **Rendimiento** | Regular | API sin paginación (2 usos de `Skip`/`Take`); frontend con 3,16 MB en un chunk |
 | **Escalabilidad** | Limitada | Monolito con estado por proceso; sin caché distribuida ni paginación |
@@ -565,8 +562,8 @@ Hoja de ruta priorizada: [mejoras.md § Hoja de ruta](./mejoras.md#hoja-de-ruta-
 
 | Término | Significado en este sistema |
 |---|---|
-| **API Key** | Secreto compartido enviado en `X-API-KEY`; hoy única barrera de acceso |
-| **JWT** | Token HS256 con claims de identidad y rol, emitido en login |
+| **Cookie de sesión** | Cookie `HttpOnly` emitida por el API; reemplazó a la API Key y al JWT |
+| **SecurityStamp** | Valor rotado al cambiar contraseña/rol o desactivar; invalida cookies emitidas |
 | **RBAC** | Control de acceso por rol (`Admin`, `Turnos`, `Caja`, `Recepcion`, `Stock`) |
 | **DTO** | Objeto de transferencia entre controller y cliente |
 | **DbSet** | Colección EF Core mapeada a una tabla |

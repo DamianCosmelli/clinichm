@@ -28,13 +28,13 @@ Cada casilla es un comando reproducible, no una intención.
 
 - [ ] `grep -rn "Jwt:SecretKey\|Encryption:Key\|Encryption:IV\|ApiSettings:ApiKey" --include=*.json --include=*.yml .` no devuelve valores reales en archivos rastreados.
 - [x] `grep -rn "consultarpass" clinichm-api clinichm-ui/src` → 0 coincidencias (T0.5).
-- [ ] `grep -rn "X-API-KEY" clinichm-ui/src` → 0 coincidencias.
-- [ ] `grep -rn "localStorage.*token" clinichm-ui/src` → 0 coincidencias.
-- [ ] `grep -rn "\[Authorize" clinichm-api/Controllers` → cobertura por política (distinto de 0).
-- [ ] `dotnet build clinichm-api.sln` → 0 advertencias, 0 errores.
-- [ ] `dotnet test Tests/Tests.csproj` → suite completa verde salvo las 5 fallas conocidas de §Fallos (301 casos al cierre de T0.5; el total crece con T0.6-T0.8).
-- [ ] `npm run test` → verde.
-- [ ] `npx tsc -b` y `npm run lint` → sin errores.
+- [x] `grep -rn "X-API-KEY" clinichm-ui/src` → 0 coincidencias (T0.7).
+- [x] `grep -rn "localStorage.*token" clinichm-ui/src` → 0 coincidencias (T0.7).
+- [x] `grep -rn "\[Authorize" clinichm-api/Controllers` → cobertura por política en 25 archivos; solo login, salud y webhook son anónimos (T0.6).
+- [x] `dotnet build clinichm-api.csproj` → 0 advertencias, 0 errores (T0.6).
+- [x] `dotnet test Tests/Tests.csproj` → 307 casos, 302 en verde, 5 fallas conocidas de §Fallos (T0.6-T0.7).
+- [x] `npm run test` → 6 archivos, 13 pruebas en verde (T0.7).
+- [x] `npx tsc -b` y `npm run lint` → sin errores (T0.7).
 - [ ] `npm run build` → el bundle no contiene `X-API-KEY`, la API Key literal ni `localStorage.token`.
 - [ ] Los 12 escenarios de ADR-001 §12 pasan en verde.
 - [ ] Un clon limpio levanta API + MySQL con `docker compose up` sin archivos colocados a mano.
@@ -112,8 +112,8 @@ regla del servidor.
 - [x] **T0.3** - Despliegue same-origin · S6 · M-FE-06 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [ ] **T0.4** — BCrypt, migración dual y política de contraseña · S3, S7 · M-BE-03, M-FE-08 · `parcial` (2026-12-04, `improve/etapa-0-critico`; pendiente cerrar la ventana de migración AES)
 - [x] **T0.5** — Eliminar `consultarpass` y su UI · S4 · M-BE-02 · `hecho` (2026-12-06, `improve/etapa-0-critico`, `ae0bcc2`)
-- [ ] **T0.6** — Cookie de sesión, políticas y autorización por defecto · S5 · M-BE-01, M-BE-05, M-BE-16 · `pendiente`
-- [ ] **T0.7** — Sesión y errores en el frontend · S6 · M-FE-09, M-FE-05 · `pendiente`
+- [x] **T0.6** — Cookie de sesión, políticas y autorización por defecto · S5 · M-BE-01, M-BE-05, M-BE-16 · `hecho` (2026-12-07, `improve/etapa-0-critico`, `4399860` + `81cfe8e`)
+- [x] **T0.7** — Sesión y errores en el frontend · S6 · M-FE-09, M-FE-05 · `hecho` (2026-12-07, `improve/etapa-0-critico`, `1d4bfa7`)
 - [ ] **T0.8** — Suite de aceptación ADR-001 §12 · S5 · `pendiente`
 
 ### T0.0 — Andamiaje de pruebas de frontend
@@ -423,3 +423,55 @@ regla del servidor.
   - Pendiente: reiniciar OpenCode para cargar el plugin parcheado y reanudar
     `review-a6831670a96145b9` (T0.4). La quota gratuita del proveedor de modelos de review sigue siendo
     un riesgo aparte.
+
+- **L13** - 2026-12-06/07, T0.6 completada en `improve/etapa-0-critico`:
+  - Modelo y migración `4399860`: `Usuario.SecurityStamp` (GUID, NOT NULL) y `Usuario.Activo`
+    (default true). La migración `20261206070409_AddSessionSecurityState` agrega ambas columnas,
+    rellena las filas existentes con `UUID()` y recién entonces impone NOT NULL. Verificada sobre
+    MySQL 8.0.40 real (contenedor con `--tmpfs` por falta de espacio en la capa Docker): dos filas
+    legacy terminaron con stamp de 36 caracteres, `Activo=1` y 3 migraciones aplicadas.
+  - Sesión y políticas `81cfe8e`: `AuthController` (`login`, `logout`, `me`, `change-password`,
+    `users/{id}/reset-password`); cookie `__Host-clinichm`/`clinichm.dev` con `HttpOnly`,
+    `SameSite=Strict`, `Secure` según entorno, 8 h deslizante y tope absoluto de 12 h vía claim
+    `auth_time`; `CookieAuthEvents` valida el stamp contra `IMemoryCache` (60 s) y cierra sesiones
+    revocadas. `AuthPolicies` centraliza las ocho políticas; `MapControllers().RequireAuthorization()`
+    con `[AllowAnonymous]` solo en login, liveness y webhook; el detalle de salud pasó a
+    `GET /api/health/details` bajo `Admin.Health`. Se eliminan `ApiKeyFilter`,
+    `AuthenticationMiddleware`, `AuthRole.json`, `AuthServices`/`IAuthService` y sus pruebas; el
+    login/logout/cambio de contraseña salen de `UsuarioController`. `DateTime.Now` → `UtcNow` en
+    auditoría. `GET /api/health` queda como liveness anónimo sin detalle.
+  - Tests de integración `Tests/Integration/`: `ApiFactory` (WebApplicationFactory con InMemory
+    aislado) y `AuthSessionTests` (9 escenarios: 401 sin cookie, login válido/inválido/inactivo,
+    403 Caja vs `Users.Manage`/`Admin.Health`, logout revoca la cookie, cambio de contraseña rota
+    el stamp, salud y webhook anónimos). `UsuarioAuditServiceTests` se ajustó al contrato UTC.
+  - `clinichm-api.csproj` excluye `Tests/**` del build de la API (antes copiaba binarios anidados) y
+    copia `conf/**/*.json` al output; ambos proyectos agregan `Microsoft.AspNetCore.Mvc.Testing` y la
+    API deja de referenciar `JwtBearer`. `.env.example` de API y devcontainer pierden
+    `Jwt__SecretKey`/`ApiSettings__ApiKey`.
+  - GREEN: `dotnet build` 0/0; `dotnet test` 307 total, 302 pasan, 5 fallas conocidas de §Fallos.
+  - Review nativa: `assess` nativo dio `medium/under_budget`; se escaló el ítem 2 (seguridad) y quedó
+    `review_due=true`. El consentimiento se presentó completo y el usuario eligió **omitir esta vez**
+    (declinado, sin registro de revisión). No se inició lineage nuevo.
+  - Límite declarado: la ventana legacy AES de T0.4 sigue abierta (M-BE-03 `parcial`).
+
+- **L14** - 2026-12-07, T0.7 completada en `improve/etapa-0-critico` (`1d4bfa7`):
+  - RED observado antes de implementar: `apiService` esperaba `credentials: 'include'` sin
+    `X-API-KEY`, el evento `auth:unauthorized` no existía, `authService` no existía y `AuthProvider`
+    no hidrataba desde `/me` (4 fallas).
+  - `apiService`: `credentials: 'include'` en toda petición, sin header de API key y emisión de
+    `auth:unauthorized` ante 401. `authService` nuevo (`login`, `logout`, `fetchCurrentUser`,
+    `changePassword`) contra `/api/auth/*`. `AuthProvider` hidrata con `GET /api/auth/me`, navega por
+    rol y limpia el estado ante 401; ya no usa `localStorage`, `jwt-decode` ni temporizadores.
+    `usuariosService` pierde las tres funciones de autenticación. `LoginForm` usa el login del
+    contexto; `PasswordResetForm` usa `changePassword` y se alinea a 12-128 sin filtro ni truncado
+    (`infoPass` actualizado).
+  - `GET /api/auth/me` devuelve `sucursal` (nombre) y `rolId`: `GET /api/Sucursales` exige
+    `Catalog.Manage`, así que el nombre de la sede viaja con la sesión. Assert agregado en
+    `AuthSessionTests`.
+  - Dependencias: se quita `jwt-decode` (+ tipos) y `VITE_API_KEY` del `.env.example` de la UI.
+  - GREEN: `npx vitest run` 6 archivos / 13 pruebas; `npx tsc -b` 0; `npx vite build` OK;
+    `dotnet test` integración 9/9. `grep X-API-KEY` y `localStorage.*token` en `clinichm-ui/src` → 0.
+  - Desvío declarado: `PrivateRoute` sigue autorizando por rol (informativo) y el servidor decide;
+    `permissions` se expone en el contexto para un gating por capacidad futuro, no se usa aún.
+  - Review nativa: `assess` de T0.7 = `medium/under_budget`, no se escaló (la aplicación de la
+    seguridad vive en el servidor; este cambio es el consumidor). Queda pendiente de review.
