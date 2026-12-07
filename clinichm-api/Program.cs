@@ -10,9 +10,8 @@ using System.Reflection;
 using Serilog;
 using Serilog.Events;
 using clinichm_api.Middleware;
-using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.HttpOverrides;
 
@@ -46,40 +45,82 @@ try
     // Limpiar los proveedores de configuración predeterminados
     builder.Configuration.Sources.Clear();
 
-    // Agregar configuración desde la carpeta "conf"
+    // Agregar configuración desde la carpeta "conf". En pruebas de integración el
+    // directorio de trabajo no es el del proyecto, así que se busca también junto al
+    // ejecutable antes de fallar.
+    var confDirectory = new[]
+        {
+            Path.Combine(Directory.GetCurrentDirectory(), "conf"),
+            Path.Combine(AppContext.BaseDirectory, "conf")
+        }
+        .FirstOrDefault(dir => File.Exists(Path.Combine(dir, "appsettings.json")))
+        ?? Path.Combine(Directory.GetCurrentDirectory(), "conf");
+
     builder.Configuration
-        .SetBasePath(Path.Combine(Directory.GetCurrentDirectory(), "conf"))
+        .SetBasePath(confDirectory)
         .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
         .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true)
         .AddEnvironmentVariables();
 
-    // Configurar HealthChecks
-    builder.Services.AddHealthChecks()
-        .AddCheck("Service", () => 
-            HealthCheckResult.Healthy())
-        .AddMySql(builder.Configuration.GetConnectionString("DefaultConnection")!,
+    // La cadena de conexión y el proveedor se resuelven una sola vez. Las pruebas de
+    // integración usan "InMemory" y no requieren MySQL ni una versión de servidor.
+    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+    var useInMemoryDatabase = string.Equals(
+        builder.Configuration["Database:Provider"], "InMemory", StringComparison.OrdinalIgnoreCase);
+
+    // Configurar HealthChecks. El chequeo de MySQL solo se registra si hay cadena de
+    // conexión; así el proveedor InMemory de las pruebas no intenta conectarse.
+    var healthChecks = builder.Services.AddHealthChecks()
+        .AddCheck("Service", () =>
+            HealthCheckResult.Healthy());
+    if (!string.IsNullOrWhiteSpace(connectionString))
+    {
+        healthChecks.AddMySql(connectionString,
             name: "MySQL",
             failureStatus: HealthStatus.Unhealthy,
             timeout: TimeSpan.FromSeconds(5));
-    
-    // Obtener la clave secreta desde appsettings.json
-    var secretKey = builder.Configuration["Jwt:SecretKey"];
-    var key = Encoding.UTF8.GetBytes(secretKey ?? throw new InvalidOperationException("SecretKey no encontrada en la configuración"));
+    }
 
-    // Configurar autenticación JWT sin validar Issuer y Audience
-    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
+    // Autenticación por cookie de sesión (ADR-001 §9.2). La cookie es host-only,
+    // HttpOnly y SameSite=Strict; en producción lleva el prefijo __Host- y Secure=Always.
+    builder.Services
+        .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+        .AddCookie(options =>
         {
-            ValidateIssuer = true,  
-            ValidateAudience = true,
-            ValidIssuer = "clinichm_api",
-            ValidAudience = "clinichm_api",
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(key)
-        };
+            var isProduction = builder.Environment.IsProduction();
+            options.Cookie.Name = isProduction ? "__Host-clinichm" : "clinichm.dev";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Strict;
+            options.Cookie.SecurePolicy = isProduction ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+            options.Cookie.Path = "/";
+            options.Cookie.Domain = null;
+            options.ExpireTimeSpan = TimeSpan.FromHours(8);
+            options.SlidingExpiration = true;
+            options.Events = new CookieAuthenticationEvents
+            {
+                OnValidatePrincipal = CookieAuthEvents.ValidatePrincipal,
+                OnRedirectToLogin = context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return Task.CompletedTask;
+                },
+                OnRedirectToAccessDenied = context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return Task.CompletedTask;
+                }
+            };
+        });
+
+    builder.Services.AddMemoryCache();
+
+    // Políticas por capacidad (ADR-001 §9.3). La matriz vive en AuthPolicies.
+    builder.Services.AddAuthorization(options =>
+    {
+        foreach (var policy in AuthPolicies.Roles)
+        {
+            options.AddPolicy(policy.Key, policyBuilder => policyBuilder.RequireRole(policy.Value));
+        }
     });
 
     // Lee los orígenes desde appsettings.json
@@ -99,14 +140,11 @@ try
                         });
     });
     
-    builder.Services.AddAuthorization();
-
     builder.Services.AddControllers(options =>
     {
         // Configuracion global para filtros de excepciones
         options.Filters.Add(new NotFoundResultFilter());
         options.Filters.Add(new BadRequestResultFilter());
-        options.Filters.Add<ApiKeyFilter>(); // API Key por defecto
 
     })
     .AddJsonOptions(options =>
@@ -115,10 +153,20 @@ try
         options.JsonSerializerOptions.Converters.Add(new DecimalJsonConverter());
     });
 
-    // Configurar el DbContext con MySQL
-    builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseMySql(builder.Configuration.GetConnectionString("DefaultConnection"),
-    ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("DefaultConnection"))));
+builder.Services.AddDbContext<AppDbContext>(options =>
+{
+    if (useInMemoryDatabase)
+    {
+        options.UseInMemoryDatabase("clinichm");
+        return;
+    }
+
+    var serverVersionSetting = builder.Configuration["Database:ServerVersion"];
+    var serverVersion = string.IsNullOrWhiteSpace(serverVersionSetting)
+        ? ServerVersion.AutoDetect(connectionString)
+        : ServerVersion.Parse(serverVersionSetting);
+    options.UseMySql(connectionString, serverVersion);
+});
 
     // Mover la configuración de los servicios a una clase de extensión
     // Registra IHttpClientFactory
@@ -133,32 +181,6 @@ try
     builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new() { Title = "Mi API", Version = "v1" });
-
-    // Agrega definición de seguridad para API Key
-    c.AddSecurityDefinition("ApiKey", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
-    {
-        Description = "API Key debe ir en el header: X-API-KEY",
-        Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
-        Name = "X-API-KEY",
-        In = Microsoft.OpenApi.Models.ParameterLocation.Header,
-        Scheme = "ApiKeyScheme"
-    });
-
-    // Requiere el esquema de seguridad en todas las operaciones
-    c.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
-    {
-        {
-            new Microsoft.OpenApi.Models.OpenApiSecurityScheme
-            {
-                Reference = new Microsoft.OpenApi.Models.OpenApiReference
-                {
-                    Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
-                    Id = "ApiKey"
-                }
-            },
-            Array.Empty<string>()
-        }
-    });
 });
 
     builder.Services.Configure<EncryptionSettings>(builder.Configuration.GetSection("Encryption"));
@@ -185,7 +207,11 @@ try
         {
             using var migracionScope = app.Services.CreateScope();
             var db = migracionScope.ServiceProvider.GetRequiredService<AppDbContext>();
-            db.Database.Migrate();
+            // El proveedor InMemory de las pruebas de integración no soporta Migrate().
+            if (db.Database.IsRelational())
+            {
+                db.Database.Migrate();
+            }
             Log.Information("Migraciones de base de datos aplicadas");
             break;
         }
@@ -222,13 +248,11 @@ try
     }
 
     app.UseAuthentication();
-    
-    //Middleware de Autenticación por Roles
-    app.UseMiddleware<AuthenticationMiddleware>();
 
     app.UseAuthorization();
 
-    app.MapControllers();
+    // Toda acción requiere sesión salvo las marcadas [AllowAnonymous]: login, salud y webhook.
+    app.MapControllers().RequireAuthorization();
 
     app.Run();
 

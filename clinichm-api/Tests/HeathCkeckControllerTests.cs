@@ -2,9 +2,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Xunit;
 
 namespace clinichm_api.Tests;
@@ -12,52 +9,58 @@ namespace clinichm_api.Tests;
 public class HealthCheckControllerTests
 {
     [Fact]
-    public async Task CheckHealth_ReturnsHealthy_WhenAllChecksPass()
+    public void CheckHealth_ReturnsHealthy_WithoutDetail()
     {
-        // Arrange
+        // El liveness anónimo no consulta el HealthCheckService ni expone detalle:
+        // solo confirma que el proceso responde.
+        var entries = new Dictionary<string, HealthReportEntry>
+        {
+            { "Service", new HealthReportEntry(HealthStatus.Healthy, null, TimeSpan.Zero, null, null) }
+        };
+        var report = new HealthReport(entries, TimeSpan.Zero);
+        var controller = new HealthCheckController(new FakeHealthCheckService(report));
+
+        var result = controller.CheckHealth() as OkObjectResult;
+
+        Assert.NotNull(result);
+        Assert.Equal(200, result!.StatusCode);
+        Assert.Contains("Healthy", result.Value?.ToString());
+        Assert.DoesNotContain("MySQL", result.Value?.ToString());
+    }
+
+    [Fact]
+    public async Task CheckHealthDetails_ReturnsHealthy_WhenAllChecksPass()
+    {
         var entries = new Dictionary<string, HealthReportEntry>
         {
             { "Service", new HealthReportEntry(HealthStatus.Healthy, null, TimeSpan.Zero, null, null) },
             { "MySQL", new HealthReportEntry(HealthStatus.Healthy, null, TimeSpan.FromMilliseconds(50), null, null) }
         };
-
         var report = new HealthReport(entries, TimeSpan.FromMilliseconds(50));
-        #pragma warning disable CS0436 // Deshabilita mensajes de Warning
-        var fakeHealthCheckService = new FakeHealthCheckService(report);
-        #pragma warning restore CS0436 // Habilita mensajes de Warning
-        var controller = new HealthCheckController(fakeHealthCheckService);
+        var controller = new HealthCheckController(new FakeHealthCheckService(report));
 
-        // Act
-        var result = await controller.CheckHealth() as ObjectResult;
+        var result = await controller.CheckHealthDetails() as ObjectResult;
 
-        // Assert
         Assert.NotNull(result);
-        Assert.Equal(200, result.StatusCode);
+        Assert.Equal(200, result!.StatusCode);
     }
 
     [Fact]
-    public async Task CheckHealth_ReturnsUnhealthy_WhenAServiceFails()
+    public async Task CheckHealthDetails_ReturnsUnhealthy_WhenAServiceFails()
     {
-        // Arrange
         var exception = new Exception("Database connection failed");
         var entries = new Dictionary<string, HealthReportEntry>
         {
             { "Service", new HealthReportEntry(HealthStatus.Healthy, null, TimeSpan.Zero, null, null) },
             { "MySQL", new HealthReportEntry(HealthStatus.Unhealthy, null, TimeSpan.FromMilliseconds(50), exception, null) }
         };
-
         var report = new HealthReport(entries, TimeSpan.FromMilliseconds(50));
-        #pragma warning disable CS0436 // Deshabilita mensajes de Warning
-        var fakeHealthCheckService = new FakeHealthCheckService(report);
-        #pragma warning restore CS0436 // Habilita mensajes de Warning
-        var controller = new HealthCheckController(fakeHealthCheckService);
+        var controller = new HealthCheckController(new FakeHealthCheckService(report));
 
-        // Act
-        var result = await controller.CheckHealth() as ObjectResult;
+        var result = await controller.CheckHealthDetails() as ObjectResult;
 
-        // Assert
         Assert.NotNull(result);
-        Assert.Equal(503, result.StatusCode);
+        Assert.Equal(503, result!.StatusCode);
         var jsonResponse = result.Value?.ToString();
         Assert.Contains("Database connection failed", jsonResponse);
     }
@@ -73,7 +76,7 @@ public class FakeHealthCheckService : HealthCheckService
         _healthReport = healthReport;
     }
 
-    public override Task<HealthReport> CheckHealthAsync(Func<HealthCheckRegistration, bool>? predicate = null, CancellationToken cancellationToken = default)
+    public override Task<HealthReport> CheckHealthAsync(Func<HealthCheckRegistration, bool>? predicate = null, System.Threading.CancellationToken cancellationToken = default)
     {
         return Task.FromResult(_healthReport);
     }

@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using clinichm_api.Utils;
 using clinichm_api.Services;
 using clinichm_api.DTOs;
 
@@ -6,6 +8,7 @@ namespace clinichm_api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Policy = AuthPolicies.ReceptionManage)]
     public class RecepcionPacientesController : ControllerBase
     {
         private readonly IRecepcionPacientesService _service;

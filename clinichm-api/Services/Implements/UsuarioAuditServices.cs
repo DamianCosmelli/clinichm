@@ -79,7 +79,7 @@ namespace clinichm_api.Services
                 var auditoria = new UsuarioAudit
                 {
                     UsuarioId = auditDTO.UsuarioId,
-                    LoginTime = DateTime.Now,
+                    LoginTime = DateTime.UtcNow,
                     Ip = GetClientIp(httpContext),
                     Navegador = GetUserAgent(httpContext)
 
@@ -116,7 +116,7 @@ namespace clinichm_api.Services
                 var auditoria = await _repository.GetByUserIdAsync(auditDTO);
                 if (auditoria == null) return null!;
                 auditoria.UsuarioId = auditDTO.UsuarioId;
-                auditoria.LogoutTime = DateTime.Now; //actualiza el horario de logout
+                auditoria.LogoutTime = DateTime.UtcNow; //actualiza el horario de logout
      
 
                 await _repository.UpdateAsync(auditoria);

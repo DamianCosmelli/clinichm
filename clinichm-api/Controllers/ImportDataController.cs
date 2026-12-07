@@ -1,6 +1,8 @@
 using clinichm_api.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using clinichm_api.Utils;
 using ClosedXML.Excel;
 using System;
 using System.Collections.Generic;
@@ -18,6 +20,7 @@ namespace clinichm_api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Policy = AuthPolicies.StockManage)]
     public class ImportDataController : ControllerBase
     {
         private readonly AppDbContext _context;

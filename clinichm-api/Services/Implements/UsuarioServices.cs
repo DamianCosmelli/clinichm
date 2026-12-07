@@ -29,6 +29,8 @@ namespace clinichm_api.Services
                     Nombre = usuarioDTO.Nombre,
                     Apellido = usuarioDTO.Apellido,
                     PasswordHash = PasswordHasher.Hash(usuarioDTO.Password!), // Hash BCrypt, nunca reversible
+                    SecurityStamp = Guid.NewGuid().ToString(),
+                    Activo = true,
                     RolId = usuarioDTO.RolId,
                     Celular = usuarioDTO.Celular,
                     SucursalID = usuarioDTO.SucursalID
@@ -136,6 +138,7 @@ namespace clinichm_api.Services
             {
                 var usuario = await _repository.GetByIdAsync(id);
                 if (usuario == null) return null!;
+                var roleChanged = usuario.RolId != usuarioDTO.RolId;
                 usuario.UserName = usuarioDTO.UserName;
                 usuario.Nombre = usuarioDTO.Nombre;
                 usuario.Apellido = usuarioDTO.Apellido;
@@ -147,6 +150,11 @@ namespace clinichm_api.Services
                 usuario.RolId = usuarioDTO.RolId;
                 usuario.Celular = usuarioDTO.Celular;
                 usuario.SucursalID = usuarioDTO.SucursalID;
+                // Un cambio de rol debe invalidar las sesiones emitidas con el rol anterior.
+                if (roleChanged)
+                {
+                    usuario.SecurityStamp = Guid.NewGuid().ToString();
+                }
                 await _repository.UpdateAsync(usuario);
                 return new UsuarioResponseDTO
                 {
@@ -184,16 +192,13 @@ namespace clinichm_api.Services
                     return null;
                 }
 
-                return new UsuarioFullDTO
+                // Una cuenta desactivada no puede iniciar sesión aunque la contraseña sea correcta.
+                if (!usuario.Activo)
                 {
-                    Id = usuario.Id,
-                    UserName = usuario.UserName,
-                    Nombre = usuario.Nombre,
-                    Apellido = usuario.Apellido,
-                    RolId = usuario.RolId,
-                    Celular = usuario.Celular,
-                    SucursalID = usuario.SucursalID
-                };
+                    return null;
+                }
+
+                return ToFullDto(usuario);
             }
             catch (DbUpdateException dbEx)
             {
@@ -204,6 +209,75 @@ namespace clinichm_api.Services
                 throw new Exception($"Error al validar el usuario {usuarioDTO.UserName}", ex);
             }
         }
+
+        public async Task<UsuarioFullDTO?> GetAuthUserByIdAsync(int id)
+        {
+            var usuario = await _repository.GetByIdAsync(id);
+            return usuario == null ? null : ToFullDto(usuario);
+        }
+
+        public async Task<bool> ChangePasswordAsync(int userId, string currentPassword, string newPassword)
+        {
+            var usuario = await _repository.GetByIdAsync(userId);
+            if (usuario == null)
+            {
+                return false;
+            }
+
+            if (!await VerifyPasswordAsync(usuario, currentPassword))
+            {
+                return false;
+            }
+
+            usuario.PasswordHash = PasswordHasher.Hash(newPassword);
+            usuario.SecurityStamp = Guid.NewGuid().ToString();
+            await _repository.UpdateAsync(usuario);
+            return true;
+        }
+
+        public async Task<bool> ResetPasswordAsync(int userId, string newPassword)
+        {
+            var usuario = await _repository.GetByIdAsync(userId);
+            if (usuario == null)
+            {
+                return false;
+            }
+
+            usuario.PasswordHash = PasswordHasher.Hash(newPassword);
+            usuario.SecurityStamp = Guid.NewGuid().ToString();
+            await _repository.UpdateAsync(usuario);
+            return true;
+        }
+
+        /// <summary>
+        /// Rota el stamp para invalidar todas las cookies emitidas al usuario.
+        /// La sesión es sin estado en servidor: rotar el stamp es la revocación.
+        /// </summary>
+        public async Task<bool> RevokeSessionsAsync(int userId)
+        {
+            var usuario = await _repository.GetByIdAsync(userId);
+            if (usuario == null)
+            {
+                return false;
+            }
+
+            usuario.SecurityStamp = Guid.NewGuid().ToString();
+            await _repository.UpdateAsync(usuario);
+            return true;
+        }
+
+        private static UsuarioFullDTO ToFullDto(Usuario usuario) => new()
+        {
+            Id = usuario.Id,
+            UserName = usuario.UserName,
+            Nombre = usuario.Nombre,
+            Apellido = usuario.Apellido,
+            RolId = usuario.RolId,
+            Celular = usuario.Celular,
+            SucursalID = usuario.SucursalID,
+            SecurityStamp = usuario.SecurityStamp,
+            Activo = usuario.Activo
+        };
 
         /// <summary>
         /// Verifica una contraseña contra el hash guardado. Si la fila todavía contiene
@@ -267,6 +341,7 @@ namespace clinichm_api.Services
                 }
 
                 usuario.PasswordHash = PasswordHasher.Hash(usuarioRequest.NewPassword!);
+                usuario.SecurityStamp = Guid.NewGuid().ToString();
                 await _repository.UpdateAsync(usuario);
 
                 return new UsuarioAuthDTO

@@ -2,11 +2,14 @@ using clinichm_api.Data;
 using clinichm_api.DTOs;
 using clinichm_api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using clinichm_api.Utils;
 
 namespace clinichm_api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Policy = AuthPolicies.CashOperate)]
     public class MovimientoCajaController : ControllerBase
     {
         private readonly IMovimientoCajaService _service;

@@ -1,5 +1,6 @@
 using clinichm_api.DTOs;
 using clinichm_api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Threading.Tasks;
 using Serilog;
@@ -9,6 +10,7 @@ namespace clinichm_api.Controllers
 {
     [ApiController]
     [Route("api/webhook")] 
+    [AllowAnonymous]
     public class WhatsAppWebhookController : ControllerBase
     {
         private readonly IWhatsAppService _whatsAppService;

@@ -253,15 +253,6 @@ public class PasswordSecurityTests
     private static UsuarioController BuildController(AppDbContext context)
     {
         var usuarioService = new UsuarioServices(new UsuarioRepository(context));
-        var authService = new StubAuthService();
-        var rolService = new RolServices(new Repository<Rol>(context));
-        var sucursalService = new SucursalServices(new Repository<Sucursales>(context));
-        var usuarioAudit = new UsuarioAuditServices(new UsuarioAuditRepository(context));
-        return new UsuarioController(usuarioService, authService, rolService, sucursalService, usuarioAudit);
-    }
-
-    private sealed class StubAuthService : IAuthService
-    {
-        public string AuthToken(UsuarioFullDTO usuario, string rol, string sucursal) => "stub-token";
+        return new UsuarioController(usuarioService);
     }
 }

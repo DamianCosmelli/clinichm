@@ -1,9 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
-using clinichm_api.Models;
-using clinichm_api.Data;
-using Microsoft.EntityFrameworkCore; // Agregar esta línea
+using Microsoft.AspNetCore.Authorization;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using clinichm_api.DTOs;
 using clinichm_api.Services;
@@ -13,24 +10,14 @@ namespace clinichm_api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Policy = AuthPolicies.UsersManage)]
     public class UsuarioController : ControllerBase
     {
         private readonly IUsuarioService _usuarioService;
-        private readonly IAuthService _authService;
-        private readonly IRolService _rolService;
-        private readonly IUsuarioAuditService _usuarioAuditService;
 
-        private readonly ISucursalService _sucursalService;
-
-        public UsuarioController(IUsuarioService usuarioService, IAuthService authService,
-        IRolService rolService, ISucursalService sucursalService, IUsuarioAuditService usuarioAuditService)
+        public UsuarioController(IUsuarioService usuarioService)
         {
             _usuarioService = usuarioService;
-            _authService = authService;
-            _rolService = rolService;
-            _sucursalService = sucursalService;
-            _usuarioAuditService = usuarioAuditService;
-
         }
 
         [HttpGet]
@@ -67,62 +54,6 @@ namespace clinichm_api.Controllers
         public async Task<ActionResult> Delete(int id) =>
             await _usuarioService.DeleteAsync(id) ? NoContent() : NotFound();
 
-        [HttpPost("login")]
-        public async Task<IActionResult> Login([FromBody] UsuarioAuthDTO request)
-        {
-            if (request == null || string.IsNullOrEmpty(request.UserName) || string.IsNullOrEmpty(request.Password))
-            {
-                //return BadRequest("Debe proporcionar un nombre de usuario y contraseña.");
-                throw new BadHttpRequestException("Debe proporcionar un nombre de usuario y contraseña.");
-            }
-            var usuario = await _usuarioService.ValidateCredentialsAsync(request);
-            if (usuario == null)
-            {
-                throw new UnauthorizedAccessException("Usuario o contraseña incorrectos");
-            }
-
-            // Obtener rol
-            var rolDTO = await _rolService.GetByIdAsync(usuario.RolId);
-            var rol = rolDTO?.Nombre ?? "Guest";
-
-            //extrae Sucursal
-            var sucursalDTO = await _sucursalService.GetByIdAsync(usuario.SucursalID);
-            var sucursal = sucursalDTO!.Nombre;
-
-            var token = _authService.AuthToken(usuario, rol, sucursal);
-            if (token != null)
-            {
-                //registra auditoria de Login.
-                await _usuarioAuditService.AddAsync(new UsuarioAuditReqDTO { UsuarioId = usuario.Id }, HttpContext);
-            }
-
-            return Ok(new { Token = token });
-
-        }
-        [HttpGet("logout/{usuarioId}")]
-        public async Task<ActionResult<UsuarioDTO>> Logout(int usuarioId)
-        {
-            var usuarioAudit = new UsuarioAuditReqDTO { UsuarioId = usuarioId };
-            var usuario = await _usuarioAuditService.UpdateAsync(usuarioAudit);
-            return usuario == null ? NotFound() : Ok();
-        }
-        [HttpPost("cambiarpass")]
-        public async Task<IActionResult> ChangePassword([FromBody] UsuarioCambioPassDTO request)
-        {
-            if (request == null || string.IsNullOrEmpty(request.UserName) || string.IsNullOrEmpty(request.OldPassword) || string.IsNullOrEmpty(request.NewPassword))
-            {
-                throw new BadHttpRequestException("Debe proporcionar un nombre de usuario, contraseña antigua y nueva.");
-            }
-
-            PasswordPolicy.EnsureValid(request.NewPassword);
-
-            var usuario = await _usuarioService.ChangePassAsync(request);
-            if (usuario == null)
-            {
-                throw new UnauthorizedAccessException("Usuario o contraseña incorrectos");
-            }
-
-            return Ok(usuario);
-        }
+        // El ciclo de sesión (login/logout/cambio de contraseña) vive en AuthController.
     }
 }

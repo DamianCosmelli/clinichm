@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using clinichm_api.Utils;
 using clinichm_api.Models;
 using clinichm_api.Data;
 using Microsoft.EntityFrameworkCore; // Agregar esta línea
@@ -12,6 +14,7 @@ namespace clinichm_api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Policy = AuthPolicies.UsersManage)]
     public class RolController : ControllerBase
     {
         private readonly IRolService _service;

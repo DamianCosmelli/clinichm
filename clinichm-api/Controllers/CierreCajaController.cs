@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using clinichm_api.Utils;
 using clinichm_api.Services;
 using clinichm_api.DTOs;
 using clinichm_api.Data;
@@ -7,6 +9,7 @@ namespace clinichm_api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Policy = AuthPolicies.CashOperate)]
     public class CierreCajaController : ControllerBase
     {
         private readonly ICierreCajaService _service;

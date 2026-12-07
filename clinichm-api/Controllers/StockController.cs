@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using clinichm_api.Utils;
 using clinichm_api.DTOs;
 using clinichm_api.Services;
 using System.Collections.Generic;
@@ -9,6 +11,7 @@ namespace clinichm_api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Policy = AuthPolicies.StockManage)]
     public class StockController : ControllerBase
     {
         private readonly IStockService _stockService;
