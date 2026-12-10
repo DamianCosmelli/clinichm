@@ -26,19 +26,19 @@ Al terminar esta etapa, ninguna mejora posterior se construye sobre una API abie
 
 Cada casilla es un comando reproducible, no una intención.
 
-- [ ] `grep -rn "Jwt:SecretKey\|Encryption:Key\|Encryption:IV\|ApiSettings:ApiKey" --include=*.json --include=*.yml .` no devuelve valores reales en archivos rastreados.
+- [x] `grep -rn "Jwt:SecretKey\|Encryption:Key\|Encryption:IV\|ApiSettings:ApiKey" --include=*.json --include=*.yml .` no devuelve valores reales en archivos rastreados (T0.1; `git grep` sin coincidencias al cierre de T0.8).
 - [x] `grep -rn "consultarpass" clinichm-api clinichm-ui/src` → 0 coincidencias (T0.5).
 - [x] `grep -rn "X-API-KEY" clinichm-ui/src` → 0 coincidencias (T0.7).
 - [x] `grep -rn "localStorage.*token" clinichm-ui/src` → 0 coincidencias (T0.7).
 - [x] `grep -rn "\[Authorize" clinichm-api/Controllers` → cobertura por política en 25 archivos; solo login, salud y webhook son anónimos (T0.6).
 - [x] `dotnet build clinichm-api.csproj` → 0 advertencias, 0 errores (T0.6).
-- [x] `dotnet test Tests/Tests.csproj` → 307 casos, 302 en verde, 5 fallas conocidas de §Fallos (T0.6-T0.7).
+- [x] `dotnet test Tests/Tests.csproj` → 320 casos, 315 en verde, 5 fallas conocidas de §Fallos (T0.8).
 - [x] `npm run test` → 6 archivos, 13 pruebas en verde (T0.7).
 - [x] `npx tsc -b` y `npm run lint` → sin errores (T0.7).
-- [ ] `npm run build` → el bundle no contiene `X-API-KEY`, la API Key literal ni `localStorage.token`.
-- [ ] Los 12 escenarios de ADR-001 §12 pasan en verde.
+- [x] `npm run build` → el bundle no contiene `X-API-KEY`, la API Key literal ni `localStorage.token` (T0.8; 0 coincidencias en `dist/assets/*.js`).
+- [x] Los 12 escenarios de ADR-001 §12 pasan en verde (T0.8; 22 pruebas de integración).
 - [ ] Un clon limpio levanta API + MySQL con `docker compose up` sin archivos colocados a mano.
-- [ ] Ninguna respuesta del API incluye `password` ni un hash.
+- [x] Ninguna respuesta del API incluye `password` ni un hash (T0.8; escenario 8 de §12).
 
 ---
 
@@ -114,7 +114,7 @@ regla del servidor.
 - [x] **T0.5** — Eliminar `consultarpass` y su UI · S4 · M-BE-02 · `hecho` (2026-12-06, `improve/etapa-0-critico`, `ae0bcc2`)
 - [x] **T0.6** — Cookie de sesión, políticas y autorización por defecto · S5 · M-BE-01, M-BE-05, M-BE-16 · `hecho` (2026-12-07, `improve/etapa-0-critico`, `4399860` + `81cfe8e`)
 - [x] **T0.7** — Sesión y errores en el frontend · S6 · M-FE-09, M-FE-05 · `hecho` (2026-12-07, `improve/etapa-0-critico`, `1d4bfa7`)
-- [ ] **T0.8** — Suite de aceptación ADR-001 §12 · S5 · `pendiente`
+- [x] **T0.8** — Suite de aceptación ADR-001 §12 · S5 · M-BE-13 · `hecho` (2026-12-10, `improve/etapa-0-critico`)
 
 ### T0.0 — Andamiaje de pruebas de frontend
 
@@ -196,7 +196,7 @@ regla del servidor.
 ### T0.8 — Suite de aceptación ADR-001 §12
 
 - **Spec:** S5 · **Riesgo:** ítem 2 (seguridad)
-- **Superficie:** `clinichm-api/Tests/Integration/**`
+- **Superficie:** `clinichm-api/Tests/Integration/**`, `clinichm-api/Utils/LoginAttemptLimiter.cs`, `clinichm-api/Middleware/WhatsAppSignatureMiddleware.cs`, `clinichm-api/Controllers/AuthController.cs`, `clinichm-api/Program.cs`
 - **Pasos:** implementar los 12 escenarios de ADR-001 §12; agregar las verificaciones estáticas de §12 como pruebas o script.
 - **RED:** cada escenario debe fallar antes de la implementación correspondiente; se ejecutan al final como cierre.
 - **Verificación:** `dotnet test Tests/Tests.csproj` con los 12 escenarios en verde.
@@ -475,3 +475,29 @@ regla del servidor.
     `permissions` se expone en el contexto para un gating por capacidad futuro, no se usa aún.
   - Review nativa: `assess` de T0.7 = `medium/under_budget`, no se escaló (la aplicación de la
     seguridad vive en el servidor; este cambio es el consumidor). Queda pendiente de review.
+
+- **L15** - 2026-12-10, T0.8 completada en `improve/etapa-0-critico` (`92d7184`):
+  - Alcance: implementar los 12 escenarios de ADR-001 §12 como pruebas de integración y cerrar los
+    dos comportamientos que faltaban (escenarios 9 y 10).
+  - Rate limiting (escenario 9): `Utils/LoginAttemptLimiter.cs` cuenta fallos en una ventana de un
+    minuto por usuario y por IP sobre `IMemoryCache`; `AuthController.Login` responde `429` antes de
+    validar credenciales y reinicia el contador del usuario tras un login correcto.
+  - Firma del webhook (escenario 10): `Middleware/WhatsAppSignatureMiddleware.cs` lee el cuerpo
+    crudo de `POST /api/webhook`, valida `X-Hub-Signature-256` (HMAC-SHA256 con
+    `WhatsAppApi:AppSecret`, comparación de tiempo constante) y responde `401` si falta el secreto
+    o la firma no coincide. `AppSecret` queda vacío en los `appsettings` versionados y
+    `WhatsAppApi__AppSecret` se documenta en `.env.example`.
+  - Pruebas: `Tests/Integration/AcceptanceCriteriaTests.cs` cubre los escenarios 1-8 y 10-12;
+    `Tests/Integration/LoginRateLimitTests.cs` cubre el 9 y la cookie `__Host-`/`Secure` en
+    entorno Production. `ApiFactory` fija un secreto de prueba y deja de ser `sealed` para la
+    fábrica de producción.
+  - GREEN: `dotnet build` 0/0; `dotnet test` 320 total, 315 verdes, 5 fallas conocidas de §Fallos;
+    integración 22/22; `npm run test` 13/13; `npm run lint` 0; `npm run build` OK y el bundle sin
+    `X-API-KEY` ni `localStorage.token`.
+  - Desvío declarado: el límite usa un contador propio sobre `IMemoryCache` en lugar de
+    `AddRateLimiter`; cubre el `429` por usuario e IP, pero no el bloqueo persistente `423`
+    (opcional en §12.9) ni backoff progresivo, y el estado vive por instancia.
+  - Review nativa: `assess` de `92d7184` = `medium/under_budget` (`configuration_change` por
+    `.env.example`); no se escaló: el límite se libera en un minuto y el webhook solo registra
+    mensajes. No se inició review. El `assess` exige `opencode` 2.x en el `PATH`; con el 1.1.12
+    del sistema el runtime queda `unassessable` y `review_due` sería forzado.

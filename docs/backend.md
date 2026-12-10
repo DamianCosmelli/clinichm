@@ -16,7 +16,7 @@ usuarios/roles, auditoría, reportes Excel, integración WhatsApp y cotización 
 - **137 endpoints** distribuidos en **26 controladores**.
 - **28 entidades** EF Core (Code-First) en **un único `DbContext`**.
 - **27 servicios** de aplicación y **9 repositorios** (1 genérico + 8 específicos).
-- **307 pruebas** xUnit (302 pasan, 5 fallan).
+- **320 pruebas** xUnit (315 pasan, 5 fallan).
 - Organización en capas lógicas dentro de **un solo proyecto** (no hay proyectos separados de dominio/infraestructura).
 
 ---
@@ -218,9 +218,15 @@ middleware de autenticación de ASP.NET Core:
    `Stock.Manage`, `Reports.Read`, `Admin.Health`) y los roles que las satisfacen. Cada controlador
    declara `[Authorize(Policy = ...)]` y `MapControllers().RequireAuthorization()` cierra el
    resto. Solo login, liveness y webhook son anónimos.
-3. **Revocación** — al cambiar contraseña, cambiar rol, desactivar o hacer logout se rota
+3. **Revocación** - al cambiar contraseña, cambiar rol, desactivar o hacer logout se rota
    `Usuario.SecurityStamp`. `CookieAuthEvents.ValidatePrincipal` compara el claim `stamp` contra la
    base con una caché de 60 s, de modo que una cookie copiada deja de servir.
+4. **Límite de intentos** - `Utils/LoginAttemptLimiter.cs` cuenta los fallos de login en una
+   ventana de un minuto por usuario y por IP; al sexto intento `POST /api/auth/login` responde
+   `429` antes de validar credenciales. Un login correcto reinicia el contador del usuario.
+5. **Webhook** - `POST /api/webhook` no usa sesión pero exige `X-Hub-Signature-256` (HMAC-SHA256
+   sobre el cuerpo crudo con `WhatsAppApi:AppSecret`, comparación de tiempo constante). Sin secreto
+   configurado o con firma inválida responde `401`; `GET` valida `hub.verify_token`.
 
 ### Consecuencia operativa
 
@@ -265,8 +271,8 @@ builder.Configuration
 | `conf/appsettings.Production.json` | versionado | Overrides de producción sin secretos |
 | `conf/toxinas.json` | versionado | Valores unitarios de toxinas |
 
-Las credenciales (`ConnectionStrings__DefaultConnection`, `Encryption__Key`/`IV` mientras existan
-filas AES) se resuelven por variables de entorno.
+Las credenciales (`ConnectionStrings__DefaultConnection`, `WhatsAppApi__AppSecret`,
+`Encryption__Key`/`IV` mientras existan filas AES) se resuelven por variables de entorno.
 
 Variables de entorno relevantes: `ASPNETCORE_ENVIRONMENT`, `TZ`.
 
@@ -305,7 +311,7 @@ dotnet build clinichm-api.sln
 
 ```
 dotnet test Tests/Tests.csproj
-→ Total: 307 · Superadas: 302 · Con error: 5
+→ Total: 320 · Superadas: 315 · Con error: 5
 ```
 
 Fallos y causa raíz:
@@ -319,13 +325,13 @@ Fallos y causa raíz:
 | `MovimientoCajaControllerTests.Update_DeberiaActualizarMovimientoCaja` | Propagación del anterior |
 
 Los 5 fallos son **reproducibles y deterministas**: 2 por pruebas no portables, 3 por un defecto de
-producto en `GetByIdAsync`. Las 9 pruebas de integración de `Tests/Integration/` pasan.
+producto en `GetByIdAsync`. Las 22 pruebas de integración de `Tests/Integration/` pasan; cubren los
+12 escenarios de aceptación de ADR-001 §12.
 
 ### Estado del árbol de trabajo
 
 ```
-Rama: improve/etapa-0-critico (9 commits por delante de develop)
-Árbol limpio al cierre de T0.7
+Rama: improve/etapa-0-critico, al cierre de T0.8
 ```
 
 ---

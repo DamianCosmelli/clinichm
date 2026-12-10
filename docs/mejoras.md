@@ -25,7 +25,7 @@ de frontend.
 ### Fortalezas a preservar
 
 - `dotnet build` limpio: **0 warnings, 0 errores**.
-- **307 pruebas** de backend (unitarias + integración) con buena cobertura por servicio y controlador.
+- **320 pruebas** de backend (unitarias + integración) con buena cobertura por servicio y controlador.
 - `tsc -b` y `eslint` del frontend pasan sin errores.
 - Separación Controller → Service → Repository consistente y DTOs en todas las fronteras.
 - Migración inicial, health checks, Serilog, Swagger y Docker ya resueltos.
@@ -488,6 +488,8 @@ mantener el detalle solo en el log.
 
 ## M-BE-13 — Login sin rate limiting ni bloqueo
 
+**Estado:** `hecho` (T0.8, 2026-12-10) - `LoginAttemptLimiter` sobre `IMemoryCache` cuenta cinco fallos por minuto por usuario y por IP y responde `429` antes de validar credenciales; no incluye bloqueo persistente (`423`) ni backoff progresivo.
+
 **Evidencia** `UsuarioController.cs:82-135` no tiene throttling; no hay `AddRateLimiter` en `Program.cs`.
 
 **Impacto** Fuerza bruta ilimitada sobre `api/Usuario/login` (y la política de contraseñas permite
@@ -753,7 +755,7 @@ cookie, las políticas, el conteo de pruebas y las variables de entorno. Falta l
 automática del inventario de controladores.
 
 `clinichm-api/README.md` describe `Services/Implements/` como si estuviera vacío, lista 62 tests
-(hay 307) y menciona 28 DbSets con nombres que no coinciden uno a uno. `clinichm-ui/README.md`
+(hay 320) y menciona 28 DbSets con nombres que no coinciden uno a uno. `clinichm-ui/README.md`
 omite módulos existentes (`Reportes/Paciente`, `stock/NuevoIngreso`).
 
 **Propuesta** Regenerar los README a partir de esta documentación y añadir una verificación en CI

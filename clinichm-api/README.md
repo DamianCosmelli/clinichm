@@ -23,7 +23,7 @@ API RESTful para la gestión integral de una clínica médica: turnos, pacientes
 | Swashbuckle (Swagger) | 6.6.2 | Documentación interactiva |
 | ClosedXML | 0.104.2 | Generación de reportes Excel |
 | Health Checks | 8.0.3 / 8.0.1 | Health checks de app y BD |
-| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 307 pruebas (unitarias + integración) |
+| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 320 pruebas (unitarias + integración) |
 
 ---
 
@@ -94,7 +94,7 @@ clinichm-api/
 ├── Utils/                   # AuthPolicies, CookieAuthEvents, PasswordHasher/Policy, filtros globales
 ├── Extensions/              # DI registration (ServiceCollectionExtensions)
 ├── Migrations/              # Migraciones versionadas; se aplican al arrancar
-├── Tests/                   # 60 archivos / 307 casos (xUnit + Moq + Mvc.Testing) - anidado en el proyecto API
+├── Tests/                   # 53 archivos / 320 casos (xUnit + Moq + Mvc.Testing) - anidado en el proyecto API
 ├── Properties/              # launchSettings.json
 ├── Scripts/                 # Scripts de utilidad (SQL, bash)
 ├── Mocks/                   # Datos de prueba (Excel, JSON)
@@ -143,6 +143,7 @@ Copiar `.env.example` a `.env` (ignorado por Git) y completar cada `CHANGE_ME`:
 | `ConnectionStrings__DefaultConnection` | Cadena de conexión MySQL |
 | `Database__Provider` | `InMemory` solo para pruebas de integración; ausente en ejecución normal |
 | `Encryption__Key` / `Encryption__IV` | Clave e IV de AES, solo para verificar filas heredadas durante la migración a BCrypt |
+| `WhatsAppApi__AppSecret` | Secreto de la app de Meta; valida `X-Hub-Signature-256` en el webhook. Sin él, el webhook responde `401` |
 | `MYSQL_ROOT_PASSWORD` / `MYSQL_PASSWORD` | Credenciales del contenedor MySQL |
 
 Con Docker Compose, `.env` se carga con `env_file`. Para `dotnet run` directo, cargar el archivo en la sesión:
@@ -216,6 +217,8 @@ La API queda disponible en `http://localhost:8080` y MySQL en `localhost:3306`.
 | JWT emitido en login | **Eliminado** (T0.6) | `AuthServices` ya no existe |
 | Contraseñas hasheadas | **Sí** (BCrypt, `workFactor` 12) | `Utils/PasswordHasher.cs` |
 | Endpoint que devuelve la contraseña | **Eliminado** (T0.5) | Sin acción de lectura; el cambio usa `POST /api/auth/change-password` |
+| Rate limiting de login | **Sí** (5/min por usuario e IP) | `Utils/LoginAttemptLimiter.cs`; responde `429` |
+| Firma del webhook WhatsApp | **Sí** (HMAC-SHA256) | `Middleware/WhatsAppSignatureMiddleware.cs`; sin secreto falla cerrado |
 
 ### Política de contraseña
 
@@ -300,7 +303,9 @@ satisfacen y el rol sigue siendo dato (`Rol.Nombre`).
 | Stock | Control de inventario |
 
 Los únicos endpoints anónimos son `POST /api/auth/login`, `GET /api/health` (liveness) y
-`POST /api/webhook`. El detalle de salud (`GET /api/health/details`) exige `Admin.Health`.
+`GET|POST /api/webhook`. El detalle de salud (`GET /api/health/details`) exige `Admin.Health`.
+El webhook no usa sesión: `GET` exige `hub.verify_token` y `POST` exige `X-Hub-Signature-256`
+calculada con `WhatsAppApi:AppSecret`.
 
 ---
 
@@ -338,7 +343,7 @@ Los únicos endpoints anónimos son `POST /api/auth/login`, `GET /api/health` (l
 | GET/POST/PUT/DELETE | `/api/UsuarioAudit` | Auditoría de usuarios |
 | GET/POST/PUT/DELETE | `/api/AuditStock` | Auditoría de stock |
 | GET/POST/PUT/DELETE | `/api/MedicoTratamiento` | Médico-Tratamiento |
-| GET/POST | `/api/webhook` | Webhook WhatsApp |
+| GET/POST | `/api/webhook` | Webhook WhatsApp (`GET` verifica token; `POST` exige firma HMAC) |
 | POST | `/api/ImportData` | Importación de datos |
 
 ---
@@ -391,14 +396,14 @@ dotnet test
 
 Framework: **xUnit** + **Moq** + **EF Core InMemory** + **Microsoft.AspNetCore.Mvc.Testing**.
 
-60 archivos de prueba con **307 casos** entre servicios, controladores e integración de sesión.
+53 archivos de prueba con **320 casos** entre servicios, controladores e integración de sesión.
 
 ### Estado de verificación
 
 | Comprobación | Comando | Resultado |
 |---|---|---|
 | Build | `dotnet build clinichm-api.csproj` | 0 advertencias, 0 errores |
-| Pruebas | `dotnet test Tests/Tests.csproj` | 307 total (302 pasan, 5 fallan) |
+| Pruebas | `dotnet test Tests/Tests.csproj` | 320 total (315 pasan, 5 fallan) |
 | Integración | `dotnet test Tests/Tests.csproj --filter FullyQualifiedName~Integration` | 9/9 en verde |
 
 Los 5 fallos tienen causa identificada: 2 pruebas usan la ruta absoluta

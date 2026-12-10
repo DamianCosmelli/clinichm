@@ -115,7 +115,7 @@ flowchart TB
 | Excel | ClosedXML | 0.104.2 | Importación/exportación |
 | Salud | HealthChecks + MySQL | 8.0.3 / 8.0.1 | `/api/health` |
 | Cliente HTTP | `IHttpClientFactory` (`HttpClient` inyectado) | — | WhatsApp y Dólar |
-| Pruebas | xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 307 pruebas (unitarias + integración) |
+| Pruebas | xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 320 pruebas (unitarias + integración) |
 
 ### 4.2 Frontend
 
@@ -216,9 +216,9 @@ sequenceDiagram
   M-->>B: 401/500 normalizado si algo falla
 ```
 
-Orden real registrado en `Program.cs`: `ExceptionMiddleware` → `UseCors` → `UseHttpsRedirection` →
-`UseAuthentication` → `UseAuthorization` → filtros MVC (`NotFoundResultFilter`,
-`BadRequestResultFilter`).
+Orden real registrado en `Program.cs`: `ExceptionMiddleware` → `WhatsAppSignatureMiddleware` (solo
+`POST /api/webhook`) → `UseCors` → `UseHttpsRedirection` → `UseAuthentication` → `UseAuthorization`
+→ filtros MVC (`NotFoundResultFilter`, `BadRequestResultFilter`).
 
 ### 5.4 Inyección de dependencias por convención
 
@@ -382,7 +382,7 @@ Detalle completo de `DbSet` y convenciones en [backend.md §6](./backend.md#6-mo
 
 | Integración | Dirección | Autenticación | Configuración | Estado |
 |---|---|---|---|---|
-| WhatsApp Cloud API (Meta) | Entrante (webhook) + saliente (envío) | `VerifyToken` en GET; `Bearer AccessToken` en POST | `WhatsAppApi:*` | Webhook operativo; `ProcessMessageAsync` es un `TODO` que solo registra el mensaje |
+| WhatsApp Cloud API (Meta) | Entrante (webhook) + saliente (envío) | `VerifyToken` en GET; firma HMAC-SHA256 en POST; `Bearer AccessToken` saliente | `WhatsAppApi:*` | Webhook operativo; `ProcessMessageAsync` es un `TODO` que solo registra el mensaje |
 | DolarAPI (dólar blue) | Saliente (GET) | Sin credenciales | `DolarApi:BaseUrl` | Operativo; usado por caja al registrar movimientos |
 
 ### 9.1 Flujo WhatsApp
@@ -406,7 +406,8 @@ sequenceDiagram
   API->>META: POST {BaseUrl}/sendMessage (Bearer token)
 ```
 
-Observaciones: el webhook no valida firma `X-Hub-Signature-256`; el parseo asume
+Observaciones: el `POST` valida `X-Hub-Signature-256` con `WhatsAppApi:AppSecret` sobre el cuerpo
+crudo y responde `401` si falta el secreto o la firma no coincide (falla cerrado); el parseo asume
 `Changes[0].Value.Messages[0]` sin comprobar nulos ni tipos de evento; `BaseUrl` incluye el
 `{PhoneNumberId}` como placeholder de configuración.
 
@@ -445,12 +446,14 @@ flowchart LR
 | Validación de entrada | Parcial | DTOs sin `DataAnnotations`; Zod solo en cliente |
 | CORS | Abierto en desarrollo | `AllowedOrigins: ["*"]` |
 | TLS | Fuera de la aplicación | Depende del proxy externo |
-| Rate limiting | Ausente | Sin `AddRateLimiter` |
-| Secretos fuera del repositorio | **No** | `conf/appsettings.Development.json`, compose |
+| Rate limiting | **Presente** | `LoginAttemptLimiter`: 5 intentos/minuto por usuario e IP; `429` al exceder |
+| Firma del webhook WhatsApp | **Presente** | `WhatsAppSignatureMiddleware` (HMAC-SHA256, falla cerrado) |
+| Secretos fuera del repositorio | **Sí** | `appsettings` sin credenciales; `.env` ignorado y validado por `check-secrets.ps1` |
 
-**Frontera de confianza real:** el único límite efectivo es "¿tiene la API Key?". El rol, la
-identidad y la sesión viven exclusivamente en el navegador. Cualquier cliente HTTP con la key es
-administrador de facto. Ver [mejoras.md](./mejoras.md) M-BE-01…M-BE-05, M-SEC-04.
+**Frontera de confianza real:** el límite es la cookie de sesión validada en el servidor contra el
+`SecurityStamp`; el rol lo resuelve el API y se compara contra las políticas de capacidad de cada
+controlador. El cliente no puede elevar su rol ni reutilizar una sesión revocada. Ver
+[mejoras.md](./mejoras.md) M-BE-01…M-BE-05, M-SEC-04.
 
 ---
 
@@ -525,7 +528,7 @@ flowchart LR
 | Atributo | Evaluación | Evidencia |
 |---|---|---|
 | **Mantenibilidad** | Regular | Capas claras y convenciones consistentes; componentes de 400–700 líneas y 203 `console.*` restan |
-| **Testabilidad** | Mejorando | Backend 307 pruebas; frontend 13 con Vitest |
+| **Testabilidad** | Mejorando | Backend 320 pruebas; frontend 13 con Vitest |
 | **Seguridad** | Débil | Ver §10: autorización inexistente y contraseñas reversibles |
 | **Rendimiento** | Regular | API sin paginación (2 usos de `Skip`/`Take`); frontend con 3,16 MB en un chunk |
 | **Escalabilidad** | Limitada | Monolito con estado por proceso; sin caché distribuida ni paginación |
