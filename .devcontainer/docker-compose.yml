@@ -7,6 +7,9 @@ services:
       ASPNETCORE_ENVIRONMENT: 'Development'
     volumes:
       - ./..:/workspace
+      # node_modules del host son binarios de Windows (rollup nativo incluido); el
+      # contenedor monta un volumen propio con las dependencias de Linux.
+      - ui-node-modules:/workspace/clinichm-ui/node_modules
     ports:
       - "5173:5173"
     command: sleep infinity
@@ -25,3 +28,6 @@ services:
       - '3306:3306'
     volumes:
       - ./mysql-data:/var/lib/mysql
+
+volumes:
+  ui-node-modules:
