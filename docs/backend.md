@@ -16,7 +16,7 @@ usuarios/roles, auditoría, reportes Excel, integración WhatsApp y cotización 
 - **137 endpoints** distribuidos en **26 controladores**.
 - **28 entidades** EF Core (Code-First) en **un único `DbContext`**.
 - **27 servicios** de aplicación y **9 repositorios** (1 genérico + 8 específicos).
-- **320 pruebas** xUnit (315 pasan, 5 fallan).
+- **331 pruebas** xUnit (326 pasan, 5 fallan).
 - Organización en capas lógicas dentro de **un solo proyecto** (no hay proyectos separados de dominio/infraestructura).
 
 ---
@@ -311,7 +311,7 @@ dotnet build clinichm-api.sln
 
 ```
 dotnet test Tests/Tests.csproj
-→ Total: 320 · Superadas: 315 · Con error: 5
+→ Total: 331 · Superadas: 326 · Con error: 5
 ```
 
 Fallos y causa raíz:
@@ -325,7 +325,7 @@ Fallos y causa raíz:
 | `MovimientoCajaControllerTests.Update_DeberiaActualizarMovimientoCaja` | Propagación del anterior |
 
 Los 5 fallos son **reproducibles y deterministas**: 2 por pruebas no portables, 3 por un defecto de
-producto en `GetByIdAsync`. Las 22 pruebas de integración de `Tests/Integration/` pasan; cubren los
+producto en `GetByIdAsync`. Las 33 pruebas de integración de `Tests/Integration/` pasan; cubren los
 12 escenarios de aceptación de ADR-001 §12.
 
 ### Estado del árbol de trabajo

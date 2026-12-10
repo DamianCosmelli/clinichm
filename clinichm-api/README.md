@@ -23,7 +23,7 @@ API RESTful para la gestión integral de una clínica médica: turnos, pacientes
 | Swashbuckle (Swagger) | 6.6.2 | Documentación interactiva |
 | ClosedXML | 0.104.2 | Generación de reportes Excel |
 | Health Checks | 8.0.3 / 8.0.1 | Health checks de app y BD |
-| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 320 pruebas (unitarias + integración) |
+| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 331 pruebas (unitarias + integración) |
 
 ---
 
@@ -94,7 +94,7 @@ clinichm-api/
 ├── Utils/                   # AuthPolicies, CookieAuthEvents, PasswordHasher/Policy, filtros globales
 ├── Extensions/              # DI registration (ServiceCollectionExtensions)
 ├── Migrations/              # Migraciones versionadas; se aplican al arrancar
-├── Tests/                   # 53 archivos / 320 casos (xUnit + Moq + Mvc.Testing) - anidado en el proyecto API
+├── Tests/                   # 54 archivos / 331 casos (xUnit + Moq + Mvc.Testing) - anidado en el proyecto API
 ├── Properties/              # launchSettings.json
 ├── Scripts/                 # Scripts de utilidad (SQL, bash)
 ├── Mocks/                   # Datos de prueba (Excel, JSON)
@@ -396,14 +396,14 @@ dotnet test
 
 Framework: **xUnit** + **Moq** + **EF Core InMemory** + **Microsoft.AspNetCore.Mvc.Testing**.
 
-53 archivos de prueba con **320 casos** entre servicios, controladores e integración de sesión.
+54 archivos de prueba con **331 casos** entre servicios, controladores e integración de sesión.
 
 ### Estado de verificación
 
 | Comprobación | Comando | Resultado |
 |---|---|---|
 | Build | `dotnet build clinichm-api.csproj` | 0 advertencias, 0 errores |
-| Pruebas | `dotnet test Tests/Tests.csproj` | 320 total (315 pasan, 5 fallan) |
+| Pruebas | `dotnet test Tests/Tests.csproj` | 331 total (326 pasan, 5 fallan) |
 | Integración | `dotnet test Tests/Tests.csproj --filter FullyQualifiedName~Integration` | 9/9 en verde |
 
 Los 5 fallos tienen causa identificada: 2 pruebas usan la ruta absoluta

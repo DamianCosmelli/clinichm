@@ -32,11 +32,11 @@ Cada casilla es un comando reproducible, no una intención.
 - [x] `grep -rn "localStorage.*token" clinichm-ui/src` → 0 coincidencias (T0.7).
 - [x] `grep -rn "\[Authorize" clinichm-api/Controllers` → cobertura por política en 25 archivos; solo login, salud y webhook son anónimos (T0.6).
 - [x] `dotnet build clinichm-api.csproj` → 0 advertencias, 0 errores (T0.6).
-- [x] `dotnet test Tests/Tests.csproj` → 320 casos, 315 en verde, 5 fallas conocidas de §Fallos (T0.8).
+- [x] `dotnet test Tests/Tests.csproj` → 331 casos, 326 en verde, 5 fallas conocidas de §Fallos (T0.8).
 - [x] `npm run test` → 6 archivos, 13 pruebas en verde (T0.7).
 - [x] `npx tsc -b` y `npm run lint` → sin errores (T0.7).
 - [x] `npm run build` → el bundle no contiene `X-API-KEY`, la API Key literal ni `localStorage.token` (T0.8; 0 coincidencias en `dist/assets/*.js`).
-- [x] Los 12 escenarios de ADR-001 §12 pasan en verde (T0.8; 22 pruebas de integración).
+- [x] Los 12 escenarios de ADR-001 §12 pasan en verde (T0.8; 33 pruebas de integración).
 - [ ] Un clon limpio levanta API + MySQL con `docker compose up` sin archivos colocados a mano.
 - [x] Ninguna respuesta del API incluye `password` ni un hash (T0.8; escenario 8 de §12).
 
@@ -491,12 +491,22 @@ regla del servidor.
     `Tests/Integration/LoginRateLimitTests.cs` cubre el 9 y la cookie `__Host-`/`Secure` en
     entorno Production. `ApiFactory` fija un secreto de prueba y deja de ser `sealed` para la
     fábrica de producción.
-  - GREEN: `dotnet build` 0/0; `dotnet test` 320 total, 315 verdes, 5 fallas conocidas de §Fallos;
-    integración 22/22; `npm run test` 13/13; `npm run lint` 0; `npm run build` OK y el bundle sin
+  - GREEN: `dotnet build` 0/0; `dotnet test` 331 total, 326 verdes, 5 fallas conocidas de §Fallos;
+    integración 33/33; `npm run test` 13/13; `npm run lint` 0; `npm run build` OK y el bundle sin
     `X-API-KEY` ni `localStorage.token`.
   - Desvío declarado: el límite usa un contador propio sobre `IMemoryCache` en lugar de
     `AddRateLimiter`; cubre el `429` por usuario e IP, pero no el bloqueo persistente `423`
     (opcional en §12.9) ni backoff progresivo, y el estado vive por instancia.
+  - Verificación independiente: `PASS-WITH-ADVISORIES`, sin bloqueantes. Los probes del verificador
+    se incorporaron en `Tests/Integration/HardeningProbesTests.cs` (+11): conteo por usuario e IP,
+    reinicio tras login correcto, firma sobre el cuerpo crudo, falla cerrado y rutas no inspeccionadas.
+    Se acotó el guard a `/api/webhook` exacto para que un POST a una subruta responda 404.
+  - Advisories aceptados: el contador no es atómico (una ráfaga de 30 deja pasar 10 antes de
+    bloquear, sin bypass y cerrando la ventana igual); `X-Forwarded-For` se confía desde T0.3 y en
+    un despliegue directo permitiría rotar IPs; con `RemoteIpAddress` nulo (solo TestServer) la IP
+    colapsa en una clave compartida. El escenario 8 muestrea dos endpoints (el tipo de respuesta no
+    tiene campo de contraseña) y el escenario 12 escanea `clinichm-ui/src`; el bundle se verificó
+    aparte con `npm run build` y `dist/assets/*.js`.
   - Review nativa: `assess` de `92d7184` = `medium/under_budget` (`configuration_change` por
     `.env.example`); no se escaló: el límite se libera en un minuto y el webhook solo registra
     mensajes. No se inició review. El `assess` exige `opencode` 2.x en el `PATH`; con el 1.1.12
