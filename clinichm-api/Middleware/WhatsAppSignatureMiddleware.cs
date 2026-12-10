@@ -26,8 +26,11 @@ public sealed class WhatsAppSignatureMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
-        if (HttpMethods.IsPost(context.Request.Method) &&
-            context.Request.Path.StartsWithSegments("/api/webhook"))
+        var isWebhookEndpoint =
+            context.Request.Path.StartsWithSegments("/api/webhook", out var remaining) &&
+            (string.IsNullOrEmpty(remaining.Value) || remaining.Value == "/");
+
+        if (HttpMethods.IsPost(context.Request.Method) && isWebhookEndpoint)
         {
             context.Request.EnableBuffering();
 
