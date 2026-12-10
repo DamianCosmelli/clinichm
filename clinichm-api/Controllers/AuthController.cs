@@ -24,19 +24,22 @@ public class AuthController : ControllerBase
     private readonly IUsuarioAuditService _usuarioAuditService;
     private readonly ISucursalService _sucursalService;
     private readonly IMemoryCache _memoryCache;
+    private readonly LoginAttemptLimiter _loginAttempts;
 
     public AuthController(
         IUsuarioService usuarioService,
         IRolService rolService,
         IUsuarioAuditService usuarioAuditService,
         ISucursalService sucursalService,
-        IMemoryCache memoryCache)
+        IMemoryCache memoryCache,
+        LoginAttemptLimiter loginAttempts)
     {
         _usuarioService = usuarioService;
         _rolService = rolService;
         _usuarioAuditService = usuarioAuditService;
         _sucursalService = sucursalService;
         _memoryCache = memoryCache;
+        _loginAttempts = loginAttempts;
     }
 
     [HttpPost("login")]
@@ -50,6 +53,14 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = "Debe proporcionar un nombre de usuario y contraseña." });
         }
 
+        var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+        if (_loginAttempts.IsBlocked(request.UserName, ipAddress))
+        {
+            return StatusCode(
+                StatusCodes.Status429TooManyRequests,
+                new { message = "Demasiados intentos fallidos. Intente nuevamente en un minuto." });
+        }
+
         var usuario = await _usuarioService.ValidateCredentialsAsync(new UsuarioAuthDTO
         {
             UserName = request.UserName,
@@ -60,8 +71,11 @@ public class AuthController : ControllerBase
         // si la cuenta existe.
         if (usuario is null)
         {
+            _loginAttempts.RegisterFailure(request.UserName, ipAddress);
             return Unauthorized(new { message = "Usuario o contraseña incorrectos." });
         }
+
+        _loginAttempts.Reset(request.UserName);
 
         var rol = await ResolveRoleAsync(usuario.RolId);
         var principal = BuildPrincipal(usuario, rol);

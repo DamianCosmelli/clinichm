@@ -19,8 +19,11 @@ namespace clinichm_api.Tests.Integration;
 /// de prueba. El entorno se fuerza a Development para que la cookie se emita sin
 /// la restricción Secure que rompería el HttpClient sobre http.
 /// </summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>
+public class ApiFactory : WebApplicationFactory<Program>
 {
+    /// <summary>Secreto HMAC conocido por las pruebas del webhook (ADR-001 §12.10).</summary>
+    public const string AppSecret = "test-app-secret";
+
     private readonly string _databaseName = $"clinichm-test-{Guid.NewGuid():N}";
     private readonly InMemoryDatabaseRoot _databaseRoot = new();
 
@@ -29,6 +32,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         // Program construye su configuración a partir de variables de entorno.
         Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Development");
         Environment.SetEnvironmentVariable("Database__Provider", "InMemory");
+        Environment.SetEnvironmentVariable("WhatsAppApi__AppSecret", AppSecret);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

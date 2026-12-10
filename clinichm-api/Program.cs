@@ -114,6 +114,9 @@ try
 
     builder.Services.AddMemoryCache();
 
+    // Límite de intentos fallidos de login (ADR-001 §9.9): 5 por minuto por usuario y por IP.
+    builder.Services.AddSingleton<LoginAttemptLimiter>();
+
     // Políticas por capacidad (ADR-001 §9.3). La matriz vive en AuthPolicies.
     builder.Services.AddAuthorization(options =>
     {
@@ -224,6 +227,9 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
     // Middleware de Excepciones 500
     app.UseMiddleware<ExceptionMiddleware>();
+
+    // Firma HMAC del webhook de WhatsApp antes del enlace de modelos (ADR-001 §9.9).
+    app.UseMiddleware<WhatsAppSignatureMiddleware>();
 
     using (var scope = app.Services.CreateScope())
 {
