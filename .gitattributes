@@ -1,0 +1,4 @@
+# Shell scripts must keep LF endings so the container can execute them.
+# A CRLF checkout turns the shebang into /bin/bash\r and fails with
+# "required file not found".
+*.sh text eol=lf
