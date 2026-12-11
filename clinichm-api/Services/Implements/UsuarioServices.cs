@@ -4,8 +4,6 @@ using clinichm_api.Data;
 using clinichm_api.Repositories;
 using clinichm_api.Utils;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace clinichm_api.Services
 {
@@ -187,7 +185,7 @@ namespace clinichm_api.Services
                     return null;
                 }
 
-                if (!await VerifyPasswordAsync(usuario, usuarioDTO.Password ?? string.Empty))
+                if (!PasswordMatches(usuario, usuarioDTO.Password ?? string.Empty))
                 {
                     return null;
                 }
@@ -224,7 +222,7 @@ namespace clinichm_api.Services
                 return false;
             }
 
-            if (!await VerifyPasswordAsync(usuario, currentPassword))
+            if (!PasswordMatches(usuario, currentPassword))
             {
                 return false;
             }
@@ -280,45 +278,14 @@ namespace clinichm_api.Services
         };
 
         /// <summary>
-        /// Verifica una contraseña contra el hash guardado. Si la fila todavía contiene
-        /// un cifrado AES (migración pendiente), compara y al acierto reescribe con BCrypt.
+        /// Verifica una contraseña contra el hash BCrypt guardado. Las filas con el
+        /// cifrado AES heredado no se aceptan: se convierten antes con el migrador de
+        /// una pasada (`--migrate-legacy-passwords`).
         /// </summary>
-        private async Task<bool> VerifyPasswordAsync(Usuario usuario, string password)
-        {
-            if (string.IsNullOrEmpty(usuario.PasswordHash))
-            {
-                return false;
-            }
-
-            if (PasswordHasher.IsBcryptHash(usuario.PasswordHash))
-            {
-                return PasswordHasher.Verify(password, usuario.PasswordHash);
-            }
-
-            if (!LegacyPasswordMatches(password, usuario.PasswordHash))
-            {
-                return false;
-            }
-
-            usuario.PasswordHash = PasswordHasher.Hash(password);
-            await _repository.UpdateAsync(usuario);
-            return true;
-        }
-
-        private static bool LegacyPasswordMatches(string password, string cipherText)
-        {
-            try
-            {
-                var decrypted = EncryptionHelper.Decrypt(cipherText);
-                return CryptographicOperations.FixedTimeEquals(
-                    Encoding.UTF8.GetBytes(decrypted),
-                    Encoding.UTF8.GetBytes(password));
-            }
-            catch
-            {
-                return false;
-            }
-        }
+        private static bool PasswordMatches(Usuario usuario, string password) =>
+            !string.IsNullOrEmpty(usuario.PasswordHash)
+            && PasswordHasher.IsBcryptHash(usuario.PasswordHash)
+            && PasswordHasher.Verify(password, usuario.PasswordHash);
 
         public async Task<UsuarioAuthDTO?> ChangePassAsync(UsuarioCambioPassDTO usuarioRequest)
         {
@@ -335,7 +302,7 @@ namespace clinichm_api.Services
                     return null; // Usuario no encontrado
                 }
 
-                if (!await VerifyPasswordAsync(usuario, usuarioRequest.OldPassword ?? string.Empty))
+                if (!PasswordMatches(usuario, usuarioRequest.OldPassword ?? string.Empty))
                 {
                     throw new Exception("La contraseña actual no coincide.");
                 }

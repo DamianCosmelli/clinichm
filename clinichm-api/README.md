@@ -142,7 +142,7 @@ Copiar `.env.example` a `.env` (ignorado por Git) y completar cada `CHANGE_ME`:
 | `TZ` | Zona horaria (ej: `America/Argentina/Buenos_Aires`) |
 | `ConnectionStrings__DefaultConnection` | Cadena de conexión MySQL |
 | `Database__Provider` | `InMemory` solo para pruebas de integración; ausente en ejecución normal |
-| `Encryption__Key` / `Encryption__IV` | Clave e IV de AES, solo para verificar filas heredadas durante la migración a BCrypt |
+| `Encryption__Key` / `Encryption__IV` | Clave e IV de AES, solo para el migrador de una pasada de filas heredadas; retirar cuando el reporte devuelva `remaining: 0` |
 | `WhatsAppApi__AppSecret` | Secreto de la app de Meta; valida `X-Hub-Signature-256` en el webhook. Sin él, el webhook responde `401` |
 | `MYSQL_ROOT_PASSWORD` / `MYSQL_PASSWORD` | Credenciales del contenedor MySQL |
 
@@ -226,9 +226,24 @@ La regla vive en el servidor, en `Utils/PasswordPolicy.cs`: entre **12 y 128 car
 restringir el juego de caracteres. Se aplica en alta, edición y cambio de contraseña; una violación
 devuelve `400` con `La contraseña debe tener entre 12 y 128 caracteres.`
 
-El hash es BCrypt con `workFactor` 12 y prefijo `$2`. Las filas que todavía guardan el cifrado AES
-heredado se verifican con la clave de `Encryption__Key` y se reescriben como BCrypt en el primer
-login correcto; ninguna lectura devuelve la contraseña ni el hash.
+El hash es BCrypt con `workFactor` 12 y prefijo `$2`. La verificación en tiempo de ejecución solo
+acepta hashes BCrypt: una fila que todavía guarda el cifrado AES heredado **no autentica**. Ninguna
+lectura devuelve la contraseña ni el hash.
+
+### Migración de contraseñas heredadas
+
+Las filas con cifrado AES se convierten antes de retirar la clave, con un migrador de una pasada que
+descifra con `Encryption__Key`/`Encryption__IV`, rehashea a BCrypt y verifica el round-trip antes de
+escribir. Si una sola fila falla, no escribe ninguna: o se convierten todas o ninguna.
+
+```powershell
+dotnet run --project clinichm-api -- --migrate-legacy-passwords
+```
+
+El reporte es JSON (`migrated`, `remaining`, `failures`, `succeeded`) y el código de salida es `0`
+solo cuando `succeeded` es verdadero. Es idempotente: una segunda ejecución devuelve
+`migrated: 0`. Tras confirmar `remaining: 0`, retirar `Encryption__Key` y `Encryption__IV` del
+entorno y rotar la clave usada hasta entonces.
 
 ### Cookie de sesión
 

@@ -160,11 +160,11 @@ regla del servidor.
 - **RED:** (a) dos usuarios con la misma contraseña producen hashes distintos; (b) el valor almacenado empieza con `$2`; (c) una contraseña de 11 caracteres es rechazada por el servidor; (d) una de 12 con `-` y `_` es aceptada.
 - **Verificación:** `dotnet test Tests/Tests.csproj` · `npm run test` · conteo antes/después de usuarios migrados.
 - **Hecho cuando:** ningún `Password` es recuperable y no queda ninguna rama legacy.
-- **Cierre diferido (ventana de migración):** la rama legacy de verificación sigue activa a propósito
-  para convertir en BCrypt las filas AES en el primer login correcto. Se elimina, junto con la clave
-  AES, cuando esta consulta devuelva 0:
-  `SELECT COUNT(*) FROM Usuario WHERE PasswordHash IS NOT NULL AND PasswordHash NOT LIKE '$2%';`
-  Hasta entonces el hallazgo M-BE-03 queda `parcial`.
+- **Cierre (ventana de migración):** la rama legacy de verificación se retira del flujo de
+  autenticación. Las filas AES heredadas se convierten con el migrador de una pasada
+  (`dotnet run --project clinichm-api -- --migrate-legacy-passwords`), que descifra con la clave
+  vigente, verifica el round-trip BCrypt y solo entonces escribe; si una sola fila falla, no escribe
+  ninguna. La clave AES sale de la configuración cuando el reporte devuelve `remaining: 0`.
 
 ### T0.5 — Eliminar `consultarpass` y su UI
 
@@ -511,3 +511,17 @@ regla del servidor.
     `.env.example`); no se escaló: el límite se libera en un minuto y el webhook solo registra
     mensajes. No se inició review. El `assess` exige `opencode` 2.x en el `PATH`; con el 1.1.12
     del sistema el runtime queda `unassessable` y `review_due` sería forzado.
+
+- **L16** - 2026-12-11, cierre de la ventana de migración de T0.4 en `improve/etapa-0-critico`:
+  - Punto de partida medido: `superadmin` (id 1) conservaba el hash AES heredado (24 caracteres,
+    prefijo `U4Pe`), la rama legacy seguía en `UsuarioServices.VerifyPasswordAsync`,
+    `Encryption__Key` e `Encryption__IV` seguían configuradas y 22/22 pruebas de contraseña pasaban.
+    Ese es exactamente el estado que el propio T0.4 definía como `parcial`.
+  - Decisión del usuario, verbatim de la opción elegida: "Migrar ahora y eliminar la rama".
+  - Plan: migrador de una pasada (`--migrate-legacy-passwords`) que descifra, rehashea a BCrypt,
+    verifica el round-trip y no escribe si alguna fila falla; retiro de la rama AES del flujo de
+    autenticación; pruebas de que una fila AES ya no autentica y de que el migrador es idempotente.
+  - Descartado: la cadena `review/t04-chained` (`dbba320` → `67f2fb6` → `830321d`) como unidad de
+    revisión, porque los slices no compilan aislados. La review consolidada de `8d6c612` se ofreció y
+    el usuario la omitió para ese candidato (`declined_this_candidate`); la lineage
+    `review-e35ddfedb05c5851` queda en `correction_required` hasta que el mantenedor la libere.

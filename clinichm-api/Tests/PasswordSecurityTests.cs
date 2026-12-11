@@ -12,18 +12,10 @@ using Xunit;
 
 namespace clinichm_api.Tests;
 
+[Collection("legacy-aes")]
 public class PasswordSecurityTests
 {
     private const string SamePassword = "Abcdefgh1234";
-
-    public PasswordSecurityTests()
-    {
-        EncryptionHelper.Initialize(Microsoft.Extensions.Options.Options.Create(new EncryptionSettings
-        {
-            Key = "TestEncryptionKey123456789012345",
-            IV = "TestIV1234567890"
-        }));
-    }
 
     private static AppDbContext CreateNewContext()
     {
@@ -109,40 +101,11 @@ public class PasswordSecurityTests
     }
 
     [Fact]
-    public async Task ValidateCredentialsAsync_WithLegacyAesHash_RehashesToBcrypt()
+    public async Task ValidateCredentialsAsync_WithLegacyAesHash_RejectsAndDoesNotRewrite()
     {
         using var context = CreateNewContext();
         var service = new UsuarioServices(new UsuarioRepository(context));
-        context.Usuario.Add(new Usuario
-        {
-            UserName = "legacy",
-            Nombre = "Legacy",
-            Apellido = "User",
-            PasswordHash = EncryptionHelper.Encrypt(SamePassword),
-            RolId = 1,
-            Celular = "1155550001",
-            SucursalID = 1
-        });
-        await context.SaveChangesAsync();
-
-        var result = await service.ValidateCredentialsAsync(new UsuarioAuthDTO
-        {
-            UserName = "legacy",
-            Password = SamePassword
-        });
-
-        Assert.NotNull(result);
-        var stored = (await context.Usuario.SingleAsync(u => u.UserName == "legacy")).PasswordHash;
-        Assert.True(PasswordHasher.IsBcryptHash(stored));
-        Assert.True(BCrypt.Net.BCrypt.Verify(SamePassword, stored!));
-    }
-
-    [Fact]
-    public async Task ValidateCredentialsAsync_WithLegacyAesHash_RejectsWrongPasswordWithoutRehashing()
-    {
-        using var context = CreateNewContext();
-        var service = new UsuarioServices(new UsuarioRepository(context));
-        var legacy = EncryptionHelper.Encrypt(SamePassword);
+        var legacy = LegacyEncryptionFixture.Encrypt(SamePassword);
         context.Usuario.Add(new Usuario
         {
             UserName = "legacy",
@@ -158,7 +121,7 @@ public class PasswordSecurityTests
         var result = await service.ValidateCredentialsAsync(new UsuarioAuthDTO
         {
             UserName = "legacy",
-            Password = "WrongPassword9"
+            Password = SamePassword
         });
 
         Assert.Null(result);
@@ -167,34 +130,32 @@ public class PasswordSecurityTests
     }
 
     [Fact]
-    public async Task ChangePassAsync_WithLegacyHash_StoresBcryptForNewPassword()
+    public async Task ChangePassAsync_WithLegacyAesHash_CannotVerifyCurrentPassword()
     {
         using var context = CreateNewContext();
         var service = new UsuarioServices(new UsuarioRepository(context));
+        var legacy = LegacyEncryptionFixture.Encrypt(SamePassword);
         context.Usuario.Add(new Usuario
         {
             UserName = "legacy",
             Nombre = "Legacy",
             Apellido = "User",
-            PasswordHash = EncryptionHelper.Encrypt(SamePassword),
+            PasswordHash = legacy,
             RolId = 1,
             Celular = "1155550001",
             SucursalID = 1
         });
         await context.SaveChangesAsync();
 
-        const string newPassword = "NewPassword12";
-        var result = await service.ChangePassAsync(new UsuarioCambioPassDTO
+        await Assert.ThrowsAsync<Exception>(() => service.ChangePassAsync(new UsuarioCambioPassDTO
         {
             UserName = "legacy",
             OldPassword = SamePassword,
-            NewPassword = newPassword
-        });
+            NewPassword = "NewPassword12"
+        }));
 
-        Assert.NotNull(result);
-        Assert.Null(result!.Password);
         var stored = (await context.Usuario.SingleAsync(u => u.UserName == "legacy")).PasswordHash;
-        Assert.True(BCrypt.Net.BCrypt.Verify(newPassword, stored!));
+        Assert.Equal(legacy, stored);
     }
 
     [Theory]

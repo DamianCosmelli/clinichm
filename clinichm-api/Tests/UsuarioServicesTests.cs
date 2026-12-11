@@ -10,19 +10,6 @@ namespace clinichm_api.Tests;
 
 public class UsuarioServicesTests
 {
-    public UsuarioServicesTests()
-    {
-        // Ensure EncryptionHelper is initialized for all tests
-        var encryptionSettings = Microsoft.Extensions.Options.Options.Create(
-            new EncryptionSettings
-            {
-                Key = "TestEncryptionKey123456789012345",
-                IV = "TestIV1234567890"
-            } 
-        );
-        EncryptionHelper.Initialize(encryptionSettings); // Use a 32-char key for AES-256
-    }
-
     private AppDbContext CreateNewContext()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()

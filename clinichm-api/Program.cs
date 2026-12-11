@@ -10,6 +10,7 @@ using System.Reflection;
 using Serilog;
 using Serilog.Events;
 using clinichm_api.Middleware;
+using clinichm_api.Scripts;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -190,6 +191,14 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
     var app = builder.Build();
 
+    // Migrador de una pasada para las filas AES heredadas. No arranca el servidor:
+    // imprime el reporte y termina. Ver README, "Migración de contraseñas heredadas".
+    if (args.Contains("--migrate-legacy-passwords", StringComparer.Ordinal))
+    {
+        Environment.ExitCode = await LegacyPasswordMigration.RunAsync(app.Services, Console.Out);
+        return;
+    }
+
     // nginx termina TLS y reenvía X-Forwarded-Proto/For. La API solo es alcanzable desde
     // la red interna del compose, así que se aceptan los proxies de esa red.
     var forwardedHeaders = new ForwardedHeadersOptions
@@ -230,12 +239,6 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
     // Firma HMAC del webhook de WhatsApp antes del enlace de modelos (ADR-001 §9.9).
     app.UseMiddleware<WhatsAppSignatureMiddleware>();
-
-    using (var scope = app.Services.CreateScope())
-{
-    var settings = scope.ServiceProvider.GetRequiredService<IOptions<EncryptionSettings>>();
-    EncryptionHelper.Initialize(settings);
-}
 
     // Configure the HTTP request pipeline.
     if (app.Environment.IsDevelopment())
