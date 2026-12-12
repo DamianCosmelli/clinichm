@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Xunit;
 using clinichm_api.Services;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace clinichm_api.Tests
 {
@@ -28,7 +29,7 @@ namespace clinichm_api.Tests
         {
             using var context = CreateNewContext();
             var service = new StockService(new StockRepository(context));
-            var controller = new StockController(service, new ExcelServices(context));
+            var controller = new StockController(service, new ExcelServices(context, NullLogger<ExcelServices>.Instance));
             var dto = new StockDTO { ProductoId = 1, Lote = "A", Vencimiento = new DateOnly(2025, 1, 1), CantidadIngreso = 10, CantidadExistente = 10, FechaIngreso = new DateOnly(2024, 1, 1), Deposito = "Central" };
 
             var result = await controller.Create(dto);
@@ -44,7 +45,7 @@ namespace clinichm_api.Tests
         {
             using var context = CreateNewContext();
             var service = new StockService(new StockRepository(context));
-            var controller = new StockController(service, new ExcelServices(context));
+            var controller = new StockController(service, new ExcelServices(context, NullLogger<ExcelServices>.Instance));
             context.Stock.AddRange(
                 new Stock { ProductoId = 1, Lote = "A", Vencimiento = new DateOnly(2025, 1, 1), CantidadIngreso = 10, CantidadExistente = 10, FechaIngreso = new DateOnly(2024, 1, 1), Deposito = "Central" },
                 new Stock { ProductoId = 2, Lote = "B", Vencimiento = new DateOnly(2025, 2, 1), CantidadIngreso = 20, CantidadExistente = 20, FechaIngreso = new DateOnly(2024, 2, 1), Deposito = "Sucursal" }
@@ -62,7 +63,7 @@ namespace clinichm_api.Tests
         {
             using var context = CreateNewContext();
             var service = new StockService(new StockRepository(context));
-            var controller = new StockController(service, new ExcelServices(context));
+            var controller = new StockController(service, new ExcelServices(context, NullLogger<ExcelServices>.Instance));
             var stock = new Stock { ProductoId = 1, Lote = "A", Vencimiento = new DateOnly(2025, 1, 1), CantidadIngreso = 10, CantidadExistente = 10, FechaIngreso = new DateOnly(2024, 1, 1), Deposito = "Central" };
             context.Stock.Add(stock);
             await context.SaveChangesAsync();
@@ -78,7 +79,7 @@ namespace clinichm_api.Tests
         {
             using var context = CreateNewContext();
             var service = new StockService(new StockRepository(context));
-            var controller = new StockController(service, new ExcelServices(context));
+            var controller = new StockController(service, new ExcelServices(context, NullLogger<ExcelServices>.Instance));
             var stock = new Stock { ProductoId = 1, Lote = "A", Vencimiento = new DateOnly(2025, 1, 1), CantidadIngreso = 10, CantidadExistente = 10, FechaIngreso = new DateOnly(2024, 1, 1), Deposito = "Central" };
             context.Stock.Add(stock);
             await context.SaveChangesAsync();
@@ -96,7 +97,7 @@ namespace clinichm_api.Tests
         {
             using var context = CreateNewContext();
             var service = new StockService(new StockRepository(context));
-            var controller = new StockController(service, new ExcelServices(context));
+            var controller = new StockController(service, new ExcelServices(context, NullLogger<ExcelServices>.Instance));
             var stock = new Stock { ProductoId = 1, Lote = "A", Vencimiento = new DateOnly(2025, 1, 1), CantidadIngreso = 10, CantidadExistente = 10, FechaIngreso = new DateOnly(2024, 1, 1), Deposito = "Central" };
             context.Stock.Add(stock);
             await context.SaveChangesAsync();

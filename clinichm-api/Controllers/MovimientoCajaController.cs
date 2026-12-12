@@ -14,14 +14,13 @@ namespace clinichm_api.Controllers
     {
         private readonly IMovimientoCajaService _service;
         private readonly ICobrosService _cobroService;
-        private readonly AppDbContext _context = null!;
         private readonly IExcelService _excelService;
 
-        public MovimientoCajaController(IMovimientoCajaService service, ICobrosService cobroService)
+        public MovimientoCajaController(IMovimientoCajaService service, ICobrosService cobroService, IExcelService excelService)
         {
             _service = service;
             _cobroService = cobroService;
-            _excelService = new ExcelServices(_context);
+            _excelService = excelService;
         }
 
         [HttpGet]

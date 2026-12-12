@@ -5,6 +5,8 @@ using clinichm_api.Models;
 using clinichm_api.Data;
 using clinichm_api.Repositories;
 using clinichm_api.Services.Implements;
+using clinichm_api.Services;
+using Moq;
 using clinichm_api.Controllers;
 using Xunit;
 
@@ -26,7 +28,7 @@ public class CierreCajaControllerTests
     {
         using var context = CreateNewContext();
         var service = new CierreCajaService(new Repository<CierreCaja>(context), new CierreCajaRepository(context));
-        var controller = new CierreCajaController(service);
+        var controller = new CierreCajaController(service, Mock.Of<IExcelService>());
         // Setup test
         var cierreCajaDto = new CierreCajaDTO
         {
@@ -57,7 +59,7 @@ public class CierreCajaControllerTests
     {
         using var context = CreateNewContext();
         var service = new CierreCajaService(new Repository<CierreCaja>(context), new CierreCajaRepository(context));
-        var controller = new CierreCajaController(service);
+        var controller = new CierreCajaController(service, Mock.Of<IExcelService>());
         // Asegura un contexto limpio
         context.CierreCaja.RemoveRange(context.CierreCaja);
         await context.SaveChangesAsync();
@@ -105,7 +107,7 @@ public class CierreCajaControllerTests
     {
         using var context = CreateNewContext();
         var service = new CierreCajaService(new Repository<CierreCaja>(context), new CierreCajaRepository(context));
-        var controller = new CierreCajaController(service);
+        var controller = new CierreCajaController(service, Mock.Of<IExcelService>());
          // Asegura un contexto limpio
         context.CierreCaja.RemoveRange(context.CierreCaja);
         await context.SaveChangesAsync();
@@ -144,7 +146,7 @@ public class CierreCajaControllerTests
     {
         using var context = CreateNewContext();
         var service = new CierreCajaService(new Repository<CierreCaja>(context), new CierreCajaRepository(context));
-        var controller = new CierreCajaController(service);
+        var controller = new CierreCajaController(service, Mock.Of<IExcelService>());
         // Asegura un contexto limpio
         context.CierreCaja.RemoveRange(context.CierreCaja);
         await context.SaveChangesAsync();
@@ -191,7 +193,7 @@ public class CierreCajaControllerTests
     {
         using var context = CreateNewContext();
         var service = new CierreCajaService(new Repository<CierreCaja>(context), new CierreCajaRepository(context));
-        var controller = new CierreCajaController(service);
+        var controller = new CierreCajaController(service, Mock.Of<IExcelService>());
         // Asegura un contexto limpio
         context.CierreCaja.RemoveRange(context.CierreCaja);
         await context.SaveChangesAsync();
@@ -225,7 +227,7 @@ public class CierreCajaControllerTests
     {
         using var context = CreateNewContext();
         var service = new CierreCajaService(new Repository<CierreCaja>(context), new CierreCajaRepository(context));
-        var controller = new CierreCajaController(service);
+        var controller = new CierreCajaController(service, Mock.Of<IExcelService>());
 
         // Setup test
         var request = new CierreCajaRequestDTO
@@ -353,7 +355,7 @@ public class CierreCajaControllerTests
     {
         using var context = CreateNewContext();
         var service = new CierreCajaService(new Repository<CierreCaja>(context), new CierreCajaRepository(context));
-        var controller = new CierreCajaController(service);
+        var controller = new CierreCajaController(service, Mock.Of<IExcelService>());
 
         // Setup test
         context.CierreCaja.AddRange(new CierreCaja

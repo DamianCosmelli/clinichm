@@ -87,7 +87,7 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
 ## Tasks
 
 - [x] **T1.1** — `NullReferenceException` y `sync-over-async` · S1 · M-BE-06 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
-- [ ] **T1.2** — Importación con lista blanca y límites · S2 · M-BE-07, M-BE-15 · `pendiente`
+- [x] **T1.2** — Importación con lista blanca y límites · S2 · M-BE-07, M-BE-15 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [ ] **T1.3** — Proyecto de pruebas separado y portable · S3 · M-BE-09, M-BE-20 · `pendiente`
 - [ ] **T1.4** — Cobertura de frontend y CI · S4 · M-FE-01 · `pendiente`
 - [ ] **T1.5** — Errores visibles y tipados · S5 · M-FE-03 · `pendiente`
@@ -192,3 +192,27 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
     las de ruta absoluta de Excel que cierra T1.3. Las 3 fallas por NRE de línea base ya no existen.
   - Verificación independiente: no disponible en esta sesión (el subagente agotó su límite de uso); la
     verificación fue inline.
+- **L5** - 2026-12-12, T1.2 en `improve/etapa-1-alto`:
+  - RED: no existía ninguna prueba del endpoint; el camino `Type.GetType`-libre resolvía
+    `Usuario` (escritura de `PasswordHash` arbitrario) y no había límite de tamaño ni de filas.
+  - Cambios: `Services/Import/ImportModelCatalog` con 13 modelos explícitos (sin `Usuario` ni
+    tablas transaccionales/de auditoría); `ImportLimits` (5 MB de archivo, 6 MB de request, 5000
+    filas); `ImportValidationException` con código HTTP; `ExcelServices` usa el catálogo, valida
+    extensión `.xlsx` y MIME, limita filas, escribe con `DbContext.Add` y registra con
+    `ILogger<ExcelServices>` (sin `Console.WriteLine`); `ObtenerModelo` y la resolución de
+    `Set<T>()` por reflexión se eliminaron.
+  - DI (M-BE-15): `ImportDataController`, `CierreCajaController` y `MovimientoCajaController`
+    reciben `IExcelService` por constructor; se retiraron los `new ExcelServices(_context)` y el
+    `AppDbContext` muerto.
+  - Decisión: no se envuelve la carga en una transacción global. Cada fila conserva su propio
+    `SaveChanges` (transacción atómica por fila) porque el reporte por fila es parte del contrato
+    del endpoint; una transacción única convertiría cualquier fila inválida en el fallo de todo el
+    archivo.
+  - Tests: `ImportDataControllerTest` cubre import válido (2 filas persistidas), modelo fuera de la
+    lista blanca (`Usuario` → 400, sin escrituras), archivo sobre el límite (413), extensión no
+    admitida (400), MIME no admitido (400), exceso de filas (400) y plantilla de modelo no permitido
+    (400). Se reemplazó la prueba que dependía de la ruta absoluta por una que construye el Excel en
+    memoria; la ruta absoluta sigue viva en `ExcelServicesTest` hasta T1.3.
+  - GREEN: suite completa **342/343**; la única falla es la de ruta absoluta de Excel que cierra T1.3.
+  - Verificación independiente: pendiente de intento en esta etapa (el subagente había agotado su
+    límite de uso en la sesión anterior).

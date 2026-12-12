@@ -13,13 +13,12 @@ namespace clinichm_api.Controllers
     public class CierreCajaController : ControllerBase
     {
         private readonly ICierreCajaService _service;
-        private readonly AppDbContext _context = null!;
         private readonly IExcelService _excelService;
 
-        public CierreCajaController(ICierreCajaService service)
+        public CierreCajaController(ICierreCajaService service, IExcelService excelService)
         {
             _service = service;
-            _excelService = new ExcelServices(_context);
+            _excelService = excelService;
         }
 
         [HttpGet]

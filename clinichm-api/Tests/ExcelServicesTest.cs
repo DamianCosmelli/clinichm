@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using clinichm_api.Data;
 using clinichm_api.Services;
+using Microsoft.Extensions.Logging.Abstractions;
 using ClosedXML.Excel;
 using DocumentFormat.OpenXml.InkML;
 using Microsoft.AspNetCore.Http;
@@ -32,7 +33,7 @@ namespace clinichm_api.Tests
         public ExcelServicesTest()
         {
             using var context = CreateNewContext();
-            _excelServices = new ExcelServices(context);
+            _excelServices = new ExcelServices(context, NullLogger<ExcelServices>.Instance);
         }
 
         [Fact]
@@ -54,7 +55,7 @@ namespace clinichm_api.Tests
         {
             using var context = CreateNewContext();
             context.Database.EnsureCreated();
-            var _excelServicesFile=new ExcelServices(context);
+            var _excelServicesFile=new ExcelServices(context, NullLogger<ExcelServices>.Instance);
 
             // Arrange
             string modelo = "Medicos";

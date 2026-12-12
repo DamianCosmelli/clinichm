@@ -49,7 +49,7 @@ public class MovimientoCajaControllerTests
             new Repository<CobroNotas>(context),
             new StockRepository(context) // Asegúrate de incluir el repositorio de CobroNotas
         );
-        var controller = new MovimientoCajaController(service, cobroService);
+        var controller = new MovimientoCajaController(service, cobroService, Mock.Of<IExcelService>());
         // Setup test
         var movimientoCajaDto = new MovimientoCajaDTO { IdMedico = 1, IdPaciente = 1, NumeroFactura = "123", IdMedioPago = 1, Monto = 1000, TipoMovimiento = "Ingreso", FechaHora = DateTime.Now, FechaHoraTransf = "" , IdCierreCaja = 0};
 
@@ -78,7 +78,7 @@ public class MovimientoCajaControllerTests
             new Repository<CobroNotas>(context),
             new StockRepository(context)
         );
-        var controller = new MovimientoCajaController(service, cobroService);
+        var controller = new MovimientoCajaController(service, cobroService, Mock.Of<IExcelService>());
         // Asegura un contexto limpio
         context.MovimientosCaja.RemoveRange(context.MovimientosCaja);
         await context.SaveChangesAsync();
@@ -116,7 +116,7 @@ public class MovimientoCajaControllerTests
             new Repository<CobroNotas>(context),
              new StockRepository(context)
         );
-        var controller = new MovimientoCajaController(service, cobroService);
+        var controller = new MovimientoCajaController(service, cobroService, Mock.Of<IExcelService>());
          // Asegura un contexto limpio
         context.MovimientosCaja.RemoveRange(context.MovimientosCaja);
         await context.SaveChangesAsync();
@@ -153,7 +153,7 @@ public class MovimientoCajaControllerTests
             new Repository<CobroNotas>(context),
              new StockRepository(context)
         );
-        var controller = new MovimientoCajaController(service, cobroService);
+        var controller = new MovimientoCajaController(service, cobroService, Mock.Of<IExcelService>());
         // Asegura un contexto limpio
         context.MovimientosCaja.RemoveRange(context.MovimientosCaja);
         await context.SaveChangesAsync();
@@ -187,7 +187,7 @@ public class MovimientoCajaControllerTests
             new Repository<CobroNotas>(context),
             new StockRepository(context)
         );
-        var controller = new MovimientoCajaController(service, cobroService);
+        var controller = new MovimientoCajaController(service, cobroService, Mock.Of<IExcelService>());
         // Asegura un contexto limpio
         context.MovimientosCaja.RemoveRange(context.MovimientosCaja);
         await context.SaveChangesAsync();
