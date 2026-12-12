@@ -44,6 +44,9 @@ function Test-Placeholder {
 
     if ($value -match '^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$') { return $true }
     if ($value -match '^\$\{[A-Za-z_][A-Za-z0-9_]*:\?[^}]*\}$') { return $true }
+    # Compose interpolation with a local default: only the default is checked, so
+    # ${VAR:-CHANGE_ME_LOCAL} passes and ${VAR:-a-real-looking-value} still fails.
+    if ($value -match '^\$\{[A-Za-z_][A-Za-z0-9_]*:-([^}]*)\}$') { return Test-Placeholder $matches[1] }
     if ($value -match '^(?i)YOUR_[A-Z0-9_]+$') { return $true }
     if ($value -match '^(?i)(CHANGE_?ME|REPLACE_?ME|TODO)([_-].*)?$') { return $true }
     if ($value -match '^<[^>]+>$') { return $true }

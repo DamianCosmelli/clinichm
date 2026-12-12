@@ -1,13 +1,17 @@
+# Mismos valores por defecto que el compose del API: un clon limpio abre el devcontainer
+# sin crear archivos. Un `.env` local (ignorado por Git) reemplaza los valores.
 services:
   app:
     build:
       context: .
       dockerfile: Dockerfile
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       ASPNETCORE_ENVIRONMENT: 'Development'
       TZ: America/Argentina/Buenos_Aires
+      ConnectionStrings__DefaultConnection: "${ConnectionStrings__DefaultConnection:-Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-clinichmdb};User=${MYSQL_USER:-clinichm};Password=${MYSQL_PASSWORD:-CHANGE_ME_LOCAL_APP};}"
     volumes:
       - ./..:/workspace
       # node_modules del host son binarios de Windows (rollup nativo incluido); el
@@ -24,7 +28,13 @@ services:
     command: --default-authentication-plugin=mysql_native_password --lower_case_table_names=1 --sql_mode=""
     restart: always
     env_file:
-      - .env
+      - path: .env
+        required: false
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-CHANGE_ME_LOCAL_ROOT}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-clinichmdb}
+      MYSQL_USER: ${MYSQL_USER:-clinichm}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-CHANGE_ME_LOCAL_APP}
     ports:
       - '3306:3306'
     volumes:

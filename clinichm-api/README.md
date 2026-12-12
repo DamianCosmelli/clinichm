@@ -134,7 +134,10 @@ Los secretos **no** viven en el repositorio. `conf/` solo contiene configuració
 
 ### Variables de entorno
 
-Copiar `.env.example` a `.env` (ignorado por Git) y completar cada `CHANGE_ME`:
+`.env` es opcional: sin él, `docker compose up` usa credenciales locales con forma de marcador
+(usuario `clinichm` y contraseñas `CHANGE_ME_LOCAL_*`) y un clon limpio arranca sin pasos
+manuales. Para cambiarlas, copiar `.env.example` a `.env` (ignorado por Git) y completar cada
+`CHANGE_ME`; en cualquier despliegue real hay que definirlas.
 
 | Variable | Descripción |
 |---|---|
@@ -146,7 +149,8 @@ Copiar `.env.example` a `.env` (ignorado por Git) y completar cada `CHANGE_ME`:
 | `WhatsAppApi__AppSecret` | Secreto de la app de Meta; valida `X-Hub-Signature-256` en el webhook. Sin él, el webhook responde `401` |
 | `MYSQL_ROOT_PASSWORD` / `MYSQL_PASSWORD` | Credenciales del contenedor MySQL |
 
-Con Docker Compose, `.env` se carga con `env_file`. Para `dotnet run` directo, cargar el archivo en la sesión:
+Con Docker Compose, `.env` se carga con un `env_file` opcional: si no existe, el compose usa los
+valores locales por defecto. Para `dotnet run` directo, cargar el archivo en la sesión:
 
 ```powershell
 . .\Scripts\dev-env.ps1
@@ -189,8 +193,12 @@ dotnet run
 ### 3. Docker Compose (producción)
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
+
+Un clon limpio no necesita crear `.env`: el compose define credenciales locales con forma de
+marcador (`CHANGE_ME_LOCAL_*`) y la cadena de conexión por defecto, y la API aplica las
+migraciones al arrancar. Para usar otras credenciales, crear `.env` a partir de `.env.example`.
 
 La API queda disponible en `http://localhost:8080` y MySQL en `localhost:3306`.
 
@@ -390,6 +398,37 @@ Al iniciar por primera vez, la base se puebla con datos iniciales:
 - TipoMovimiento (Cobro, Retiro)
 - Categorías de producto (5 categorías)
 - Médico por defecto ("Equipo Medico")
+
+### Primer usuario administrador
+
+No hay usuario sembrado: el primer administrador se crea por SQL con un hash BCrypt generado
+localmente. La contraseña no viaja en texto plano ni se guarda fuera del hash.
+
+1. Generar el hash dentro del devcontainer. El script necesita la ruta `/workspace` y compila con
+   el SDK del contenedor; la contraseña se escribe sin eco y debe tener entre 12 y 128 caracteres:
+
+   ```bash
+   bash clinichm-api/Scripts/generar_hash_pass.sh
+   ```
+
+   Imprime una línea con el hash (`$2a$12$…`, 60 caracteres). Copiarla tal cual, sin comillas
+   agregadas.
+
+2. Insertar el usuario contra una base que ya aplicó las migraciones. `RolId = 1` es `Admin` y
+   `SucursalID = 1` es `Flores` (ambos vienen del seed):
+
+   ```sql
+   INSERT INTO usuario
+       (UserName, Nombre, Apellido, RolId, Celular, SucursalID, PasswordHash, Activo, SecurityStamp)
+   VALUES
+       ('superadmin', 'Super', 'Admin', 1, NULL, 1, '<hash>', 1, UUID());
+   ```
+
+3. Iniciar sesión con ese usuario. El valor ya es BCrypt, así que no requiere migración.
+
+`SecurityStamp` es obligatorio (GUID de 36 caracteres) y rota al cambiar la contraseña o el rol;
+`UUID()` de MySQL lo genera. La tabla aparece como `usuario` porque el compose fija
+`lower_case_table_names=1`; el modelo la expone como `Usuario`.
 
 ### Constraints únicos
 
