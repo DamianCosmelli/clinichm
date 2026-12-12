@@ -7,7 +7,7 @@
 | Severidad | Alto |
 | Documentos fuente | [`docs/mejoras.md`](../../docs/mejoras.md) · [`ADR-001`](../../docs/adr/ADR-001-autenticacion-y-autorizacion.md) |
 | Depende de | Etapa 0 |
-| Estado | `planificado` |
+| Estado | `en curso` |
 
 ---
 
@@ -88,7 +88,7 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
 
 - [x] **T1.1** — `NullReferenceException` y `sync-over-async` · S1 · M-BE-06 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [x] **T1.2** — Importación con lista blanca y límites · S2 · M-BE-07, M-BE-15 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
-- [x] **T1.3** - Proyecto de pruebas separado y portable · S3 · M-BE-09, M-BE-20 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
+- [x] **T1.3** — Proyecto de pruebas separado y portable · S3 · M-BE-09, M-BE-20 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [ ] **T1.4** — Cobertura de frontend y CI · S4 · M-FE-01 · `pendiente`
 - [ ] **T1.5** — Errores visibles y tipados · S5 · M-FE-03 · `pendiente`
 - [ ] **T1.6** — Bundle, code-splitting y deduplicación de React · S6 · M-FE-02, M-FE-12 · `pendiente`
@@ -216,3 +216,26 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
   - GREEN: suite completa **342/343**; la única falla es la de ruta absoluta de Excel que cierra T1.3.
   - Verificación independiente: pendiente de intento en esta etapa (el subagente había agotado su
     límite de uso en la sesión anterior).
+- **L6** - 2026-12-12, T1.3 en `improve/etapa-1-alto` (commit `b37221b`):
+  - RED: en esta máquina no existe `C:\Clinichm-api`, así que
+    `ExcelServicesTest.CargarMasivoExcel_ArchivoValido_CargaDatosCorrectamente` fallaba al abrir el
+    fixture. Además el artefacto publicaba xunit y el `Dockerfile` dependía de `RUN rm -rf Tests`.
+  - Cambios: `Tests/` y `Mocks/` pasan a `clinichm-api.Tests/` como proyecto hermano (mismo GUID
+    en la `.sln`); `clinichm-api.csproj` pierde `xunit`, `Moq`, `Microsoft.NET.Test.Sdk`,
+    `Mvc.Testing` y `EF InMemory`, junto con el grupo de exclusión de `Tests` que ya no aplica.
+    Sin xunit en la API, `Models/MovimientoCaja.cs` perdió sus `using` de `Xunit.Sdk` y
+    `DocumentFormat.OpenXml.Drawing` (código de prueba filtrado al proyecto de producción).
+    `Program.cs` deja de ramificar por `Database:Provider`: el paquete InMemory ya no existe en la
+    API y `ApiFactory` reemplaza el registro del `DbContext`; sin cadena de conexión no hay
+    proveedor que configurar y el arranque falla en lugar de continuar sin esquema. Fixtures se copian
+    al output (`None Update="Mocks\**\*"`) y la prueba los abre con
+    `Path.Combine(AppContext.BaseDirectory, ...)`. Se quitó `RUN rm -rf Tests` del `Dockerfile` y
+    se agregó `clinichm-api.Tests/.gitignore`.
+  - Decisión: el `FormFile` de `ExcelServicesTest` ahora incluye la cabecera `Content-Type`. El
+    doble anterior no tenía `Headers` y `IFormFile.ContentType` lanzaba `NullReferenceException`;
+    el parser de multipart siempre entrega la cabecera, así que la prueba estaba construyendo un
+    objeto imposible en producción.
+  - GREEN: `dotnet build clinichm-api.sln` 0 advertencias / 0 errores; suite completa **356/356**
+    (integración 33/33). `dotnet publish` publicado a un directorio temporal: 0 archivos xunit, moq
+    o testhost, 0 fixtures de `Mocks` y `deps.json` sin `xunit` ni `Microsoft.NET.Test.Sdk`.
+  - Criterios de salida de la etapa ya cerrados: 0 fallos y artefacto sin dependencias de prueba.
