@@ -8,7 +8,7 @@
 | Documentos fuente | [`docs/mejoras.md`](../../docs/mejoras.md) · [`ADR-001`](../../docs/adr/ADR-001-autenticacion-y-autorizacion.md) |
 | Depende de | — (primera etapa) |
 | Bloquea | Etapas 1, 2 y 3 |
-| Estado | `en curso` |
+| Estado | `cerrada` |
 
 ---
 
@@ -32,12 +32,12 @@ Cada casilla es un comando reproducible, no una intención.
 - [x] `grep -rn "localStorage.*token" clinichm-ui/src` → 0 coincidencias (T0.7).
 - [x] `grep -rn "\[Authorize" clinichm-api/Controllers` → cobertura por política en 25 archivos; solo login, salud y webhook son anónimos (T0.6).
 - [x] `dotnet build clinichm-api.csproj` → 0 advertencias, 0 errores (T0.6).
-- [x] `dotnet test Tests/Tests.csproj` → 331 casos, 326 en verde, 5 fallas conocidas de §Fallos (T0.8).
+- [x] `dotnet test Tests/Tests.csproj` → 334 casos, 329 en verde, 5 fallas conocidas de §Fallos (T0.8; cifra final al cerrar T0.4).
 - [x] `npm run test` → 6 archivos, 13 pruebas en verde (T0.7).
 - [x] `npx tsc -b` y `npm run lint` → sin errores (T0.7).
 - [x] `npm run build` → el bundle no contiene `X-API-KEY`, la API Key literal ni `localStorage.token` (T0.8; 0 coincidencias en `dist/assets/*.js`).
 - [x] Los 12 escenarios de ADR-001 §12 pasan en verde (T0.8; 33 pruebas de integración).
-- [ ] Un clon limpio levanta API + MySQL con `docker compose up` sin archivos colocados a mano.
+- [x] Un clon limpio levanta API + MySQL con `docker compose up` sin archivos colocados a mano (T0.2; cierre en `376cb6a`, clon de `3c45357`).
 - [x] Ninguna respuesta del API incluye `password` ni un hash (T0.8; escenario 8 de §12).
 
 ---
@@ -110,7 +110,7 @@ regla del servidor.
 - [x] **T0.1** - Rotar secretos y sacarlos del repositorio · S1 · M-SEC-04 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [x] **T0.2** - Versionar migraciones y configuración por entorno · S2 · M-BE-08 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [x] **T0.3** - Despliegue same-origin · S6 · M-FE-06 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
-- [ ] **T0.4** — BCrypt, migración dual y política de contraseña · S3, S7 · M-BE-03, M-FE-08 · `parcial` (2026-12-04, `improve/etapa-0-critico`; pendiente cerrar la ventana de migración AES)
+- [x] **T0.4** — BCrypt, migración dual y política de contraseña · S3, S7 · M-BE-03, M-FE-08 · `hecho` (2026-12-11, `improve/etapa-0-critico`, `5a2bc19`; migrador de una pasada, rama AES retirada)
 - [x] **T0.5** — Eliminar `consultarpass` y su UI · S4 · M-BE-02 · `hecho` (2026-12-06, `improve/etapa-0-critico`, `ae0bcc2`)
 - [x] **T0.6** — Cookie de sesión, políticas y autorización por defecto · S5 · M-BE-01, M-BE-05, M-BE-16 · `hecho` (2026-12-07, `improve/etapa-0-critico`, `4399860` + `81cfe8e`)
 - [x] **T0.7** — Sesión y errores en el frontend · S6 · M-FE-09, M-FE-05 · `hecho` (2026-12-07, `improve/etapa-0-critico`, `1d4bfa7`)
@@ -525,3 +525,39 @@ regla del servidor.
     revisión, porque los slices no compilan aislados. La review consolidada de `8d6c612` se ofreció y
     el usuario la omitió para ese candidato (`declined_this_candidate`); la lineage
     `review-e35ddfedb05c5851` queda en `correction_required` hasta que el mantenedor la libere.
+
+- **L17** - 2026-12-12, cierre de Etapa 0 en `improve/etapa-0-critico`:
+  - Instrucción del usuario, verbatim: "termina la tarea. Modifique dos archivos, para solucionar
+    problemas de ejecucion con entorno y generacion de claves hash para password. Archivos:
+    Dockerfile y generar_hash_pass.sh, No los elimines comitealos cuando cierres todo. De ser
+    necesario documentalo. el archivo createUserAdmin.sh esta obsoleto eliminalo. Pone en el readme
+    las instrucciones para crear el primer usuario administrador por SQL, creando el pass con el
+    script antes nombrado."
+  - RED del criterio pendiente (clon limpio sobre `5a2bc19`): `docker compose config` en
+    `.devcontainer` terminó con exit 1 porque `.devcontainer/.env` no existe, y
+    `clinichm-api/docker-compose.yml` exigía el mismo archivo con `env_file`.
+  - Cambios de cierre (`376cb6a`): `env_file` opcional (`required: false`) y valores locales por
+    interpolación de Compose con prioridad para el `.env` existente; contraseñas locales
+    `CHANGE_ME_LOCAL_*`; `/data/` ignorado (volumen MySQL del compose del API); README con el flujo
+    de clon limpio y el bootstrap del administrador; `generar_hash_pass.sh` versionado;
+    `createUserAdmin.sh` eliminado. `check-secrets.ps1` acepta `${VAR:-default}` solo si el default
+    es un marcador; la prueba negativa con `${MYSQL_PASSWORD:-RealLookingPass123}` sigue fallando
+    (exit 1, 2 violaciones).
+  - GREEN (`%TEMP%\t02-clean-3c45357`, clon de `3c45357`, sin ningún `.env`): `docker compose config`
+    exit 0; `docker compose up -d --build` levanta ambos contenedores; `GET /api/health` → **200**
+    `{"status":"Healthy"}`; **29 tablas** y las 3 migraciones en `__EFMigrationsHistory`; log
+    `Migraciones de base de datos aplicadas`.
+  - Bootstrap del primer administrador probado contra esa base vacía: el script de hash emite
+    `$2a$12$…` de 60 caracteres y `PasswordHasher.Verify` devuelve `true`; el `INSERT` del README con
+    `SecurityStamp = UUID()` guarda el prefijo `$2` y un stamp de 36 caracteres; login **200** y
+    contraseña incorrecta **401**.
+  - Cambios del usuario incluidos: `.devcontainer/Dockerfile` al SDK 10 (`9317a5c`; el contenedor
+    define `DOTNET_ROLL_FORWARD=Major`, así que la API net8.0 sigue compilando y ejecutándose) y el
+    origen `http://localhost:5173` en `appsettings.Production.json` (`3c45357`).
+  - Verificación independiente: **no disponible**. El subagente falló con "free usage limit
+    reached"; la verificación fue inline y no se registra como independiente.
+  - Review nativa: `assess` de `3c6f5e5..3c45357` = `high` (18 archivos, 677 líneas; escalado por
+    ítem 5). El consentimiento se ofreció y el usuario lo **omitió** para este candidato
+    (`declined_this_candidate`, target `sha256:30e1879b…`, sin lineage). No hay revisión aprobada y
+    la entrega sigue la política normal del repositorio.
+  - Estado de la etapa: **cerrada**; los 13 criterios de salida quedan verificados.
