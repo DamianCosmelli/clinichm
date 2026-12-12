@@ -8,7 +8,6 @@ RUN dotnet restore
 
 # Copiar el resto de los archivos y compilar la aplicación
 COPY . ./
-RUN rm -rf Tests
 RUN dotnet publish clinichm-api.csproj -c Release -o out
 
 # Usar una imagen base de .NET Runtime para ejecutar la aplicación

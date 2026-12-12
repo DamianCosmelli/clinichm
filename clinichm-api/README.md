@@ -23,7 +23,7 @@ API RESTful para la gestión integral de una clínica médica: turnos, pacientes
 | Swashbuckle (Swagger) | 6.6.2 | Documentación interactiva |
 | ClosedXML | 0.104.2 | Generación de reportes Excel |
 | Health Checks | 8.0.3 / 8.0.1 | Health checks de app y BD |
-| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 331 pruebas (unitarias + integración) |
+| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 356 pruebas (unitarias + integración), en `clinichm-api.Tests` |
 
 ---
 
@@ -144,7 +144,6 @@ manuales. Para cambiarlas, copiar `.env.example` a `.env` (ignorado por Git) y c
 | `ASPNETCORE_ENVIRONMENT` | `Development` o `Production` |
 | `TZ` | Zona horaria (ej: `America/Argentina/Buenos_Aires`) |
 | `ConnectionStrings__DefaultConnection` | Cadena de conexión MySQL |
-| `Database__Provider` | `InMemory` solo para pruebas de integración; ausente en ejecución normal |
 | `Encryption__Key` / `Encryption__IV` | Clave e IV de AES, solo para el migrador de una pasada de filas heredadas; retirar cuando el reporte devuelva `remaining: 0` |
 | `WhatsAppApi__AppSecret` | Secreto de la app de Meta; valida `X-Hub-Signature-256` en el webhook. Sin él, el webhook responde `401` |
 | `MYSQL_ROOT_PASSWORD` / `MYSQL_PASSWORD` | Credenciales del contenedor MySQL |
@@ -439,32 +438,29 @@ Se aplican índices únicos en: `UserName`, DNI de paciente/empleado, matrícula
 ## Pruebas
 
 ```bash
-dotnet test Tests/Tests.csproj
-```
-
-O desde la raíz de la solución:
-
-```bash
+cd clinichm-api
 dotnet test
 ```
 
+El proyecto de pruebas vive en `clinichm-api.Tests/`, hermano del proyecto API, y la solución
+`clinichm-api.sln` incluye ambos.
+
 Framework: **xUnit** + **Moq** + **EF Core InMemory** + **Microsoft.AspNetCore.Mvc.Testing**.
 
-54 archivos de prueba con **331 casos** entre servicios, controladores e integración de sesión.
+**356 casos** entre servicios, controladores e integración de sesión.
 
 ### Estado de verificación
 
 | Comprobación | Comando | Resultado |
 |---|---|---|
-| Build | `dotnet build clinichm-api.csproj` | 0 advertencias, 0 errores |
-| Pruebas | `dotnet test Tests/Tests.csproj` | 331 total (326 pasan, 5 fallan) |
-| Integración | `dotnet test Tests/Tests.csproj --filter FullyQualifiedName~Integration` | 9/9 en verde |
+| Build | `dotnet build clinichm-api.sln` | 0 advertencias, 0 errores |
+| Pruebas | `dotnet test clinichm-api.sln` | 356 total (356 pasan, 0 fallan) |
+| Integración | `dotnet test clinichm-api.sln --filter FullyQualifiedName~Integration` | 33/33 en verde |
 
-Los 5 fallos tienen causa identificada: 2 pruebas usan la ruta absoluta
-`C:\Clinichm-api\Mocks\Medicos_TestPlantilla.xlsx` y 3 caen por un `NullReferenceException` real en
-`MovimientoCajaService.GetByIdAsync`. Se corrigen en la
-[Etapa 1](../odd/tasks/etapa-1-estabilizacion.md). El resto del estado y las mejoras priorizadas
-están en [`docs/`](../docs/README.md).
+El proyecto de pruebas ya no forma parte del artefacto de producción: `dotnet publish` no incluye
+`xunit`, `Moq` ni los fixtures de `Mocks/`.
+
+El resto del estado y las mejoras priorizadas están en [`docs/`](../docs/README.md).
 
 ---
 

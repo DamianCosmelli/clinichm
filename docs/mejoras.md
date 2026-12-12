@@ -322,7 +322,11 @@ limpio y `GET /api/health` responde a través de nginx.
 
 ---
 
-## M-BE-09 — El proyecto de tests vive dentro del proyecto API
+## M-BE-09 - El proyecto de tests vive dentro del proyecto API
+
+**Estado:** `hecho` (T1.3, 2026-12-12) — el proyecto de pruebas es `clinichm-api.Tests/`, hermano
+del proyecto API; `clinichm-api.csproj` ya no referencia paquetes de test y el `Dockerfile` no
+necesita `rm -rf Tests`.
 
 **Evidencia**
 - `clinichm-api/Tests/Tests.csproj` está anidado bajo el directorio del proyecto API.

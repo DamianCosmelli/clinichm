@@ -24,9 +24,6 @@
       <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="8.0.2" />
     <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="8.0.2" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
-    <PackageReference Include="xunit" Version="2.5.3" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="8.0.3" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="8.0.3" />
     <PackageReference Include="AspNetCore.HealthChecks.MySql" Version="8.0.1" />
@@ -36,8 +33,6 @@
     <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
     <PackageReference Include="ClosedXML" Version="0.104.2" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="8.0.3" />
-    <PackageReference Include="Moq" Version="4.20.70" />
-    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.3" />
 
   </ItemGroup>
 
@@ -45,16 +40,6 @@
     <!-- Copia la configuración de la carpeta conf al directorio de salida para que
          el arranque la encuentre aunque el proceso no corra desde el proyecto. -->
     <Content Update="conf\**\*.json" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- La carpeta Tests tiene su propio proyecto (Tests.csproj). Sin esta exclusión
-         el SDK web compila y copia Tests/** dentro del output de la API, generando
-         copias anidadas en cada build. -->
-    <Compile Remove="Tests\**\*.cs" />
-    <Content Remove="Tests\**\*" />
-    <None Remove="Tests\**\*" />
-    <EmbeddedResource Remove="Tests\**\*" />
   </ItemGroup>
 
 </Project>

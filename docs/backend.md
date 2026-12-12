@@ -61,8 +61,10 @@ dotnet run
 
 ```bash
 cd clinichm-api
-dotnet test Tests/Tests.csproj
+dotnet test
 ```
+
+El proyecto de pruebas vive en `clinichm-api.Tests/`, hermano del proyecto API.
 
 ### Docker
 
@@ -310,23 +312,22 @@ dotnet build clinichm-api.sln
 ### Pruebas
 
 ```
-dotnet test Tests/Tests.csproj
-→ Total: 331 · Superadas: 326 · Con error: 5
+dotnet test clinichm-api.sln
+→ Total: 356 · Superadas: 356 · Con error: 0
 ```
 
-Fallos y causa raíz:
+Los 5 fallos registrados en la auditoría original ya tienen causa corregida:
 
-| Prueba | Causa |
-|---|---|
-| `ImportDataControllerTest.CargarMasivo_ReturnsOkResult_WithSuccessMessage` | Ruta absoluta hardcodeada `C:\Clinichm-api\Mocks\Medicos_TestPlantilla.xlsx` (`Tests/ImportDataControllerTest.cs:38`) — no existe en esta máquina |
-| `ExcelServicesTest.CargarMasivoExcel_ArchivoValido_CargaDatosCorrectamente` | Misma ruta absoluta (`Tests/ExcelServicesTest.cs:62`) |
-| `MovimientoCajaServiceTests.GetByIdAsync_ExistingId_ReturnsMovimientoCajaDTO` | `NullReferenceException` real en `MovimientoCajaService.cs:84-85` (ver M-BE-06) |
-| `MovimientoCajaControllerTests.GetById_DeberiaTraerMovimientoCajaPorId` | Propagación del anterior |
-| `MovimientoCajaControllerTests.Update_DeberiaActualizarMovimientoCaja` | Propagación del anterior |
+| Prueba | Causa | Corrección |
+|---|---|---|
+| `ImportDataControllerTest.CargarMasivo_ReturnsOkResult_WithSuccessMessage` | Ruta absoluta hardcodeada `C:\Clinichm-api\Mocks\Medicos_TestPlantilla.xlsx` | T1.3: fixtures en `clinichm-api.Tests/Mocks` copiados al output |
+| `ExcelServicesTest.CargarMasivoExcel_ArchivoValido_CargaDatosCorrectamente` | Misma ruta absoluta | T1.3 |
+| `MovimientoCajaServiceTests.GetByIdAsync_ExistingId_ReturnsMovimientoCajaDTO` | `NullReferenceException` en `MovimientoCajaService.GetByIdAsync` (M-BE-06) | T1.1 |
+| `MovimientoCajaControllerTests.GetById_DeberiaTraerMovimientoCajaPorId` | Propagación del anterior | T1.1 |
+| `MovimientoCajaControllerTests.Update_DeberiaActualizarMovimientoCaja` | Propagación del anterior | T1.1 |
 
-Los 5 fallos son **reproducibles y deterministas**: 2 por pruebas no portables, 3 por un defecto de
-producto en `GetByIdAsync`. Las 33 pruebas de integración de `Tests/Integration/` pasan; cubren los
-12 escenarios de aceptación de ADR-001 §12.
+Las pruebas de integración de `clinichm-api.Tests/Integration/` cubren los 12 escenarios de
+aceptación de ADR-001 §12.
 
 ### Estado del árbol de trabajo
 

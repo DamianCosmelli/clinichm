@@ -26,7 +26,13 @@
     <!-- El arranque de Program lee appsettings desde <cwd>/conf. Las pruebas de
          integración corren con su propio directorio de salida, así que copiamos
          la carpeta de configuración de la API al output del proyecto de tests. -->
-    <Content Include="..\conf\**\*.json" Link="conf\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\clinichm-api\conf\**\*.json" Link="conf\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Fixtures de prueba (Excel y JSON) copiados junto al binario para que
+         ninguna prueba dependa de una ruta absoluta del equipo. -->
+    <None Update="Mocks\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -34,7 +40,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\clinichm-api.csproj" />
+    <ProjectReference Include="..\clinichm-api\clinichm-api.csproj" />
   </ItemGroup>
 
 </Project>

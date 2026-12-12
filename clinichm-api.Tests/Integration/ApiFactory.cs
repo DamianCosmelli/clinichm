@@ -31,7 +31,6 @@ public class ApiFactory : WebApplicationFactory<Program>
     {
         // Program construye su configuración a partir de variables de entorno.
         Environment.SetEnvironmentVariable("ASPNETCORE_ENVIRONMENT", "Development");
-        Environment.SetEnvironmentVariable("Database__Provider", "InMemory");
         Environment.SetEnvironmentVariable("WhatsAppApi__AppSecret", AppSecret);
     }
 

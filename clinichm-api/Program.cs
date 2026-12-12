@@ -63,14 +63,12 @@ try
         .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true)
         .AddEnvironmentVariables();
 
-    // La cadena de conexión y el proveedor se resuelven una sola vez. Las pruebas de
-    // integración usan "InMemory" y no requieren MySQL ni una versión de servidor.
+    // La cadena de conexión se resuelve una sola vez. Las pruebas de integración
+    // reemplazan el registro del DbContext por su propio proveedor en memoria.
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-    var useInMemoryDatabase = string.Equals(
-        builder.Configuration["Database:Provider"], "InMemory", StringComparison.OrdinalIgnoreCase);
 
     // Configurar HealthChecks. El chequeo de MySQL solo se registra si hay cadena de
-    // conexión; así el proveedor InMemory de las pruebas no intenta conectarse.
+    // conexión; así las pruebas de integración (que no tienen MySQL) no intentan conectarse.
     var healthChecks = builder.Services.AddHealthChecks()
         .AddCheck("Service", () =>
             HealthCheckResult.Healthy());
@@ -159,9 +157,11 @@ try
 
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
-    if (useInMemoryDatabase)
+    if (string.IsNullOrWhiteSpace(connectionString))
     {
-        options.UseInMemoryDatabase("clinichm");
+        // Sin cadena de conexión no hay proveedor que configurar: las pruebas de
+        // integración reemplazan este registro y un despliegue sin cadena falla al
+        // resolver el contexto en lugar de arrancar con un esquema inexistente.
         return;
     }
 
@@ -219,7 +219,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         {
             using var migracionScope = app.Services.CreateScope();
             var db = migracionScope.ServiceProvider.GetRequiredService<AppDbContext>();
-            // El proveedor InMemory de las pruebas de integración no soporta Migrate().
+            // Solo un proveedor relacional necesita aplicar migraciones.
             if (db.Database.IsRelational())
             {
                 db.Database.Migrate();

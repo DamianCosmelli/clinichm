@@ -59,9 +59,18 @@ namespace clinichm_api.Tests
 
             // Arrange
             string modelo = "Medicos";
-            var filePath = Path.Combine("/Clinichm-api","Mocks", "Medicos_TestPlantilla.xlsx");
+            var filePath = Path.Combine(AppContext.BaseDirectory, "Mocks", "Medicos_TestPlantilla.xlsx");
             using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read);
-            var file = new FormFile(stream, 0, stream.Length, "file", Path.GetFileName(filePath));
+            // FormFile solo expone ContentType si trae la cabecera; el parser de multipart
+            // siempre la agrega, así que el doble de prueba también debe hacerlo.
+            var file = new FormFile(stream, 0, stream.Length, "file", Path.GetFileName(filePath))
+            {
+                Headers = new HeaderDictionary
+                {
+                    ["Content-Type"] = new Microsoft.Extensions.Primitives.StringValues(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                }
+            };
         
             // Act
             var (registrosExitosos, errores) = await _excelServicesFile.CargarMasivoExcel(modelo, file);

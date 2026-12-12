@@ -20,8 +20,8 @@ ambos módulos, y estabilizar el frontend (errores visibles, bundle razonable, s
 
 ## Criterio de salida
 
-- [ ] `dotnet test Tests/Tests.csproj` → **0 fallos** (incluye corregir las 5 pruebas rojas de la línea base).
-- [ ] `dotnet publish` no incluye `xunit`, `Moq` ni `Microsoft.NET.Test.Sdk` en `deps.json`.
+- [x] `dotnet test clinichm-api.sln` → **0 fallos** (incluye corregir las 5 pruebas rojas de la línea base).
+- [x] `dotnet publish` no incluye `xunit`, `Moq` ni `Microsoft.NET.Test.Sdk` en `deps.json`.
 - [ ] `npm run test` → verde con umbral de cobertura acordado.
 - [ ] `npx tsc -b` y `npm run lint` → sin errores.
 - [ ] `npm ls react` → **una sola** versión de React.
@@ -88,7 +88,7 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
 
 - [x] **T1.1** — `NullReferenceException` y `sync-over-async` · S1 · M-BE-06 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [x] **T1.2** — Importación con lista blanca y límites · S2 · M-BE-07, M-BE-15 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
-- [ ] **T1.3** — Proyecto de pruebas separado y portable · S3 · M-BE-09, M-BE-20 · `pendiente`
+- [x] **T1.3** - Proyecto de pruebas separado y portable · S3 · M-BE-09, M-BE-20 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [ ] **T1.4** — Cobertura de frontend y CI · S4 · M-FE-01 · `pendiente`
 - [ ] **T1.5** — Errores visibles y tipados · S5 · M-FE-03 · `pendiente`
 - [ ] **T1.6** — Bundle, code-splitting y deduplicación de React · S6 · M-FE-02, M-FE-12 · `pendiente`
