@@ -61,10 +61,10 @@ namespace clinichm_api.Controllers
 
         // si se pasa sucarsal = 0 trae todas las sucursales
         [HttpGet("hoy")]
-        public IActionResult MovimientosyComisiones([FromQuery] int sucursal=0)
+        public async Task<IActionResult> MovimientosyComisiones([FromQuery] int sucursal=0)
         {
-            var movYcom = _service.MovimientosyComisiones(sucursal);
-            return _excelService.GenerarExcelMovientosYcomisiones(movYcom.Result);
+            var movYcom = await _service.MovimientosyComisiones(sucursal);
+            return _excelService.GenerarExcelMovientosYcomisiones(movYcom);
         }
     }
 }

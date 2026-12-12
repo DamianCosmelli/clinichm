@@ -86,7 +86,7 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
 
 ## Tasks
 
-- [ ] **T1.1** — `NullReferenceException` y `sync-over-async` · S1 · M-BE-06 · `pendiente`
+- [x] **T1.1** — `NullReferenceException` y `sync-over-async` · S1 · M-BE-06 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [ ] **T1.2** — Importación con lista blanca y límites · S2 · M-BE-07, M-BE-15 · `pendiente`
 - [ ] **T1.3** — Proyecto de pruebas separado y portable · S3 · M-BE-09, M-BE-20 · `pendiente`
 - [ ] **T1.4** — Cobertura de frontend y CI · S4 · M-FE-01 · `pendiente`
@@ -172,3 +172,23 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
   arrastraron desde Medio por dependencia (línea base verde y deduplicación de React).
 - **L3** — 2026-12-03: la cobertura de frontend depende del andamiaje de T0.0 (Etapa 0). Si T0.0 no
   se completó, esta etapa no puede empezar por T1.4.
+
+- **L4** - 2026-12-12, T1.1 en `improve/etapa-1-alto` (base `f3cb1fe`):
+  - RED: `GetByIdAsync_MovementWithoutNote_ReturnsNullNotes` falla con `NullReferenceException` en
+    `MovimientoCajaService.cs:85` (`FirstOrDefault(...)!.Notas`); las 3 pruebas de línea base del
+    movimiento de caja fallan por la misma causa.
+  - Cambios: `MovimientoCajaService` resuelve las notas con una sola consulta filtrada
+    `WHERE MovId IN (...)` (`GetNotasByMovRelationAsync`) y usa `TryGetValue` en lugar de `!`;
+    `PagoDeComisionesService.GetByIdCajaAsync` pasa a `async` con `FindAsync(p => CierreDeCajaId == id)`;
+    `AgendaMedicaServices.TurnosAfectadosVerify` usa `await`; `StockController`,
+    `CierreCajaController` y `MovimientoCajaController` exponen sus reportes como `async` y esperan
+    el servicio; `NotFoundResultFilter` pasa a `IAsyncActionFilter` y lee el body con
+    `ReadToEndAsync`. No queda `.Result` ni `.Wait()` en rutas de producción (solo `context.Result`
+    de MVC).
+  - Decisión: no se habilita `CA2007` (`ConfigureAwait`) porque marcaría cientos de avisos en una
+    aplicación ASP.NET Core sin contexto de sincronización y rompería el criterio de build sin
+    advertencias. La regla se sostiene por revisión y por el criterio de salida.
+  - GREEN: suites afectadas 77/77; suite completa **335/337**, y las 2 fallas restantes son exactamente
+    las de ruta absoluta de Excel que cierra T1.3. Las 3 fallas por NRE de línea base ya no existen.
+  - Verificación independiente: no disponible en esta sesión (el subagente agotó su límite de uso); la
+    verificación fue inline.

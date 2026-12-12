@@ -53,12 +53,12 @@ namespace clinichm_api.Controllers
 
         // Genera un archivo Excel con el reporte de cierres de caja de todas las sedes.
         [HttpGet("reporte")]
-        public IActionResult GetReporteCierreCentral()
+        public async Task<IActionResult> GetReporteCierreCentral()
         {
-            var listadoStock = _stockService.GetAllAsync();
+            var listadoStock = await _stockService.GetAllAsync();
             if (listadoStock == null)
                 return NotFound("No se encontraron registros de stock.");
-            return _excelService.GenerarExcelReporteStock(listadoStock.Result);
+            return _excelService.GenerarExcelReporteStock(listadoStock);
             
         }
     }

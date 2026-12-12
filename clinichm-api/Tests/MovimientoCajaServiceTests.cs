@@ -75,6 +75,72 @@ public class MovimientoCajaServiceTests
     }
 
     [Fact]
+    public async Task GetByIdAsync_MovementWithoutNote_ReturnsNullNotes()
+    {
+        using var context = CreateNewContext();
+        var service = new MovimientoCajaService(new MovimientoCajaRepository(context),
+        CreateMockDolarService(),
+        new Repository<CobroNotas>(context));
+
+        // Setup test: a movement whose relation has no row in CobroNotas
+        var movimientoCaja = new MovimientoCaja { IdSucursal = 1, IdMedico = 1, IdPaciente = 1, CotizacionDolar = 100, NumeroFactura = "123", IdMedioPago = 1, Monto = 1000, TipoMovimiento = "Ingreso", FechaHora = DateTime.Now, FechaHoraTransf = "", IdCierreCaja = 0, MovRelation = 500 };
+        context.MovimientosCaja.Add(movimientoCaja);
+        await context.SaveChangesAsync();
+
+        // Act
+        var result = await service.GetByIdAsync(movimientoCaja.Id);
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Null(result.Notas);
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_MovementWithNote_ReturnsNoteText()
+    {
+        using var context = CreateNewContext();
+        var service = new MovimientoCajaService(new MovimientoCajaRepository(context),
+        CreateMockDolarService(),
+        new Repository<CobroNotas>(context));
+
+        // Setup test
+        var movimientoCaja = new MovimientoCaja { IdSucursal = 1, IdMedico = 1, IdPaciente = 1, CotizacionDolar = 100, NumeroFactura = "123", IdMedioPago = 1, Monto = 1000, TipoMovimiento = "Ingreso", FechaHora = DateTime.Now, FechaHoraTransf = "", IdCierreCaja = 0, MovRelation = 500 };
+        context.MovimientosCaja.Add(movimientoCaja);
+        context.CobroNotas.Add(new CobroNotas { MovId = 500, Notas = "nota de prueba" });
+        await context.SaveChangesAsync();
+
+        // Act
+        var result = await service.GetByIdAsync(movimientoCaja.Id);
+
+        // Assert
+        Assert.NotNull(result);
+        Assert.Equal("nota de prueba", result.Notas);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_MapsNoteByMovRelation()
+    {
+        using var context = CreateNewContext();
+        var service = new MovimientoCajaService(new MovimientoCajaRepository(context),
+        CreateMockDolarService(),
+        new Repository<CobroNotas>(context));
+
+        // Setup test
+        context.MovimientosCaja.AddRange(
+            new MovimientoCaja { IdSucursal = 1, IdMedico = 1, IdPaciente = 1, CotizacionDolar = 100, NumeroFactura = "123", IdMedioPago = 1, Monto = 1000, TipoMovimiento = "Ingreso", FechaHora = DateTime.Now, FechaHoraTransf = "", IdCierreCaja = 0, MovRelation = 500 },
+            new MovimientoCaja { IdSucursal = 1, IdMedico = 2, IdPaciente = 2, CotizacionDolar = 200, NumeroFactura = "456", IdMedioPago = 2, Monto = 2000, TipoMovimiento = "Egreso", FechaHora = DateTime.Now, FechaHoraTransf = "", IdCierreCaja = 0, MovRelation = 501 });
+        context.CobroNotas.Add(new CobroNotas { MovId = 500, Notas = "nota con movimiento" });
+        await context.SaveChangesAsync();
+
+        // Act
+        var result = (await service.GetAllAsync()).ToList();
+
+        // Assert
+        Assert.Equal("nota con movimiento", result.Single(m => m.NumeroFactura == "123").Notas);
+        Assert.Null(result.Single(m => m.NumeroFactura == "456").Notas);
+    }
+
+    [Fact]
     public async Task GetByIdAsync_NonExistingId_ReturnsNull()
     {
         using var context = CreateNewContext();
