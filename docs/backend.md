@@ -283,9 +283,9 @@ Variables de entorno relevantes: `ASPNETCORE_ENVIRONMENT`, `TZ`.
 
 ## 10. Convenciones de código
 
-- **Controllers**: delgados; reciben y devuelven DTOs, delegan en servicios. Algunos controladores
-  instancian servicios directamente (`new ExcelServices(_context)`, `ImportDataController.cs:19`),
-  rompiendo la inyección de dependencias.
+- **Controllers**: delgados; reciben y devuelven DTOs, delegan en servicios. Los servicios se
+  resuelven por inyección de dependencias (`IExcelService` incluido); ningún controlador instancia
+  implementaciones directamente.
 - **Services**: interfaz + implementación; mapeo manual entidad→DTO; `try/catch` que envuelve y
   relanza con `throw new Exception(...)`, perdiendo el tipo original.
 - **Repositories**: `Repository<T>` expone `GetAllAsync`, `GetByIdAsync`, `FindAsync`, `AddAsync`,

@@ -231,7 +231,10 @@ Se combinan con M-BE-01/M-BE-03 y convierten una filtración del repo en comprom
 
 ---
 
-## M-BE-06 — `NullReferenceException` en `GetByIdAsync` de caja + `sync-over-async`
+## M-BE-06 - `NullReferenceException` en `GetByIdAsync` de caja + `sync-over-async`
+
+**Estado:** `hecho` (T1.1, 2026-12-12) — las notas se resuelven con una consulta filtrada y
+`?.Notas`; no queda `.Result` ni `.Wait()` en rutas de producción.
 
 **Evidencia**
 - `Services/Implements/MovimientoCajaService.cs:84-85`:
@@ -260,7 +263,10 @@ Se combinan con M-BE-01/M-BE-03 y convierten una filtración del repo en comprom
 
 ---
 
-## M-BE-07 — Import masivo por reflexión sin controles
+## M-BE-07 - Import masivo por reflexión sin controles
+
+**Estado:** `hecho` (T1.2, 2026-12-12) — lista blanca explícita de 13 modelos, límites de tamaño y
+filas, validación de extensión y MIME, y registro con `ILogger`.
 
 **Evidencia**
 - `Controllers/ImportDataController.cs:38-43`: `POST api/ImportData/import/{modelo}` recibe `IFormFile`.
@@ -516,7 +522,10 @@ facilita ataques desde páginas de terceros).
 
 ---
 
-## M-BE-15 — Instanciación directa de servicios
+## M-BE-15 - Instanciación directa de servicios
+
+**Estado:** `hecho` (T1.2, 2026-12-12) — los tres controladores reciben `IExcelService` por
+constructor y `ExcelServices` registra con `ILogger`.
 
 **Evidencia** `ImportDataController.cs:19`: `_excelService = new ExcelServices(_context);`
 También `ExcelServices.cs:78` usa `Console.WriteLine` en lugar de `ILogger`.
