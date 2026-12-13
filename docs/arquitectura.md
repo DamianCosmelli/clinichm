@@ -125,7 +125,7 @@ flowchart TB
 | Bundler | Vite | 6.1.0 (instalado 6.3.5) | Dev server y build |
 | Lenguaje | TypeScript | 5.7 | Tipado estático |
 | Estilos | Tailwind CSS + `@tailwindcss/vite` | 4.0.11 | Utilidades |
-| Componentes | `@material-tailwind/react` | 2.0.5 | Card, Typography, Tooltip, Dialog |
+| Componentes | `src/components/common/ui` (local) | — | Card, Typography, Tooltip, Checkbox |
 | Routing | `react-router-dom` | 6.30.0 | Rutas y guardas por rol |
 | Formularios | `react-hook-form` + `@hookform/resolvers` | 7.54.2 / 4.1.3 | Estado y validación |
 | Esquemas | `zod` | 3.24.2 | Validación declarativa |
@@ -149,8 +149,7 @@ flowchart TB
 
 | Riesgo | Evidencia | Consecuencia |
 |---|---|---|
-| Dos versiones de React en el bundle | `npm ls react` → 19.1.0 + 18.3.1 anidada en `@material-tailwind/react` | Contexto/hooks potencialmente inconsistentes; +peso |
-| Triple librería de gráficos | `package.json` | Bundle inflado, tres APIs de mantenimiento |
+| Triple librería de gráficos | `package.json` | Bundle inflado, tres APIs de mantenimiento (resuelto en T1.6: queda ApexCharts + Chart.js) |
 | Doble librería de fechas | `date-fns` + `dayjs` | Idem |
 | Node 18 en la imagen de build | `Dockerfile` `node:18-alpine` | Fin de soporte comunitario; Vite 6 requiere Node ≥18, conviene 20/22 |
 | Paquetes de test en el proyecto API | `clinichm-api.csproj` | `xunit`/`Moq` en artefacto de producción |
@@ -314,7 +313,8 @@ fortaleza vive en el servidor.
 
 ### 6.6 UI
 
-Tailwind 4 con utilidades globales (`index.css`) y `@material-tailwind/react` para primitivas.
+Tailwind 4 con utilidades globales (`index.css`) y primitivas locales en `components/common/ui`
+(`Card`, `Typography`, `Tooltip`, `Checkbox`), sin dependencia externa de componentes.
 Tablas reutilizables (`TableListados`, `EditableTableListados`), modales (`EliminarRegistro`,
 `PopupNotas`) y calendarios con mappers entidad→evento.
 
@@ -514,7 +514,7 @@ flowchart LR
 | AD-08 | Cifrado reversible de contraseñas | Poder "consultar" la clave | Recuperación directa | Contraseñas recuperables y deterministas | Reemplazada (T0.4) |
 | AD-09 | Configuración centralizada en `conf/` | Agrupar settings | Un único punto visible | `Sources.Clear()` + base path fijo; pierde estándares | Aceptada con reservas |
 | AD-10 | SPA estática en nginx con proxy `/api` | Separar UI y API | Mismo origen; sin CORS en producción | Un contenedor más en la red interna | Aceptada |
-| AD-11 | Tailwind 4 + Material Tailwind 2.0.5 | Velocidad de maquetado | Componentes listos | Incompatibilidad con React 19; React duplicado | **Revisar** |
+| AD-11 | Tailwind 4 + primitivas propias | Velocidad de maquetado | Sin dependencia de componentes | Reimplementar Card/Tooltip/Checkbox (4 archivos) | Sustituida en T1.6: se retiró Material Tailwind |
 | AD-12 | Estado local + fetch manual | Evitar dependencias | Stack pequeño | Sin caché ni manejo de error central | Aceptada |
 
 > Las decisiones **AD-05, AD-06, AD-07 y AD-08** quedan reemplazadas por

@@ -19,7 +19,6 @@ Interfaz web para la gestión de turnos, pacientes, caja, stock y operaciones ad
 | Vite | 6.1.0 | Bundler de desarrollo |
 | TypeScript | 5.7 | Tipado estático |
 | Tailwind CSS | 4.0.11 | Estilos utilitarias |
-| @material-tailwind/react | 2.0.5 | Componentes Material Design |
 | React Router | 6.30.0 | Navegación cliente con RBAC |
 | react-hook-form | 7.54.2 | Manejo de formularios |
 | Zod | 3.24.2 | Validación de esquemas |
@@ -27,7 +26,7 @@ Interfaz web para la gestión de turnos, pacientes, caja, stock y operaciones ad
 | react-big-calendar | 1.18.0 | Calendario de turnos/agenda |
 | date-fns | 4.1.0 | Utilidades de fecha |
 | dayjs | 1.11.13 | Manipulación de fechas |
-| ApexCharts / Chart.js / Recharts | 4.5 / 4.5 / 3.0 | Librerías de gráficos y reportes |
+| ApexCharts / Chart.js | 4.5 / 4.5 | Librerías de gráficos y reportes |
 | @heroicons/react | 1.0.6 | Íconos SVG |
 
 ---
@@ -93,9 +92,8 @@ clinichm-ui/
 │   ├── styles/                 # Estilos CSS específicos
 │   ├── types/                  # Type declarations adicionales
 │   ├── utils/                  # Auth context, roles, utilidades de fecha
-│   ├── App.tsx                 # Componente raíz con routing basado en roles
-│   ├── main.tsx                # Punto de entrada
-│   └── tailwind.config.ts      # Configuración de Material Tailwind
+│   ├── App.tsx                 # Componente raíz con routing basado en roles y páginas diferidas
+│   └── main.tsx                # Punto de entrada
 ├── public/                     # Archivos estáticos
 ├── Dockerfile                  # Build multi-stage (node → nginx)
 ├── docker-compose.yml          # Orquestación producción
@@ -210,8 +208,8 @@ Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
 |---|---|---|
 | Tipos | `npm run typecheck` | Correcto |
 | Lint | `npm run lint` | Correcto |
-| Build | `npm run build` | Correcto - 3,15 MB en un único chunk (784 kB gzip), sin llamadas a `console` |
-| Pruebas | `npm run test` | 15 archivos / 42 pruebas en verde (Vitest + jsdom + Testing Library) |
+| Build | `npm run build` | Correcto - 47 chunks, 147 kB gzip iniciales (React + router + layout); gráficos y calendario en chunks aparte, sin llamadas a `console` |
+| Pruebas | `npm run test` | 16 archivos / 46 pruebas en verde (Vitest + jsdom + Testing Library) |
 | CI | `.github/workflows/ci.yml` | lint + typecheck + test + build del frontend y build + test del backend en cada PR |
 
 ---
@@ -221,13 +219,17 @@ Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
 El detalle y el plan de cada una están en [`docs/mejoras.md`](../docs/mejoras.md) y
 [`odd/`](../odd/README.md). Las más visibles hoy:
 
-- El bundle es un único archivo de 3,16 MB y contiene dos copias de React (19.1.0 y 18.3.1 anidada
-  bajo `@material-tailwind/react`).
-- No hay manejo central de errores ni `ErrorBoundary`: 203 `console.*` y pantallas vacías ante fallos.
+- Las dependencias de gráficos (ApexCharts y Chart.js) pesan 210 kB gzip y solo se descargan al
+  abrir caja o reportes; el calendario agrega 73 kB gzip al entrar a turnos, agenda o recepción.
+- La carga de auditorías de usuarios hace una petición por usuario (N+1).
+
+Garantías vigentes:
+
 - La UI ya no consulta contraseñas: desde T0.5 no existe endpoint de lectura y el cambio de
   contraseña usa el flujo autenticado (`POST /api/auth/change-password`).
-- La sesión es una cookie `HttpOnly`: el bundle ya no contiene API keys ni tokens.
-- La carga de auditorías de usuarios hace una petición por usuario (N+1).
+- La sesión es una cookie `HttpOnly`: el bundle no contiene API keys ni tokens.
+- Un fallo de red o del API se muestra como notificación; el render de un módulo está protegido por
+  `ErrorBoundary` y el bundle de producción no incluye `console.*`.
 
 ---
 

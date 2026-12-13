@@ -32,8 +32,9 @@ Las mejoras se ejecutan con ODD, agrupadas por severidad en cuatro etapas:
 | Backend · tests | `dotnet test clinichm-api.sln` | 356 total · 356 pasan |
 | Frontend · tipos | `npm run typecheck` | Correcto |
 | Frontend · lint | `npm run lint` | Correcto |
-| Frontend · build | `npm run build` | Correcto - 3,15 MB (chunk único) |
-| Frontend · tests | `npm run test` | 15 archivos / 42 pruebas (Vitest + jsdom + Testing Library) |
+| Frontend · build | `npm run build` | Correcto - 47 chunks, ≈147 kB gzip iniciales |
+| Frontend · tests | `npm run test` | 16 archivos / 46 pruebas (Vitest + jsdom + Testing Library) |
+| Frontend · React | `npm ls react` | Una sola copia (19.1.0) |
 | CI | `.github/workflows/ci.yml` | Backend (build + test) y frontend (lint + typecheck + test + build) en cada PR |
 
 La auditoría de esta carpeta corresponde al commit `6a8d690`; el estado de ejecución y las

@@ -11,7 +11,7 @@ import iconoTarjeta from '../assets/icon-tarjeta.svg';
 import imagenMercadoPago from '../assets/imagen-mercadoPago.png';
 import iconoDescargar from '../assets/icono-descarga.svg'; // Importar el ícono de descarga
 import infoIcon from '../assets/iconoInfo.svg'; // Importar el ícono de información
-import {Tooltip} from "@material-tailwind/react";// Importar el componente Tooltip
+import {Tooltip} from "../components/common/ui";// Tooltip local, sin Material Tailwind
 import '../styles/caja.css';
 import useCargarDatosCaja from '../hooks/useCargarDatosCaja';
 import Loading from './common/Loading'; // Importar el componente Loading

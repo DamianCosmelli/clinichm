@@ -24,8 +24,8 @@ ambos módulos, y estabilizar el frontend (errores visibles, bundle razonable, s
 - [x] `dotnet publish` no incluye `xunit`, `Moq` ni `Microsoft.NET.Test.Sdk` en `deps.json`.
 - [x] `npm run test` → verde (15 archivos / 42 pruebas). No se acordó un umbral numérico de cobertura, así que el criterio se cumple como "suite en verde"; la cobertura medida no está configurada.
 - [x] `npm run typecheck` (antes `npx tsc -b`) y `npm run lint` → sin errores.
-- [ ] `npm ls react` → **una sola** versión de React.
-- [ ] `npm run build` → chunk inicial < 500 kB gzip.
+- [x] `npm ls react` → **una sola** versión de React (19.1.0).
+- [x] `npm run build` → entrada de ≈147 kB gzip (47 chunks); gráficos y calendario diferidos.
 - [x] `.github/workflows/ci.yml` ejecuta build, test, lint, typecheck y build de ambos módulos en cada PR. Ejecuta; para **bloquear** el merge falta la protección de rama en GitHub (acción de mantenedor).
 - [x] Ningún `console.log/error/warn` en el bundle de producción (`0` ocurrencias de `console.` en `dist/assets/index-*.js`).
 - [ ] La pantalla de Usuarios emite **una** petición de auditorías, no una por usuario.
@@ -91,7 +91,7 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
 - [x] **T1.3** — Proyecto de pruebas separado y portable · S3 · M-BE-09, M-BE-20 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [~] **T1.4** — Cobertura de frontend y CI · S4 · M-FE-01 · `parcial` (2026-12-12, `improve/etapa-1-alto`): CI y cobertura listos; falta que un mantenedor active la protección de rama para que el check bloquee el merge
 - [x] **T1.5** — Errores visibles y tipados · S5 · M-FE-03 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
-- [ ] **T1.6** — Bundle, code-splitting y deduplicación de React · S6 · M-FE-02, M-FE-12 · `pendiente`
+- [x] **T1.6** — Bundle, code-splitting y deduplicación de React · S6 · M-FE-02, M-FE-12 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [ ] **T1.7** — Eliminar N+1 en auditorías · S7 · M-FE-04 · `pendiente`
 
 ### T1.1 — `NullReferenceException` y `sync-over-async`
@@ -141,8 +141,8 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
 
 ### T1.6 — Bundle, code-splitting y deduplicación de React
 
-- **Spec:** S6 · **Hallazgo:** M-FE-02, M-FE-12 · **Riesgo:** ítem 6 (deduplicar mal puede romper hooks sin que la prueba lo detecte)
-- **Superficie:** `clinichm-ui/package.json`, `clinichm-ui/package-lock.json`, `clinichm-ui/vite.config.ts`, `clinichm-ui/src/App.tsx`, `clinichm-ui/src/components/**` (consumidores de Material Tailwind), `clinichm-ui/src/pages/Reportes/**`
+- **Spec:** S6 · **Hallazgo:** M-FE-02, M-FE-12 · **Riesgo:** ítem 6 (deduplicar mal puede romper hooks sin que la prueba lo detecte) e ítem 5 (se retiraron dos dependencias)
+- **Superficie:** `clinichm-ui/package.json`, `clinichm-ui/package-lock.json`, `clinichm-ui/vite.config.ts`, `clinichm-ui/src/App.tsx`, `clinichm-ui/src/main.tsx`, `clinichm-ui/src/components/**` (consumidores de Material Tailwind), `clinichm-ui/src/pages/Reportes/**`
 - **Pasos:** resolver la incompatibilidad de `@material-tailwind/react@2.0.5` (peer `^16 || ^17 || ^18`) actualizando a una versión con soporte de React 19 o reemplazando los componentes usados; mientras tanto, `overrides` para forzar una sola copia de React. Agregar `manualChunks` para `react`, `charts` y `calendar`; `React.lazy` + `Suspense` por módulo; import dinámico de gráficos solo en reportes.
 - **RED:** `npm ls react` con dos versiones antes y una después; prueba de que una ruta diferida renderiza su contenido.
 - **Verificación:** `npm ls react` · `npm run build` (tamaño del chunk inicial) · `npm run test`
@@ -285,3 +285,27 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
     (ítem 3). Se revisaron los dos llamadores que leían el `Response` (`authService` y
     `pacientesService`); el resto de las guardas `if (!response.ok)` quedan muertas y se anotan
     como limpieza mecánica en M-FE-03.
+- **L9** - 2026-12-12, T1.6 en `improve/etapa-1-alto`:
+  - RED: `npm ls react` mostraba dos copias (19.1.0 + 18.3.1 anidada en
+    `@material-tailwind/react@2.0.5`) y el build producía un único chunk de 3,15 MB (784 kB gzip)
+    con todo el calendario y los gráficos en la primera carga.
+  - Decisión: en vez de forzar `overrides` de React 19 sobre una librería que declara React 18
+    (riesgo de romper hooks sin que ninguna prueba lo vea), se retiró `@material-tailwind/react`.
+    Solo se usaban 5 símbolos en 6 archivos: `Card`, `Typography`, `Tooltip` y `Checkbox` se
+    reimplementaron en `components/common/ui` con Tailwind (con pruebas de render, tooltip por
+    `aria-describedby` y checkbox etiquetado), y `ThemeProvider` salió de `main.tsx`. Se
+    eliminó también `src/tailwind.config.ts`, que solo existía para envolver esa librería y no
+    estaba referenciado por `@config` en CSS (Tailwind 4 no lo lee).
+  - Se retiró además `recharts`: declarado en `package.json` y sin un solo import.
+  - Code-splitting: `React.lazy` + `Suspense` para las 43 pantallas (`Login` y las guardas
+    quedan estáticas) y `manualChunks` para `vendor-react`, `vendor-router`, `vendor-charts`,
+    `vendor-calendar`, `vendor-forms` y `vendor`.
+  - GREEN: `npm ls react` → **una sola** copia (19.1.0); `npm run build` → **47 chunks**, entrada
+    de 63,86 kB (18,88 kB gzip) que importa solo `vendor-react` (58,68) + `vendor` (64,88) +
+    `vendor-router` (4,59) = **≈147 kB gzip** + 15 kB de CSS; `vendor-charts` (209 kB gzip) y
+    `vendor-calendar` (73 kB gzip) son diferidos; `npm run test` **16 archivos / 46 pruebas**;
+    `npm run typecheck` y `npm run lint` en 0.
+  - Incidente durante la sesión: un comando de PowerShell resolvió `package.json` contra el
+    directorio del proceso en vez del `clinichm-ui` y creó un `C:\ProjectDevs\clinichm\package.json`
+    vacío que rompía la carga de `vite.config.ts`. Se borró (nunca estuvo versionado) y el build
+    volvió a verde; el resto del árbol quedó intacto.

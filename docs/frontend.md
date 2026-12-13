@@ -28,14 +28,14 @@ stock, usuarios/roles, ajustes de catálogos y reportes gráficos.
 | Bundler | Vite | 6.1.0 (instalado 6.3.5) |
 | Lenguaje | TypeScript | 5.7 |
 | Estilos | Tailwind CSS + `@tailwindcss/vite` | 4.0.11 |
-| Componentes | `@material-tailwind/react` | 2.0.5 |
+| Componentes | `src/components/common/ui` (local: `Card`, `Typography`, `Tooltip`, `Checkbox`) | — |
 | Routing | `react-router-dom` | 6.30.0 |
 | Formularios | `react-hook-form` + `@hookform/resolvers` | 7.54.2 / 4.1.3 |
 | Validación | `zod` | 3.24.2 |
 | Calendario | `react-big-calendar` | 1.18.0 |
 | Fechas | `date-fns` + `dayjs` | 4.1.0 / 1.11.13 |
-| Gráficos | `apexcharts`, `chart.js`, `recharts` | 4.5 / 4.5 / 3.0 |
-| Iconos | `@heroicons/react` | 1.0.6 (+ 2.2.0 transitiva) |
+| Gráficos | `apexcharts`, `chart.js` | 4.5 / 4.5 |
+| Iconos | `@heroicons/react` | 1.0.6 |
 | Auth | cookie `HttpOnly` del API (sin librería en el cliente) | - |
 | Tooling | ESLint 9 (flat config) + typescript-eslint | 9.19 / 8.22 |
 
@@ -254,11 +254,12 @@ regla de fortaleza al servidor (M-FE-08 resuelto).
 
 - Tailwind 4 vía plugin de Vite; utilidades globales en `index.css`
   (`input-style`, `label-general`, `text-navegacion`, etc.).
-- `@material-tailwind/react` aporta `Card`, `Typography`, `Tooltip`, `Dialog`, etc.
+- Las primitivas (`Card`, `Typography`, `Tooltip`, `Checkbox`) viven en `components/common/ui`, sin
+  dependencia externa: se retiró `@material-tailwind/react`, que fijaba React 18.
 - Tablas de listado reutilizables: `TableListados`, `EditableTableListados`.
 - Modales/confirmaciones: `EliminarRegistro`, `PopupNotas`.
 - Calendarios: `react-big-calendar` con mappers de entidad→evento.
-- Reportes: tres librerías de gráficos coexistiendo (ApexCharts, Chart.js, Recharts).
+- Reportes: ApexCharts (caja) y Chart.js (reportes), cada uno en su chunk.
 
 ---
 
@@ -267,19 +268,25 @@ regla de fortaleza al servidor (M-FE-08 resuelto).
 Medición del build de producción:
 
 ```
-dist/assets/index-*.js    3.152,70 kB │ gzip: 784,37 kB   ← chunk único
-dist/assets/index-*.css      80,13 kB │ gzip:  15,11 kB
-dist/assets/logo-chm-*.png  626,26 kB
+dist/assets/index-*.js                63,86 kB │ gzip:  18,88 kB   ← entrada
+dist/assets/vendor-react-*.js        186,80 kB │ gzip:  58,68 kB
+dist/assets/vendor-*.js              174,53 kB │ gzip:  64,88 kB
+dist/assets/vendor-router-*.js        12,54 kB │ gzip:   4,59 kB
+dist/assets/vendor-forms-*.js         80,46 kB │ gzip:  22,11 kB   ← diferido
+dist/assets/vendor-calendar-*.js     301,74 kB │ gzip:  72,81 kB   ← diferido
+dist/assets/vendor-charts-*.js       733,93 kB │ gzip: 209,69 kB   ← diferido
+dist/assets/index-*.css               80,13 kB │ gzip:  15,11 kB
 ```
 
-- Vite advierte: *"Some chunks are larger than 500 kB after minification"*.
-- No hay `React.lazy` ni `manualChunks`: todo el código y todas las librerías se cargan al inicio.
-- `esbuild.drop: ['console']` deja el bundle sin ninguna llamada a `console`, propias o de
-  dependencias.
-- `npm ls react` muestra **dos copias de React**: 19.1.0 (aplicación) y 18.3.1 (anidada dentro de
-  `@material-tailwind/react@2.0.5`, cuyos peerDependencies declaran `^16 || ^17 || ^18`).
-  Esto duplica runtime y puede romper hooks/contexto en componentes Material.
-- `@heroicons/react` también está duplicado (1.0.6 directo + 2.2.0 transitivo).
+- La entrada solo importa de forma estática `vendor-react`, `vendor-router` y `vendor`: el arranque
+  pesa **~147 kB gzip** más 15 kB de CSS.
+- `React.lazy` + `Suspense` en `App.tsx`: cada pantalla es su propio chunk; `Login` y las guardas
+  quedan estáticas.
+- `manualChunks` en `vite.config.ts` separa `vendor-react`, `vendor-router`, `vendor-charts`,
+  `vendor-calendar`, `vendor-forms` y el resto en `vendor`.
+- `esbuild.drop: ['console']` (solo en `build`) deja el bundle sin ninguna llamada a `console`,
+  propias o de dependencias.
+- `npm ls react` muestra **una sola copia**: 19.1.0. `@heroicons/react` quedó en 1.0.6.
 
 ---
 
@@ -289,8 +296,9 @@ dist/assets/logo-chm-*.png  626,26 kB
 |---|---|---|
 | Type-check | `npm run typecheck` | **OK**, sin errores |
 | Lint | `npm run lint` | **OK**, sin errores ni warnings |
-| Build producción | `npm run build` | **OK** · 1 chunk de 3,15 MB (784 kB gzip), 0 llamadas a `console` |
-| Pruebas | `npm run test` | **OK** · 15 archivos / 42 pruebas (Vitest + Testing Library) |
+| Build producción | `npm run build` | **OK** · 47 chunks · entrada ≈ 147 kB gzip · 0 llamadas a `console` |
+| Pruebas | `npm run test` | **OK** · 16 archivos / 46 pruebas (Vitest + Testing Library) |
+| React único | `npm ls react` | **OK** · 19.1.0 en todo el árbol |
 
 ---
 

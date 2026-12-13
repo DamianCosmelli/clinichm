@@ -381,7 +381,12 @@ El backend tiene 295 pruebas; el frontend, cero: asimetría que desincentiva toc
 
 ---
 
-## M-FE-02 — Bundle único de 3,16 MB y React duplicado
+## M-FE-02 - Bundle único de 3,16 MB y React duplicado
+
+**Estado:** `hecho` (T1.6, 2026-12-12) — 47 chunks; la entrada carga 147 kB gzip (React, router y
+resto de vendor) y cada pantalla es su propio chunk; gráficos (210 kB gzip) y calendario (73 kB gzip)
+se descargan solo al entrar a caja/reportes o turnos/agenda. `npm ls react` con una sola copia
+(19.1.0). Se retiró `@material-tailwind/react` y `recharts` (sin uso).
 
 **Evidencia**
 - Build: `dist/assets/index-*.js` = **3.159,49 kB** (786,13 kB gzip); Vite advierte sobre chunks > 500 kB.
@@ -759,7 +764,12 @@ contenedor/presentacional y aplicar el patrón ya usado en `hooks/`.
 
 ---
 
-## M-FE-12 — `@material-tailwind/react` incompatible con React 19
+## M-FE-12 - `@material-tailwind/react` incompatible con React 19
+
+**Estado:** `hecho` (T1.6, 2026-12-12) — se retiró la dependencia en lugar de forzar un override:
+los cuatro componentes usados (`Card`, `Typography`, `Tooltip`, `Checkbox`) se reimplementaron en
+`components/common/ui` con Tailwind, y `ThemeProvider` desapareció de `main.tsx`. React queda en una
+sola copia (19.1.0) y `@heroicons/react` en 1.0.6.
 
 **Evidencia** `@material-tailwind/react@2.0.5` declara `peerDependencies: react ^16 || ^17 || ^18`.
 `npm ls react` muestra `react@18.3.1` anidado bajo la librería y `react@19.1.0` en la app.

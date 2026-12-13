@@ -20,7 +20,7 @@ import { ENTITIES } from "../../models/Entidades";
 import { ListaEstadosTurno } from "../../services/estadoTurnosService";
 import Dropdown from "../common/Dropdown";
 import { useCambiarEstado } from "../../hooks/UseCambiarEstadoTurno";
-import { Checkbox } from "@material-tailwind/react";
+import { Checkbox } from "../common/ui";
 import { useCambiarAsistio } from "../../hooks/UseCambiarAsistio";
 import { AuthContext } from '../../utils/authContext';
 import { ROLES } from '../../utils/roles';
@@ -307,7 +307,7 @@ const TurnoCard: React.FC<TurnoCardProps> = ({ turno, onClose }) => {
         <div className="flex items-center justify-between gap-2">
           {renderEstado()}
           <Checkbox label="Asistio"
-          checked={asistio}
+          checked={Boolean(asistio)}
           onChange={() => handleAsistio(!asistio)}
           />
         </div>
