@@ -1,5 +1,6 @@
 import { ENDPOINTS } from '../api/endpoints';
 import { apiService } from '../api/apiService';
+import { isApiError } from '../api/ApiError';
 
 /** Datos de sesión que devuelve `POST /api/auth/login` y `GET /api/auth/me`. */
 export interface SessionUser {
@@ -14,21 +15,31 @@ export interface SessionUser {
   permissions: string[];
 }
 
-/** Autentica y devuelve el usuario de sesión, o `null` si las credenciales fallan. */
+/**
+ * Autentica y devuelve el usuario de sesión, o `null` si las credenciales fallan.
+ *
+ * `apiService` rechaza con `ApiError` ante cualquier respuesta no 2xx; el login necesita
+ * distinguir "credenciales inválidas" (contrato `null`) de un fallo real, así que solo el
+ * rechazo de la API se traduce a `null` y el resto se propaga.
+ */
 export const login = async (
   userName: string,
   password: string,
 ): Promise<SessionUser | null> => {
-  const response = await apiService(ENDPOINTS.AUTH_LOGIN, {
-    method: 'POST',
-    body: JSON.stringify({ userName, password }),
-  });
+  try {
+    const response = await apiService(ENDPOINTS.AUTH_LOGIN, {
+      method: 'POST',
+      body: JSON.stringify({ userName, password }),
+    });
 
-  if (!response.ok) {
-    return null;
+    return await response.json();
+  } catch (error) {
+    if (isApiError(error)) {
+      return null;
+    }
+
+    throw error;
   }
-
-  return response.json();
 };
 
 /** Cierra la sesión en el servidor (revoca el stamp y borra la cookie). */
@@ -38,13 +49,17 @@ export const logout = async (): Promise<void> => {
 
 /** Recupera la sesión vigente desde la cookie; `null` cuando no hay sesión. */
 export const fetchCurrentUser = async (): Promise<SessionUser | null> => {
-  const response = await apiService(ENDPOINTS.AUTH_ME);
+  try {
+    const response = await apiService(ENDPOINTS.AUTH_ME);
 
-  if (!response.ok) {
-    return null;
+    return await response.json();
+  } catch (error) {
+    if (isApiError(error)) {
+      return null;
+    }
+
+    throw error;
   }
-
-  return response.json();
 };
 
 /** Cambia la contraseña del usuario autenticado. */
@@ -52,10 +67,18 @@ export const changePassword = async (
   currentPassword: string,
   newPassword: string,
 ): Promise<boolean> => {
-  const response = await apiService(ENDPOINTS.AUTH_CHANGE_PASSWORD, {
-    method: 'POST',
-    body: JSON.stringify({ currentPassword, newPassword }),
-  });
+  try {
+    await apiService(ENDPOINTS.AUTH_CHANGE_PASSWORD, {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
 
-  return response.ok;
+    return true;
+  } catch (error) {
+    if (isApiError(error)) {
+      return false;
+    }
+
+    throw error;
+  }
 };

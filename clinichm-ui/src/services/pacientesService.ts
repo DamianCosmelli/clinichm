@@ -1,6 +1,7 @@
 import { ENDPOINTS } from '../api/endpoints';
 import { Paciente } from '../models/Paciente';
 import { apiService } from '../api/apiService';
+import { ApiError } from '../api/ApiError';
 
 export const crearPacienteNuevoTurno = async (pacienteData: Paciente) => {
   try {
@@ -46,20 +47,17 @@ export const buscarPacientePorDNI = async (dni: string): Promise<Paciente | null
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ DNI: dni }),
+      // "No existe ese DNI" es parte del flujo de búsqueda, no un error que deba notificarse.
+      skipErrorNotification: true,
     });
-
-    if (!response.ok) {
-      if (response.status === 404) {
-        return null;
-      }
-      const errorText = await response.text();
-      throw new Error(`Error al buscar paciente por DNI: ${errorText}`);
-    }
 
     const data: Paciente = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al buscar paciente por DNI:', error);
+    if (error instanceof ApiError && error.status === 404) {
+      return null;
+    }
+
     throw error;
   }
 };
