@@ -208,10 +208,11 @@ Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
 
 | Comprobación | Comando | Resultado |
 |---|---|---|
-| Tipos | `npx tsc -b` | Correcto |
+| Tipos | `npm run typecheck` | Correcto |
 | Lint | `npm run lint` | Correcto |
-| Build | `npm run build` | Correcto — 3,16 MB en un único chunk (786 kB gzip) |
-| Pruebas | `npm run test` | 6 archivos / 13 pruebas en verde (Vitest + jsdom + Testing Library) |
+| Build | `npm run build` | Correcto - 3,16 MB en un único chunk (786 kB gzip) |
+| Pruebas | `npm run test` | 10 archivos / 23 pruebas en verde (Vitest + jsdom + Testing Library) |
+| CI | `.github/workflows/ci.yml` | lint + typecheck + test + build del frontend y build + test del backend en cada PR |
 
 ---
 

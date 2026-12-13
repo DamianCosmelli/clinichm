@@ -89,7 +89,7 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
 - [x] **T1.1** — `NullReferenceException` y `sync-over-async` · S1 · M-BE-06 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [x] **T1.2** — Importación con lista blanca y límites · S2 · M-BE-07, M-BE-15 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [x] **T1.3** — Proyecto de pruebas separado y portable · S3 · M-BE-09, M-BE-20 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
-- [ ] **T1.4** — Cobertura de frontend y CI · S4 · M-FE-01 · `pendiente`
+- [~] **T1.4** — Cobertura de frontend y CI · S4 · M-FE-01 · `parcial` (2026-12-12, `improve/etapa-1-alto`): CI y cobertura listos; falta que un mantenedor active la protección de rama para que el check bloquee el merge
 - [ ] **T1.5** — Errores visibles y tipados · S5 · M-FE-03 · `pendiente`
 - [ ] **T1.6** — Bundle, code-splitting y deduplicación de React · S6 · M-FE-02, M-FE-12 · `pendiente`
 - [ ] **T1.7** — Eliminar N+1 en auditorías · S7 · M-FE-04 · `pendiente`
@@ -239,3 +239,23 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
     (integración 33/33). `dotnet publish` publicado a un directorio temporal: 0 archivos xunit, moq
     o testhost, 0 fixtures de `Mocks` y `deps.json` sin `xunit` ni `Microsoft.NET.Test.Sdk`.
   - Criterios de salida de la etapa ya cerrados: 0 fallos y artefacto sin dependencias de prueba.
+- **L7** - 2026-12-12, T1.4 en `improve/etapa-1-alto`:
+  - RED: `npm run typecheck` no existía (`npm error Missing script: "typecheck"`) y no había
+    `.github/workflows/`. La cobertura previa era de 6 archivos / 13 pruebas: autenticación,
+    guardas y cliente HTTP, sin mappers ni hooks de carga.
+  - Cambios: `package.json` gana `typecheck` (`tsc -b --pretty false`); se agrega
+    `.github/workflows/ci.yml` con dos jobs (backend: `dotnet build -warnaserror` + `dotnet test`
+    sobre `clinichm-api.sln`; frontend: `npm ci` + `lint` + `typecheck` + `test` +
+    `build`) disparado en `pull_request` y en push a `main`/`improve/**`.
+  - Cobertura nueva: `mapTurnoToEvento` (ventana de 30 min, copia de `turnosDuplicados` y
+    precedencia de `estado`: confirmado → reprogramado → cancelado → no encontrado),
+    `mapAgendaToEvento` (conserva el rango real de la agenda) y `mapRecepcionToEvento` (piso 1 vs
+    resto, precedencia de `motivoConsulta`), más `useCargarDatosMedicos` (una petición por
+    servicio con `Promise.all` y estado vacío, sin excepción, cuando una falla).
+  - GREEN local, con los mismos comandos del workflow: `npm run typecheck` 0 errores;
+    `npm run test` **10 archivos / 23 pruebas**; `npm run lint` 0 errores; `npm run build`
+    correcto; `npm ci --dry-run` sincronizado; `dotnet build clinichm-api.sln -c Release
+    -warnaserror` 0 advertencias y `dotnet test clinichm-api.sln -c Release` **356/356**.
+  - Pendiente de mantenedor: activar la protección de rama en GitHub exigiendo el check de CI. Sin
+    eso el workflow corre pero no impide fusionar un PR con una prueba rota, que es la condición de
+    "hecho" de la tarea. Por eso la tarea queda `parcial`.

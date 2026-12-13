@@ -351,7 +351,12 @@ necesita `rm -rf Tests`.
 
 ---
 
-## M-FE-01 — Sin pruebas automatizadas ni CI
+## M-FE-01 - Sin pruebas automatizadas ni CI
+
+**Estado:** `parcial` (T1.4, 2026-12-12) — Vitest + Testing Library cubren autenticación, guardas,
+cliente HTTP y mappers (`npm run test`: 10 archivos / 23 pruebas), existe `npm run typecheck` y
+`.github/workflows/ci.yml` ejecuta backend y frontend en cada PR. Falta activar la protección de rama
+en GitHub exigiendo el check de CI: es una acción de mantenedor sobre la configuración del repositorio.
 
 **Evidencia**
 - `package.json`: scripts `dev`, `build`, `lint`, `preview` — **no existe `test`**.

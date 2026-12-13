@@ -33,7 +33,8 @@ Las mejoras se ejecutan con ODD, agrupadas por severidad en cuatro etapas:
 | Frontend · tipos | `npx tsc -b` | Correcto |
 | Frontend · lint | `npm run lint` | Correcto |
 | Frontend · build | `npm run build` | Correcto — 3,16 MB (chunk único) |
-| Frontend · tests | `npm run test` | 5 archivos / 6 pruebas (Vitest + jsdom + Testing Library) |
+| Frontend · tests | `npm run test` | 10 archivos / 23 pruebas (Vitest + jsdom + Testing Library) |
+| CI | `.github/workflows/ci.yml` | Backend (build + test) y frontend (lint + typecheck + test + build) en cada PR |
 
 La auditoría de esta carpeta corresponde al commit `6a8d690`; el estado de ejecución y las
 verificaciones de cada etapa viven en [`odd/`](../odd/README.md).
