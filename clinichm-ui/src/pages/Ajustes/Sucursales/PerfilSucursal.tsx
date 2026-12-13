@@ -1,3 +1,4 @@
+import { logError } from '../../../utils/logger';
 import React, { useEffect, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import iconoChevronRight from '../../../assets/icon-chevron-right-rounded.svg';
@@ -32,7 +33,7 @@ const PerfilSucursal: React.FC = () => {
           });
         }
       } catch (error) {
-        console.error('Error al obtener la sucursal:', error);
+        logError('Error al obtener la sucursal:', error);
       }
     };
 

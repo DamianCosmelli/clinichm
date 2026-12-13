@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { useEffect, useState } from 'react';
 import { fetchMovimientosCaja } from '../services/MovimientoCajaService';
 import { fetchMediosDePago } from '../services/mediosDePagoService';
@@ -115,7 +116,7 @@ const useCargarCierreCaja = (idCierreCaja: number = 0): CierreCajaState => {
         setIngresosPorMedio(ingresosPorMedio);
         setGastosEmpleados(gastosEmpleados);
       } catch (error) {
-        console.error('Error al cargar datos de cierre de caja:', error);
+        logError('Error al cargar datos de cierre de caja:', error);
       }
     };
 

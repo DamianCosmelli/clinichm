@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { useState, useEffect } from 'react';
 import { ListaMedicos } from '../services/medicosService';
 import { ListaSucursales } from '../services/sucursalesService';
@@ -21,7 +22,7 @@ export const useCargarDropdownNuevaAgenda = () => {
         const sucursales = await ListaSucursales();
         setOpcionesSucursales(sucursales);
       } catch (error) {
-        console.error('Error al cargar los datos:', error);
+        logError('Error al cargar los datos:', error);
       }
     };
     cargarDatos();

@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { Tratamiento } from '../models/Tratamiento';
 import { apiService } from '../api/apiService';
@@ -28,7 +29,7 @@ export const ListaTratamientos = async (): Promise<Tratamiento[]> => {
       comisionEspecial: tratamiento.comisionEspecial, // Nuevo campo agregado
     }));
   } catch (error) {
-    console.error('Error al obtener los tratamientos:', error);
+    logError('Error al obtener los tratamientos:', error);
     throw error;
   }
 };
@@ -43,7 +44,7 @@ export const obtenerTratamientoPorId = async (tratamientoId: number): Promise<Tr
     const data: Tratamiento = await response.json(); // Especificar tipo Tratamiento
     return data;
   } catch (error) {
-    console.error(`Error al obtener tratamiento con ID ${tratamientoId}:`, error);
+    logError(`Error al obtener tratamiento con ID ${tratamientoId}:`, error);
     throw error;
   }
 };
@@ -62,7 +63,7 @@ export const actualizarTratamiento = async (tratamientoId: number, tratamiento: 
       throw new Error('Error al actualizar el tratamiento');
     }
   } catch (error) {
-    console.error('Error al actualizar el tratamiento:', error);
+    logError('Error al actualizar el tratamiento:', error);
     throw error;
   }
 };
@@ -81,7 +82,7 @@ export const crearTratamiento = async (tratamiento: Partial<Tratamiento>): Promi
       throw new Error('Error al crear el tratamiento');
     }
   } catch (error) {
-    console.error('Error al crear el tratamiento:', error);
+    logError('Error al crear el tratamiento:', error);
     throw error;
   }
 };

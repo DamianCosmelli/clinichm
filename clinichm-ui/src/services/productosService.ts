@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { Producto } from '../models/Producto';
 import { apiService } from '../api/apiService';
@@ -22,7 +23,7 @@ export const ListaProductos = async (): Promise<Producto[]> => {
       noAutoDescontable: producto.noAutoDescontable,
     }));
   } catch (error) {
-    console.error('Error al obtener los productos:', error);
+    logError('Error al obtener los productos:', error);
     throw error;
   }
 };
@@ -41,7 +42,7 @@ export const actualizarProducto = async (productoId: number, producto: Partial<P
       throw new Error('Error al actualizar el producto');
     }
   } catch (error) {
-    console.error('Error al actualizar el producto:', error);
+    logError('Error al actualizar el producto:', error);
     throw error;
   }
 };
@@ -60,7 +61,7 @@ export const crearProducto = async (producto: Partial<Producto>): Promise<void> 
       throw new Error('Error al crear el producto');
     }
   } catch (error) {
-    console.error('Error al crear el producto:', error);
+    logError('Error al crear el producto:', error);
     throw error;
   }
 };
@@ -79,7 +80,7 @@ export const obtenerProductoPorId = async (productoId: number): Promise<Producto
     const data = await response.json();
     return data as Producto;
   } catch (error) {
-    console.error('Error al obtener el producto:', error);
+    logError('Error al obtener el producto:', error);
     throw error;
   }
 };

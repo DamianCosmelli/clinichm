@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { Link, useNavigate } from "react-router-dom";
 import iconoChevronRight from "../assets/icon-chevron-right-rounded.svg";
 import Dropdown from "../components/common/Dropdown";
@@ -40,7 +41,7 @@ const Retiro: React.FC = () => {
     const empleado = empleados.find((e) => e.nombre === data.empleado);
 
     if (!empleado) {
-      console.error("Empleado no seleccionado o no válido");
+      logError("Empleado no seleccionado o no válido");
       return;
     }
 
@@ -77,7 +78,7 @@ const Retiro: React.FC = () => {
         navigate("/caja"); 
         }, 1000); // Recarga la página para mostrar los ultimos cobros
     } catch (error) {
-      console.error("Error al guardar el movimiento:", error);
+      logError("Error al guardar el movimiento:", error);
     }
   };
 

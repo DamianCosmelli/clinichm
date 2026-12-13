@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import Dropdown from "../common/Dropdown";
 import BotonConIcono from "../common/BotonConIcono";
 import iconoEliminar from "../../assets/iconoEliminar.svg";
@@ -64,7 +65,7 @@ const FormularioEditarAgenda: React.FC<{
           setValue("horarioInicio", agenda.fechaInicio.split("T")[1]); // Extraer la hora Inicio
           setValue("horarioFin", agenda.fechaFin.split("T")[1]); // Extraer la hora Fin
         } catch (error) {
-          console.error("Error al cargar los datos del formulario:", error);
+          logError("Error al cargar los datos del formulario:", error);
         }
       };
 
@@ -97,7 +98,7 @@ const FormularioEditarAgenda: React.FC<{
       reset();
       //setNombreEditable(true); // Restablecer el estado de edición del nombre
     } catch (error) {
-      console.error("Error al guardar agenda:", error);
+      logError("Error al guardar agenda:", error);
       setMensajeExito(null); // Asegurarse de que no se muestre el mensaje de éxito en caso de error
     }
   };

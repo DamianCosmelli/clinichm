@@ -1,3 +1,4 @@
+import { logError } from '../../../utils/logger';
 import React, { useState } from 'react';
 // Importa el componente de consulta de vencimientos cuando esté disponible
 import ConsultaVencimientos from './ConsultaVencimientos';
@@ -22,7 +23,7 @@ const ReporteStock: React.FC = () => {
         link.click();
         window.URL.revokeObjectURL(url); // Liberar memoria
       } catch (error) {
-        console.error('Error al descargar el informe:', error);
+        logError('Error al descargar el informe:', error);
       }
     };
 

@@ -1,3 +1,4 @@
+import { logError } from '../../../utils/logger';
 import React, { useState, useEffect, useCallback } from 'react';
 //import { useNavigate } from 'react-router-dom'; // Importar useNavigate
 import useCargarDatosMedicos from '../../../hooks/useCargarDatosMedicos'; // Hook para cargar datos de sucursales
@@ -46,7 +47,7 @@ const TurnosPorEstado: React.FC = () => {
         }));
         setRows(datos);
       } catch (error) {
-        console.error('Error al cargar datos:', error);
+        logError('Error al cargar datos:', error);
       } finally {
         setLoading(false); // Ocultar loading al finalizar
       }

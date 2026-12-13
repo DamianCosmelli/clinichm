@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { Sucursal } from '../models/Sucursal';
 import { apiService } from '../api/apiService';
@@ -24,7 +25,7 @@ export const ListaSucursales = async (): Promise<Sucursal[]> => {
       codigoPostal: sucursal.codigoPostal,
     }));
   } catch (error) {
-    console.error('Error al obtener las sucursales:', error);
+    logError('Error al obtener las sucursales:', error);
     throw error;
   }
 };
@@ -39,7 +40,7 @@ export const obtenerSucursalPorId = async (sucursalId: number): Promise<Sucursal
     const data = await response.json();
     return data as Sucursal;
   } catch (error) {
-    console.error('Error al obtener sucursal:', error);
+    logError('Error al obtener sucursal:', error);
     throw error;
   }
 };
@@ -58,7 +59,7 @@ export const crearSucursal = async (sucursal: Partial<Sucursal>): Promise<void> 
       throw new Error('Error al crear la sucursal');
     }
   } catch (error) {
-    console.error('Error al crear la sucursal:', error);
+    logError('Error al crear la sucursal:', error);
     throw error;
   }
 };
@@ -77,7 +78,7 @@ export const actualizarSucursal = async (sucursalId: number, sucursal: Partial<S
       throw new Error('Error al actualizar la sucursal');
     }
   } catch (error) {
-    console.error('Error al actualizar la sucursal:', error);
+    logError('Error al actualizar la sucursal:', error);
     throw error;
   }
 };

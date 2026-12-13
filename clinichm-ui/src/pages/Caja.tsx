@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import React, { useState, useMemo, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ReactApexChart from 'react-apexcharts';
@@ -277,7 +278,7 @@ const Caja: React.FC = () => {
           window.URL.revokeObjectURL(url); // Liberar memoria
           setMostrarPopup(false);
         } catch (error) {
-          console.error('Error al descargar el informe:', error);
+          logError('Error al descargar el informe:', error);
         }
   }
 
@@ -301,7 +302,7 @@ const Caja: React.FC = () => {
           window.URL.revokeObjectURL(url); // Liberar memoria
           setMostrarPopup(false);
         } catch (error) {
-          console.error('Error al descargar listado de movimientos:', error);
+          logError('Error al descargar listado de movimientos:', error);
         }
   }
 

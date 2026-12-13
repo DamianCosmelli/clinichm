@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useFormularioNuevoTratamiento } from "../../schema/useFormularioNuevoTratamiento";
@@ -49,7 +50,7 @@ const FormularioNuevoTratamiento: React.FC<FormularioNuevoTratamientoProps> = ({
         navigate("/ajustes?tab=Tratamientos");
       }, 2000);
     } catch (error) {
-      console.error("Error al crear el tratamiento:", error);
+      logError("Error al crear el tratamiento:", error);
     }
   };
 

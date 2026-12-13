@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import BotonConIcono from '../common/BotonConIcono';
@@ -43,7 +44,7 @@ const FormularioNuevaSucursal: React.FC<FormularioNuevaSucursalProps> = ({ setMe
         }, 2000);
         reset();
       } catch (error) {
-        console.error('Error al crear la sucursal:', error);
+        logError('Error al crear la sucursal:', error);
         setMensajeExito(null);
       }
     }

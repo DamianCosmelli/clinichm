@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { MovimientoCaja } from '../models/MovimientoCaja';
 import { apiService } from '../api/apiService';
@@ -15,7 +16,7 @@ export const crearMovimientoCaja = async (movimientoData: MovimientoCaja) => {
 
     if (!response.ok) {
       const errorData = await response.json();
-      console.error('Error del servidor:', errorData);
+      logError('Error del servidor:', errorData);
       throw new Error('Error al crear un nuevo movimiento de caja');
     }
 
@@ -23,7 +24,7 @@ export const crearMovimientoCaja = async (movimientoData: MovimientoCaja) => {
 
     return data; // Retorna el movimiento de caja guardado
   } catch (error) {
-    console.error('Error al crear movimiento de caja:', error);
+    logError('Error al crear movimiento de caja:', error);
     throw error;
   }
 };
@@ -47,7 +48,7 @@ export const fetchMovimientosCaja = async () => {
       idMedioPago: movimiento.idMedioPago, // Asegurar que se incluya idMedioPago
     }));
   } catch (error) {
-    console.error('Error al obtener los movimientos de caja:', error);
+    logError('Error al obtener los movimientos de caja:', error);
     throw error;
   }
 };
@@ -63,7 +64,7 @@ export const crearPago = async (pagoData: Pago) => {
 
     if (!response.ok) {
       const errorData = await response.json();
-      console.error('Error del servidor:', errorData);
+      logError('Error del servidor:', errorData);
       throw new Error('Error al crear un nuevo pago');
     }
 
@@ -71,7 +72,7 @@ export const crearPago = async (pagoData: Pago) => {
 
     return data; // Retorna el movimiento de caja guardado
   } catch (error) {
-    console.error('Error al crear pago:', error);
+    logError('Error al crear pago:', error);
     throw error;
   }
 };
@@ -88,13 +89,13 @@ export const generarInformeMovimientosyCom = async (sucursal: number): Promise<B
     });
 
     if (!response.ok) {
-      console.error(`Error HTTP: ${response.status} ${response.statusText}`);
+      logError(`Error HTTP: ${response.status} ${response.statusText}`);
       throw new Error('Error al generar el informe de movimientos y comisiones');
     }
 
     return await response.blob(); // Retornar el archivo como Blob
   } catch (error) {
-    console.error('Error al generar el informe de movimientos y comisiones:', error);
+    logError('Error al generar el informe de movimientos y comisiones:', error);
     throw error;
   }
 };

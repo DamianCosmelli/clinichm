@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import BotonConIcono from '../common/BotonConIcono';
@@ -17,7 +18,7 @@ const FormularioNuevoProducto: React.FC<{ setMensajeExito: (mensaje: string | nu
         const data = await ListaCategoriasProd();
         setCategorias(data);
       } catch (error) {
-        console.error('Error al cargar las categorías:', error);
+        logError('Error al cargar las categorías:', error);
       }
     };
 
@@ -37,7 +38,7 @@ const FormularioNuevoProducto: React.FC<{ setMensajeExito: (mensaje: string | nu
         navigate('/ajustes?tab=Productos');
       }, 2000);
     } catch (error) {
-      console.error('Error al crear el producto:', error);
+      logError('Error al crear el producto:', error);
     }
   };
 

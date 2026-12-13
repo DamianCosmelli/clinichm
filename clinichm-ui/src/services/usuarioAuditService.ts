@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { UsuarioAudit } from '../models/UsuarioAudit';
 import { apiService } from '../api/apiService';
@@ -26,7 +27,7 @@ export const ObtenerUsuarioAudit = async (usuarioId: number): Promise<UsuarioAud
       sesion: audit.sesion,
     }));
   } catch (error) {
-    console.error('Error al obtener la auditoría del usuario:', error);
+    logError('Error al obtener la auditoría del usuario:', error);
     throw error;
   }
 };

@@ -1,3 +1,4 @@
+import { logError } from '../../../utils/logger';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import iconoAcciones from '../../../assets/iconoAcciones.svg';
@@ -18,7 +19,7 @@ const Sucursales: React.FC = () => {
         const data = await ListaSucursales();
         setSucursales(data);
       } catch (error) {
-        console.error('Error al cargar las sucursales:', error);
+        logError('Error al cargar las sucursales:', error);
       } finally {
         setIsLoading(false); // Finalizar el loading
       }

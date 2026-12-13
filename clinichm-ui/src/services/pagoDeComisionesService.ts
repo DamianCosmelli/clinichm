@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { PagoDeComisiones } from '../models/PagoDeComisiones';
 import { apiService } from '../api/apiService';
@@ -17,7 +18,7 @@ export const obtenerPagoDeComisionesPorCierreCaja = async (idCierreCaja: number)
     const data = await response.json();
     return data as PagoDeComisiones[];
   } catch (error) {
-    console.error('Error al obtener los pagos de comisiones:', error);
+    logError('Error al obtener los pagos de comisiones:', error);
     throw error;
   }
 };

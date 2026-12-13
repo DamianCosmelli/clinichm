@@ -1,3 +1,4 @@
+import { logError } from '../../../utils/logger';
 import React, { useState, useEffect } from 'react';
 import useCargarDatosMedicos from '../../../hooks/useCargarDatosMedicos';
 import { obtenerTurnosAfectados, actualizarTurno, actualizarConResolucion } from '../../../services/turnosService';
@@ -22,7 +23,7 @@ const TurnosAfectados: React.FC = () => {
         const data = await obtenerTurnosAfectados();
         setTurnosAfectados(data); // Asignar datos correctamente
       } catch (error) {
-        console.error('Error al cargar turnos afectados:', error);
+        logError('Error al cargar turnos afectados:', error);
       } finally {
         setLoading(false);
       }
@@ -70,7 +71,7 @@ const TurnosAfectados: React.FC = () => {
       setLoading(false);
 
     } catch (error) {
-      console.error('Error al cambiar el estado del turno:', error);
+      logError('Error al cambiar el estado del turno:', error);
     }
   };
 

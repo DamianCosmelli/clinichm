@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { useState } from 'react';
 import { Turno } from '../models/Turno';
 import { actualizarTurno, obtenerTurnobyId } from '../services/turnosService';
@@ -11,14 +12,14 @@ export const useCambiarAsistio = () => {
       const turnoData: Turno = { ...turnoInfo, asistio: nuevoEstado };
           
       if (!turnoData) {
-        console.error('Estado no válido:', nuevoEstado);
+        logError('Estado no válido:', nuevoEstado);
         return false;
       }
       await actualizarTurno(id, turnoData);
       setCambio(true);
       return true;
     } catch (error) {
-        console.error('Error al eliminar entidad:', error);
+        logError('Error al eliminar entidad:', error);
         setCambio(false);
       return false;
     }

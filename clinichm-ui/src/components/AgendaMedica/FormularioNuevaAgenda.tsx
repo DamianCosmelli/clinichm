@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import Dropdown from "../common/Dropdown";
 import BotonConIcono from "../common/BotonConIcono";
 import iconoPlus from "../../assets/icon-plus-line.svg";
@@ -104,7 +105,7 @@ const FormularioNuevaAgenda: React.FC<{
       reset();
       //setNombreEditable(true); // Restablecer el estado de edición del nombre
     } catch (error) {
-      console.error("Error al guardar agenda:", error);
+      logError("Error al guardar agenda:", error);
       setMensajeExito(null); // Asegurarse de que no se muestre el mensaje de éxito en caso de error
     }finally {
       setGuardando(false);

@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { apiService } from '../api/apiService';
 
@@ -20,7 +21,7 @@ export const ListaEstadosTurno = async () => {
       estado: estados.estado
     }));
   } catch (error) {
-    console.error('Error al obtener los estados de turno:', error);
+    logError('Error al obtener los estados de turno:', error);
     throw error;
   }
 };

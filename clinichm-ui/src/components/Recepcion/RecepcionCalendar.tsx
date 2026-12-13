@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import { Calendar, dayjsLocalizer, View } from "react-big-calendar";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import { useContext, useEffect, useState } from "react";
@@ -80,7 +81,7 @@ const navigate = useNavigate();
       );
       setAllEvents(events);
     }catch (error) {
-      console.error("Error cargando eventos", error);
+      logError("Error cargando eventos", error);
     } finally {
       setLoading(false); 
     }
@@ -133,7 +134,7 @@ const navigate = useNavigate();
       const data = await medicosDisponiblesAgenda(fecha, hora, sede);
       return Array.isArray(data) ? data.map((item) => item.medicoId) : [];
     } catch (error) {
-      console.error("Error al cargar los médicos disponibles:", error);
+      logError("Error al cargar los médicos disponibles:", error);
       return [];
     }
   };

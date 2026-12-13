@@ -179,19 +179,20 @@ Puntos observados:
 
 ### Cliente HTTP
 
-`src/api/apiService.ts` es un wrapper mínimo de `fetch`:
+`src/api/apiService.ts` es el único punto de salida HTTP:
 
 ```ts
-apiService(input, init) → fetch(input, {
-  credentials: 'include',
-  ...init,
-  headers: { 'Content-Type': 'application/json', ...init.headers }
-})
+await apiService(input, init) → Response   // solo si la respuesta es 2xx
 ```
 
-- No agrega `Authorization` ni API key: la sesión viaja en la cookie.
+- No agrega `Authorization` ni API key: la sesión viaja en la cookie (`credentials: 'include'`).
 - Emite `auth:unauthorized` ante un `401` para que `AuthProvider` limpie el estado.
-- No maneja `403`/`500` de forma centralizada.
+- Ante cualquier respuesta que no sea 2xx rechaza con `ApiError` (`api/ApiError.ts`), que expone
+  `status`, `code`, `message` y `details`. El `message` se toma del cuerpo que ya devuelve el
+  backend (`{ message, details }` en los filtros de 400/404, `{ message }` en 401/429) con
+  `title`/`detail` de ProblemDetails y `statusText` como respaldo.
+- Salvo el `401` (que vuelve al login), publica una notificación de error para que el usuario vea
+  qué pasó. Un llamador que trata el rechazo como parte de su flujo pasa `skipErrorNotification`.
 - No aplica timeout, reintentos ni cancelación.
 
 ### Endpoints
@@ -204,15 +205,31 @@ absoluta en `VITE_API_BASE_URL` solo es necesaria si el API vive en otro origen.
 
 29 módulos (`services/*.ts`), un export por operación. `authService.ts` concentra
 `login`/`logout`/`fetchCurrentUser`/`changePassword` contra `/api/auth/*`.
-El patrón repetido es:
+El patrón es:
 
 ```ts
-try { const res = await apiService(url, init); if (!res.ok) throw new Error('...'); return await res.json(); }
-catch (e) { console.error('...', e); throw e; }
+const res = await apiService(url, init);   // rechaza con ApiError si no es 2xx
+return await res.json();
 ```
 
-Excepciones al patrón: `login` devuelve `null` si las credenciales fallan, `changePassword` devuelve
-`boolean`, `eliminarService` centraliza borrados.
+Los servicios ya no inspeccionan `response.ok` ni registran por consola: el error viaja como
+`ApiError` hasta la vista, que decide si lo muestra, lo traduce a un valor de su contrato o lo
+vuelve a lanzar. Excepciones al patrón: `login` devuelve `null` si la API rechaza, `changePassword`
+devuelve `boolean`, `buscarPacientePorDNI` devuelve `null` ante un 404 sin mostrar notificación,
+`eliminarService` centraliza borrados.
+
+### Errores y notificaciones
+
+- `utils/notification.ts` publica `app:notify` sobre `window`; así la capa de datos no importa
+  React. `components/common/NotificationProvider.tsx` escucha el evento, muestra el aviso y lo
+  descarta a los 6 s o cuando el usuario lo cierra.
+- `components/common/ErrorBoundary.tsx` envuelve la aplicación en `main.tsx`: si el render de un
+  módulo falla, muestra una pantalla de recuperación con reintento (que resetea el subárbol) en
+  lugar de dejar la página en blanco. Acepta un `fallback` por módulo.
+- `utils/logger.ts` es el único lugar que llama a `console`. Su rama está condicionada a
+  `import.meta.env.DEV`, así que esbuild la elimina en el build de producción; la regla ESLint
+  `no-console` impide que otro archivo lo reintroduzca, y `esbuild.drop: ['console']` en
+  `vite.config.ts` borra además los avisos de las dependencias.
 
 ### Modelos
 
@@ -250,13 +267,15 @@ regla de fortaleza al servidor (M-FE-08 resuelto).
 Medición del build de producción:
 
 ```
-dist/assets/index-*.js    3.159,49 kB │ gzip: 786,13 kB   ← chunk único
+dist/assets/index-*.js    3.152,70 kB │ gzip: 784,37 kB   ← chunk único
 dist/assets/index-*.css      80,13 kB │ gzip:  15,11 kB
 dist/assets/logo-chm-*.png  626,26 kB
 ```
 
 - Vite advierte: *"Some chunks are larger than 500 kB after minification"*.
 - No hay `React.lazy` ni `manualChunks`: todo el código y todas las librerías se cargan al inicio.
+- `esbuild.drop: ['console']` deja el bundle sin ninguna llamada a `console`, propias o de
+  dependencias.
 - `npm ls react` muestra **dos copias de React**: 19.1.0 (aplicación) y 18.3.1 (anidada dentro de
   `@material-tailwind/react@2.0.5`, cuyos peerDependencies declaran `^16 || ^17 || ^18`).
   Esto duplica runtime y puede romper hooks/contexto en componentes Material.
@@ -268,10 +287,10 @@ dist/assets/logo-chm-*.png  626,26 kB
 
 | Comprobación | Comando | Resultado |
 |---|---|---|
-| Type-check | `npx tsc -b` | **OK**, sin errores |
+| Type-check | `npm run typecheck` | **OK**, sin errores |
 | Lint | `npm run lint` | **OK**, sin errores ni warnings |
-| Build producción | `npm run build` | **OK** en 1 m 13 s · 3.109 módulos · 1 chunk de 3,16 MB |
-| Pruebas | — | **No existe** suite de pruebas ni script `test` |
+| Build producción | `npm run build` | **OK** · 1 chunk de 3,15 MB (784 kB gzip), 0 llamadas a `console` |
+| Pruebas | `npm run test` | **OK** · 15 archivos / 42 pruebas (Vitest + Testing Library) |
 
 ---
 

@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { useEffect, useState } from 'react';
 import { ListaSucursales } from '../services/sucursalesService';
 import { fetchMediosDePago } from '../services/mediosDePagoService';
@@ -50,7 +51,7 @@ const useCargarDatosCobro = () => {
           error: null,
         });
       } catch (error) {
-        console.error('Error al cargar los datos:', error);
+        logError('Error al cargar los datos:', error);
         setDatos((prev) => ({ ...prev, error: 'Error al cargar los datos. Por favor, inténtelo de nuevo más tarde.' }));
       }
     };

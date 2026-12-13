@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import React, { useState, useEffect, useContext } from "react";
 import Dropdown from "../common/Dropdown";
 import BotonConIcono from "../common/BotonConIcono";
@@ -57,7 +58,7 @@ const FormularioNuevoTurno: React.FC<{
       const data = await medicosDisponiblesAgenda(fecha, hora, sede);
       return Array.isArray(data) ? data.map((item) => item.medicoId) : [];
     } catch (error) {
-      console.error("Error al cargar los médicos disponibles:", error);
+      logError("Error al cargar los médicos disponibles:", error);
       return [];
     }
   };
@@ -184,7 +185,7 @@ const FormularioNuevoTurno: React.FC<{
           setValue("fecha", turno.fechaHora.split("T")[0]); // Extraer la fecha
           setValue("horario", turno.fechaHora.split("T")[1]); // Extraer la hora
         } catch (error) {
-          console.error("Error al cargar los datos del formulario:", error);
+          logError("Error al cargar los datos del formulario:", error);
         }
       };
 
@@ -342,7 +343,7 @@ const FormularioNuevoTurno: React.FC<{
         setNombreEditable(true); // Restablecer el estado de edición del nombre
       }
     } catch (error) {
-      console.error("Error al guardar el turno:", error);
+      logError("Error al guardar el turno:", error);
       setMensajeExito(null); // Asegurarse de que no se muestre el mensaje de éxito en caso de error
     }
   };
@@ -395,7 +396,7 @@ const FormularioNuevoTurno: React.FC<{
                       setNombreEditable(true); // Permitir edición del nombre
                     }
                   } catch (error) {
-                    console.error("Error al buscar paciente por DNI:", error);
+                    logError("Error al buscar paciente por DNI:", error);
                   }
                 }
               }}

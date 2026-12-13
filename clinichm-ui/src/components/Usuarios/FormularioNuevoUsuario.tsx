@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import BotonConIcono from '../common/BotonConIcono';
@@ -37,7 +38,7 @@ const FormularioNuevoUsuario: React.FC<FormularioNuevoUsuarioProps> = ({
         setRoles(rolesData);
         setSucursales(sucursalesData);
       } catch (error) {
-        console.error('Error al cargar roles o sucursales:', error);
+        logError('Error al cargar roles o sucursales:', error);
       }
     };
 
@@ -68,7 +69,7 @@ const FormularioNuevoUsuario: React.FC<FormularioNuevoUsuarioProps> = ({
       }, 3000);
       reset();
     } catch (error) {
-      console.error('Error al crear el usuario:', error);
+      logError('Error al crear el usuario:', error);
       setMensajeExito(null);
     }
   };

@@ -354,9 +354,10 @@ necesita `rm -rf Tests`.
 ## M-FE-01 - Sin pruebas automatizadas ni CI
 
 **Estado:** `parcial` (T1.4, 2026-12-12) — Vitest + Testing Library cubren autenticación, guardas,
-cliente HTTP y mappers (`npm run test`: 10 archivos / 23 pruebas), existe `npm run typecheck` y
-`.github/workflows/ci.yml` ejecuta backend y frontend en cada PR. Falta activar la protección de rama
-en GitHub exigiendo el check de CI: es una acción de mantenedor sobre la configuración del repositorio.
+cliente HTTP, mappers, hooks de carga, `ApiError` y los componentes de error (`npm run test`: 15
+archivos / 42 pruebas), existe `npm run typecheck` y `.github/workflows/ci.yml` ejecuta backend y
+frontend en cada PR. Falta activar la protección de rama en GitHub exigiendo el check de CI: es una
+acción de mantenedor sobre la configuración del repositorio.
 
 **Evidencia**
 - `package.json`: scripts `dev`, `build`, `lint`, `preview` — **no existe `test`**.
@@ -406,7 +407,13 @@ El backend tiene 295 pruebas; el frontend, cero: asimetría que desincentiva toc
 
 ---
 
-## M-FE-03 — Errores invisibles para el usuario
+## M-FE-03 - Errores invisibles para el usuario
+
+**Estado:** `hecho` (T1.5, 2026-12-12) — `apiService` rechaza con `ApiError` (`status`, `code`,
+`message`, `details`) y publica una notificación salvo en el 401; `NotificationProvider` muestra los
+avisos y `ErrorBoundary` cubre el render en `main.tsx`; `console.*` quedó reducido a `utils/logger.ts`
+(rama `import.meta.env.DEV`, eliminada al compilar), con regla ESLint `no-console` y
+`esbuild.drop: ['console']`. El bundle de producción tiene 0 llamadas a `console`.
 
 **Evidencia**
 - **203** ocurrencias de `console.log/error/warn` en `src/`.
@@ -425,6 +432,10 @@ El equipo se entera solo por la consola del navegador del usuario.
 3. Normalizar `apiService` para lanzar un `ApiError` tipado (`status`, `code`, `message`) y dejar
    que un hook/contexto decida cómo mostrarlo.
 4. Retirar `console.*` del bundle de producción (regla ESLint `no-console` con `allow` en dev).
+
+**Residual (no bloquea el cierre):** varios servicios conservan guardas `if (!response.ok)` que ya
+nunca se ejecutan, porque `apiService` rechaza antes. Quedan como limpieza mecánica para una pasada
+posterior; no cambian el comportamiento.
 
 **Esfuerzo** M · **Riesgo de no hacerlo** Alto
 

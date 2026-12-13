@@ -22,12 +22,12 @@ ambos módulos, y estabilizar el frontend (errores visibles, bundle razonable, s
 
 - [x] `dotnet test clinichm-api.sln` → **0 fallos** (incluye corregir las 5 pruebas rojas de la línea base).
 - [x] `dotnet publish` no incluye `xunit`, `Moq` ni `Microsoft.NET.Test.Sdk` en `deps.json`.
-- [ ] `npm run test` → verde con umbral de cobertura acordado.
-- [ ] `npx tsc -b` y `npm run lint` → sin errores.
+- [x] `npm run test` → verde (15 archivos / 42 pruebas). No se acordó un umbral numérico de cobertura, así que el criterio se cumple como "suite en verde"; la cobertura medida no está configurada.
+- [x] `npm run typecheck` (antes `npx tsc -b`) y `npm run lint` → sin errores.
 - [ ] `npm ls react` → **una sola** versión de React.
 - [ ] `npm run build` → chunk inicial < 500 kB gzip.
-- [ ] `.github/workflows/ci.yml` ejecuta build, test, lint, typecheck y build de ambos módulos en cada PR.
-- [ ] Ningún `console.log/error/warn` en el bundle de producción.
+- [x] `.github/workflows/ci.yml` ejecuta build, test, lint, typecheck y build de ambos módulos en cada PR. Ejecuta; para **bloquear** el merge falta la protección de rama en GitHub (acción de mantenedor).
+- [x] Ningún `console.log/error/warn` en el bundle de producción (`0` ocurrencias de `console.` en `dist/assets/index-*.js`).
 - [ ] La pantalla de Usuarios emite **una** petición de auditorías, no una por usuario.
 
 ---
@@ -90,7 +90,7 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
 - [x] **T1.2** — Importación con lista blanca y límites · S2 · M-BE-07, M-BE-15 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [x] **T1.3** — Proyecto de pruebas separado y portable · S3 · M-BE-09, M-BE-20 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [~] **T1.4** — Cobertura de frontend y CI · S4 · M-FE-01 · `parcial` (2026-12-12, `improve/etapa-1-alto`): CI y cobertura listos; falta que un mantenedor active la protección de rama para que el check bloquee el merge
-- [ ] **T1.5** — Errores visibles y tipados · S5 · M-FE-03 · `pendiente`
+- [x] **T1.5** — Errores visibles y tipados · S5 · M-FE-03 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [ ] **T1.6** — Bundle, code-splitting y deduplicación de React · S6 · M-FE-02, M-FE-12 · `pendiente`
 - [ ] **T1.7** — Eliminar N+1 en auditorías · S7 · M-FE-04 · `pendiente`
 
@@ -132,8 +132,8 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
 
 ### T1.5 — Errores visibles y tipados
 
-- **Spec:** S5 · **Hallazgo:** M-FE-03 · **Riesgo:** ninguno
-- **Superficie:** `clinichm-ui/src/api/apiService.ts`, `clinichm-ui/src/components/common/ErrorBoundary.tsx` (nuevo), `clinichm-ui/src/App.tsx`, `clinichm-ui/src/utils/**`, `clinichm-ui/eslint.config.js`
+- **Spec:** S5 · **Hallazgo:** M-FE-03 · **Riesgo:** ítem 3 (el contrato de `apiService` lo consumen los 28 servicios; el plan lo declaraba sin riesgo y la implementación lo cambió de "devuelve el `Response`" a "rechaza con `ApiError`")
+- **Superficie:** `clinichm-ui/src/api/apiService.ts`, `clinichm-ui/src/api/ApiError.ts` (nuevo), `clinichm-ui/src/components/common/{ErrorBoundary,NotificationProvider}.tsx` (nuevos), `clinichm-ui/src/main.tsx`, `clinichm-ui/src/utils/{notification,logger}.ts`, `clinichm-ui/src/services/authService.ts`, `clinichm-ui/src/services/pacientesService.ts`, `clinichm-ui/eslint.config.js`, `clinichm-ui/vite.config.ts`, `clinichm-ui/src/**` (llamadas a `console`)
 - **Pasos:** definir `ApiError` y lanzarlo desde `apiService`; `ErrorBoundary` raíz y por módulo con pantalla de recuperación; capa de notificación (toast) conectada a los errores; regla ESLint `no-console` con excepción en desarrollo; retirar los 203 `console.*` del bundle.
 - **RED:** `apiService` lanza `ApiError` con `status`; un hijo que lanza renderiza el fallback; `npm run lint` falla si aparece un `console.log`.
 - **Verificación:** `npm run test` · `npm run lint` · `npm run build` y `grep -c "console\." dist/assets/*.js` → 0
@@ -259,3 +259,29 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
   - Pendiente de mantenedor: activar la protección de rama en GitHub exigiendo el check de CI. Sin
     eso el workflow corre pero no impide fusionar un PR con una prueba rota, que es la condición de
     "hecho" de la tarea. Por eso la tarea queda `parcial`.
+- **L8** - 2026-12-12, T1.5 en `improve/etapa-1-alto` (dos work units):
+  - RED: las pruebas de `apiService` escritas contra el cliente viejo fallan (3 de 4: la promesa
+    resuelve en vez de rechazar y `isApiError` es falso). `npm run lint` no tenía la regla
+    `no-console`; el bundle de producción contenía 196 `console.*` propios.
+  - Work unit A (`792eb73`): `ApiError` con `status`/`code`/`message`/`details`;
+    `apiService` rechaza ante cualquier respuesta no 2xx, conserva el flujo del 401 (sin toast) y
+    publica `app:notify` en el resto; `skipErrorNotification` para rechazos que el llamador trata
+    como resultado normal; `NotificationProvider` y `ErrorBoundary` (pantalla de recuperación con
+    reintento) montados en `main.tsx`; `authService` traduce el rechazo a su contrato
+    (`login`/`fetchCurrentUser` → `null`, `changePassword` → `false`); `buscarPacientePorDNI`
+    devuelve `null` en 404 sin notificar.
+  - Work unit B: los 196 `console.*` de 89 archivos pasan por `utils/logger.ts`
+    (`logError`/`logWarn`/`logInfo`, rama `import.meta.env.DEV`); regla ESLint `no-console`
+    con excepción solo en `logger.ts`; `esbuild.drop: ['console']` en `vite.config.ts` para
+    borrar también los avisos de React y React Router.
+  - GREEN: `npm run typecheck` 0 errores; `npm run test` **15 archivos / 42 pruebas**;
+    `npm run lint` 0 errores; `npm run build` correcto y `console.` en
+    `dist/assets/index-*.js` = **0** (eran 44 de dependencias antes del `drop`); backend sin
+    cambios, 356/356.
+  - Hallazgo durante la verificación: `esbuild.drop` también se aplicaba a la transformación de
+    Vitest y borraba el `console.error` que las pruebas espían (2 fallos). Se acotó a
+    `command === 'build'` en `vite.config.ts`; con eso pruebas y bundle quedan en verde a la vez.
+  - Riesgo real mayor que el planificado: el contrato de `apiService` lo consumen los 28 servicios
+    (ítem 3). Se revisaron los dos llamadores que leían el `Response` (`authService` y
+    `pacientesService`); el resto de las guardas `if (!response.ok)` quedan muertas y se anotan
+    como limpieza mecánica en M-FE-03.

@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { Usuario } from '../models/Usuario';
 import { apiService } from '../api/apiService';
@@ -25,7 +26,7 @@ export const ListaUsuarios = async (): Promise<Usuario[]> => {
       sucursalID: usuario.sucursalID, // Asegurarse de mapear sucursalID correctamente
     }));
   } catch (error) {
-    console.error('Error al obtener los usuarios:', error);
+    logError('Error al obtener los usuarios:', error);
     throw error;
   }
 };
@@ -44,7 +45,7 @@ export const crearUsuario = async (usuario: Partial<Usuario>): Promise<void> => 
       throw new Error('Error al crear el usuario');
     }
   } catch (error) {
-    console.error('Error al crear el usuario:', error);
+    logError('Error al crear el usuario:', error);
     throw error;
   }
 };
@@ -63,7 +64,7 @@ export const actualizarUsuario = async (id: number, usuario: Partial<Usuario>): 
       throw new Error('Error al actualizar el usuario');
     }
   } catch (error) {
-    console.error('Error al actualizar el usuario:', error);
+    logError('Error al actualizar el usuario:', error);
     throw error;
   }
 };
@@ -83,7 +84,7 @@ export const buscarUsuario = async (id: number): Promise<Usuario> => {
     return usuario; // Retornar el usuario encontrado
 
   } catch (error) {
-    console.error('Error al actualizar el usuario:', error);
+    logError('Error al actualizar el usuario:', error);
     throw error;
   }
 };

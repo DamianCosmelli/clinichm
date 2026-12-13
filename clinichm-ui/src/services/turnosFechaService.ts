@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { TurnoCalendar } from '../models/TurnoCalendar';
 import { apiService } from '../api/apiService';
@@ -23,7 +24,7 @@ export const ListaTurnoFecha = async (start: Date, end: Date) => {
     return data;
     
   } catch (error) {
-    console.error('Error al obtener los estados de turno:', error);
+    logError('Error al obtener los estados de turno:', error);
     throw error;
   }
 };

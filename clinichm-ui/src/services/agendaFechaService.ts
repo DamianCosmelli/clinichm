@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { AgendaCalendar } from '../models/AgendaCalendar';
 import { apiService } from '../api/apiService';
@@ -23,7 +24,7 @@ export const ListaAgendaFecha = async (start: Date, end: Date) => {
     return data;
     
   } catch (error) {
-    console.error('Error al obtener la agenda:', error);
+    logError('Error al obtener la agenda:', error);
     throw error;
   }
 };

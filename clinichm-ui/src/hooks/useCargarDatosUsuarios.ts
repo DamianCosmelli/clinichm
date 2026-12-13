@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { useState, useEffect } from 'react';
 import { ListaUsuarios } from '../services/usuariosService';
 import { ListaSucursales } from '../services/sucursalesService';
@@ -25,7 +26,7 @@ const useCargarDatosUsuarios = () => {
         setSucursales(sucursalesData);
         setRoles(rolesData);
       } catch (error) {
-        console.error('Error al cargar los datos:', error);
+        logError('Error al cargar los datos:', error);
       }
     };
 
@@ -47,7 +48,7 @@ const useCargarDatosUsuarios = () => {
         }
         setSesiones(sesionesPorUsuario);
       } catch (error) {
-        console.error('Error al obtener las sesiones:', error);
+        logError('Error al obtener las sesiones:', error);
       }
     };
 

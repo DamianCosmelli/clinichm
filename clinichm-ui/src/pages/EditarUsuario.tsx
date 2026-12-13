@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import FormularioNuevoUsuario from '../components/Usuarios/FormularioNuevoUsuario';
@@ -39,7 +40,7 @@ useEffect(() => {
           });
         }
       } catch (error) {
-        console.error('Error al cargar los datos del usuario:', error);
+        logError('Error al cargar los datos del usuario:', error);
       }
     };
 
@@ -63,7 +64,7 @@ useEffect(() => {
         navigate(`/perfil-usuario/${id}`); // Redirigir al perfil del usuario
       }, 3000); // Redirigir después de 3 segundos
     } catch (error) {
-      console.error('Error al actualizar el usuario:', error);
+      logError('Error al actualizar el usuario:', error);
       setMensajeExito('Error al actualizar el usuario'); // Mostrar mensaje de error
     }
   };

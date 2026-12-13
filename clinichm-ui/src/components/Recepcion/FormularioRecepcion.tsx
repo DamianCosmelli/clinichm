@@ -1,3 +1,4 @@
+import { logError, logInfo } from '../../utils/logger';
 import React, { useState, useEffect, useContext } from 'react';
 import { ListaSucursales } from '../../services/sucursalesService';
 import { ListaTratamientos } from '../../services/tratamientosService';
@@ -62,7 +63,7 @@ const FormularioRecepcion: React.FC<FormularioRecepcionProps> = ({ setMensajeExi
         setValue("fecha", currentDate);
         setValue("horaLlegada", currentTime);
       } catch (error) {
-        console.error('Error al cargar datos:', error);
+        logError('Error al cargar datos:', error);
       }
     };
 
@@ -78,7 +79,7 @@ const FormularioRecepcion: React.FC<FormularioRecepcionProps> = ({ setMensajeExi
       const data = await medicosDisponiblesAgenda(fecha, hora, sede);
       return Array.isArray(data) ? data.map((item) => item.medicoId) : [];
     } catch (error) {
-      console.error("Error al cargar los médicos disponibles:", error);
+      logError("Error al cargar los médicos disponibles:", error);
       return [];
     }
   };
@@ -144,7 +145,7 @@ const FormularioRecepcion: React.FC<FormularioRecepcionProps> = ({ setMensajeExi
           setValue("metodoCaptacion", "");
         }
       } catch (error) {
-        console.error('Error al buscar paciente por DNI:', error);
+        logError('Error al buscar paciente por DNI:', error);
       }
     } else {
       //setPaciente(null);
@@ -216,7 +217,7 @@ const FormularioRecepcion: React.FC<FormularioRecepcionProps> = ({ setMensajeExi
         esRetoque: data.motivo === "Retoque", // Configurar esRetoque según el motivo
         motivoConsulta: data.motivo || "",
       };
-      console.log("Datos de recepción:", recepcionData); // Log para verificar los datos antes de enviar
+      logInfo("Datos de recepción:", recepcionData); // Log para verificar los datos antes de enviar
       await crearRecepcionPaciente(recepcionData);
 
       setTimeout(() => setMensajeExito(null), 3000);
@@ -224,7 +225,7 @@ const FormularioRecepcion: React.FC<FormularioRecepcionProps> = ({ setMensajeExi
       reset(); 
     } catch (error) {
       //setMensajeExito("ERROR");
-      console.error("Error al registrar atención:", error);
+      logError("Error al registrar atención:", error);
     }
   };
 

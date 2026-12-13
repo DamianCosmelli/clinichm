@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { Paciente } from '../models/Paciente';
 import { apiService } from '../api/apiService';
@@ -34,7 +35,7 @@ export const crearPacienteNuevoTurno = async (pacienteData: Paciente) => {
     const data: Paciente = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al crear paciente:', error);
+    logError('Error al crear paciente:', error);
     throw error;
   }
 };
@@ -80,7 +81,7 @@ export const actualizarPaciente = async (id: number, pacienteData: Paciente) => 
     const data: Paciente = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al actualizar paciente:', error);
+    logError('Error al actualizar paciente:', error);
     throw error;
   }
 };
@@ -99,7 +100,7 @@ export const obtenerPacientes = async (): Promise<Paciente[]> => {
     }
     return data;
   } catch (error) {
-    console.error('Error al obtener pacientes:', error);
+    logError('Error al obtener pacientes:', error);
     throw error;
   }
 };
@@ -120,7 +121,7 @@ export const obtenerPacientebyId = async (id: number) => {
     const data: Paciente = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al obtener paciente:', error);
+    logError('Error al obtener paciente:', error);
     throw error;
   }
 };
@@ -142,7 +143,7 @@ export const obtenerPacientesSoloConsulto = async (): Promise<Paciente[]> => {
     const data: Paciente[] = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al obtener pacientes solo consulto:', error);
+    logError('Error al obtener pacientes solo consulto:', error);
     throw error;
   }
 };
@@ -164,7 +165,7 @@ export const obtenerPacientesSinVisitaEnUltimosMeses = async (meses: number): Pr
     const data: Paciente[] = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al obtener pacientes sin visita en los últimos meses:', error);
+    logError('Error al obtener pacientes sin visita en los últimos meses:', error);
     throw error;
   }
 };

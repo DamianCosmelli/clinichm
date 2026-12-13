@@ -1,3 +1,4 @@
+import { logError } from '../../../utils/logger';
 import React, { useState, useEffect } from 'react';
 import TableListados from '../../../components/common/TableListados'; // Componente de tabla
 import { obtenerPacientesSoloConsulto } from '../../../services/pacientesService'; // Método para obtener pacientes
@@ -31,7 +32,7 @@ const SoloConsulto: React.FC = () => {
         setPacientes(data);
         setRows(datos);
       } catch (error) {
-        console.error('Error al cargar pacientes:', error);
+        logError('Error al cargar pacientes:', error);
       } finally {
         setLoading(false);
       }

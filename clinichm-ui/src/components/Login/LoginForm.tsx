@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import React, { useState, useContext } from 'react';
 import BotonConIcono from '../common/BotonConIcono';
 // Importa los iconos de ojo
@@ -21,7 +22,7 @@ const LoginForm: React.FC = () => {
 
     if (!ok) {
       setFailLogin(true);
-      console.error('Credenciales incorrectas');
+      logError('Credenciales incorrectas');
     }
   };
 

@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import { EventoCalendar } from "../../models/EventoCalendar";
 import iconoTelefono from "../../assets/iconoTelefono.svg";
 import iconoMail from "../../assets/iconoMail.svg";
@@ -152,7 +153,7 @@ const TurnoCard: React.FC<TurnoCardProps> = ({ turno, onClose }) => {
         const estadosTurno = await ListaEstadosTurno(); // Usar el tipo definido
         setEstados(estadosTurno);
       } catch (error) {
-        console.error("Error al cargar los datos:", error);
+        logError("Error al cargar los datos:", error);
       }
     };
     cargarDatos();
@@ -189,7 +190,7 @@ const TurnoCard: React.FC<TurnoCardProps> = ({ turno, onClose }) => {
       onClose();
       navigate(0); // Recargar la página
     } else {
-      console.error("No se pudo cambiar el estado");
+      logError("No se pudo cambiar el estado");
     }
   };
 
@@ -206,7 +207,7 @@ const TurnoCard: React.FC<TurnoCardProps> = ({ turno, onClose }) => {
       //onClose();
       navigate(0); // Recargar la página
     } else {
-      console.error("No se pudo cambiar el estado");
+      logError("No se pudo cambiar el estado");
     }
   };
 
