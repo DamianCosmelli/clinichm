@@ -22,13 +22,13 @@ ambos módulos, y estabilizar el frontend (errores visibles, bundle razonable, s
 
 - [x] `dotnet test clinichm-api.sln` → **0 fallos** (incluye corregir las 5 pruebas rojas de la línea base).
 - [x] `dotnet publish` no incluye `xunit`, `Moq` ni `Microsoft.NET.Test.Sdk` en `deps.json`.
-- [x] `npm run test` → verde (15 archivos / 42 pruebas). No se acordó un umbral numérico de cobertura, así que el criterio se cumple como "suite en verde"; la cobertura medida no está configurada.
+- [x] `npm run test` → verde (18 archivos / 50 pruebas). No se acordó un umbral numérico de cobertura, así que el criterio se cumple como "suite en verde"; la cobertura medida no está configurada.
 - [x] `npm run typecheck` (antes `npx tsc -b`) y `npm run lint` → sin errores.
 - [x] `npm ls react` → **una sola** versión de React (19.1.0).
 - [x] `npm run build` → entrada de ≈147 kB gzip (47 chunks); gráficos y calendario diferidos.
 - [x] `.github/workflows/ci.yml` ejecuta build, test, lint, typecheck y build de ambos módulos en cada PR. Ejecuta; para **bloquear** el merge falta la protección de rama en GitHub (acción de mantenedor).
 - [x] Ningún `console.log/error/warn` en el bundle de producción (`0` ocurrencias de `console.` en `dist/assets/index-*.js`).
-- [ ] La pantalla de Usuarios emite **una** petición de auditorías, no una por usuario.
+- [x] La pantalla de Usuarios emite **una** petición de auditorías, no una por usuario.
 
 ---
 
@@ -92,7 +92,7 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
 - [~] **T1.4** — Cobertura de frontend y CI · S4 · M-FE-01 · `parcial` (2026-12-12, `improve/etapa-1-alto`): CI y cobertura listos; falta que un mantenedor active la protección de rama para que el check bloquee el merge
 - [x] **T1.5** — Errores visibles y tipados · S5 · M-FE-03 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [x] **T1.6** — Bundle, code-splitting y deduplicación de React · S6 · M-FE-02, M-FE-12 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
-- [ ] **T1.7** — Eliminar N+1 en auditorías · S7 · M-FE-04 · `pendiente`
+- [x] **T1.7** - Eliminar N+1 en auditorías · S7 · M-FE-04 · `hecho` (2026-12-14, `improve/etapa-1-alto`)
 
 ### T1.1 — `NullReferenceException` y `sync-over-async`
 
@@ -150,11 +150,11 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
 
 ### T1.7 — Eliminar N+1 en auditorías
 
-- **Spec:** S7 · **Hallazgo:** M-FE-04 · **Riesgo:** ninguno
-- **Superficie:** `clinichm-ui/src/hooks/useCargarDatosUsuarios.ts`, `clinichm-ui/src/services/usuariosService.ts`, `clinichm-api/Controllers/UsuarioAuditController.cs`, `clinichm-api/Services/Implements/UsuarioAuditService.cs`, `clinichm-api/Repositories/**`
-- **Pasos:** agregar `GET api/UsuarioAudit?desde=&hasta=` que devuelva todas las auditorías en una llamada; consumirlo desde el hook; mientras el endpoint no exista, `Promise.all` en lugar de `for await` y caché por montaje.
+- **Spec:** S7 · **Hallazgo:** M-FE-04 · **Riesgo:** ítem 3 (se agregó una ruta pública nueva al contrato del API, y un cambio de forma en la respuesta afectaría a la pantalla de Usuarios)
+- **Superficie:** `clinichm-ui/src/hooks/useCargarDatosUsuarios.ts`, `clinichm-ui/src/services/usuarioAuditService.ts`, `clinichm-api/Controllers/UsuarioAuditController.cs`, `clinichm-api/Services/IUsuarioAuditService.cs`, `clinichm-api/Services/Implements/UsuarioAuditServices.cs`, `clinichm-api/Repositories/IUsuarioAuditRepository.cs`, `clinichm-api/Repositories/UsuarioAuditRepository.cs`, `clinichm-api.Tests/**`, `clinichm-ui/src/**/*.test.tsx`
+- **Pasos:** agregar `GET api/UsuarioAudit/sessions?userIds=1&userIds=2` que devuelva la última sesión de cada usuario en una llamada (`GROUP BY UsuarioId` + `MAX(Id)`); consumirlo desde el hook; mantener `GET api/UsuarioAudit/{id}` para el perfil.
 - **RED:** hook con 50 usuarios mockeados emite una sola petición (contador de `fetch`).
-- **Verificación:** `npm run test` · `dotnet test Tests/Tests.csproj`
+- **Verificación:** `npm run test` · `npm run typecheck` · `npm run lint` · `dotnet build clinichm-api.sln -warnaserror` · `dotnet test clinichm-api.sln`
 - **Hecho cuando:** el número de peticiones no depende de la cantidad de usuarios.
 
 ---
@@ -309,3 +309,27 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
     directorio del proceso en vez del `clinichm-ui` y creó un `C:\ProjectDevs\clinichm\package.json`
     vacío que rompía la carga de `vite.config.ts`. Se borró (nunca estuvo versionado) y el build
     volvió a verde; el resto del árbol quedó intacto.
+
+- **L10** — 2026-12-14, T1.7 en `improve/etapa-1-alto`:
+  - RED frontend: `usuarioAuditService.test.ts` pedía `ObtenerSesionesPorLote` (inexistente) y
+    `useCargarDatosUsuarios.test.tsx` (50 usuarios) fallaba con el mock del módulo; 3 pruebas rojas.
+    RED backend: `dotnet build` con `CS1061` por los métodos nuevos del servicio y del controlador.
+  - Decisión: `GET /api/UsuarioAudit/sessions` devuelve la **última** sesión de cada usuario, que es
+    lo que la tabla de Usuarios muestra (fecha de la última sesión y filtro por estado). El historial
+    de cinco sesiones sigue en `GET /api/UsuarioAudit/{id}` para el perfil. Se evita traer toda la
+    tabla de auditorías o inventar un rango de fechas: el filtro es por ids y el agrupado ocurre en
+    la base (`GROUP BY UsuarioId` + `MAX(Id)`), en dos consultas por petición.
+  - Aprendizaje: `?userIds=1,2,3` **no** enlaza a `int[]` en ASP.NET Core 8 (responde 400 "The value
+    '1,2,3' is not valid"); la query reiterada `userIds=1&userIds=2` sí enlaza y es la que arma el
+    cliente. Queda cubierto por la prueba de integración.
+  - Incidente en la prueba: el login escribe su propia auditoría, así que los ids explícitos del
+    seed chocaban con la generación del proveedor InMemory (`An item with the same key has already
+    been added. Key: 1`). El seed usa usuarios 101–103 sin ids explícitos y la prueba lee el `MAX(Id)`
+    esperado de la base.
+  - GREEN: backend **365/365** (antes 356; +3 servicio, +3 controlador, +3 integración) con
+    `dotnet build -warnaserror` en 0; frontend **18 archivos / 50 pruebas** (antes 16/46),
+    `npm run typecheck` y `npm run lint` en 0, `npm run build` OK.
+  - Native review: el runtime sigue sin ser elegible para review con recibo inmutable
+    (`gentle-ai review assess` → `risk: high`, reason `unassessable`), así que no se inició review
+    de T1.7. Desactivar RDD (`gentle-ai review mode disable --scope clone`) es decisión del
+    mantenedor; se deja registrado para no simular una revisión que no ocurrió.

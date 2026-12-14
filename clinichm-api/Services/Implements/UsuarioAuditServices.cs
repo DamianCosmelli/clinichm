@@ -190,6 +190,46 @@ namespace clinichm_api.Services
         }
 
         /*
+        * Ultima sesion de cada usuario del lote, en una sola llamada al repositorio.
+        * Descarta ids repetidos o invalidos para no inflar la consulta.
+        */
+        public async Task<List<UsuarioAuditRespDTO>> GetLatestSessionsByUserIdsAsync(IReadOnlyCollection<int> usuarioIds)
+        {
+            try
+            {
+                var ids = usuarioIds
+                .Where(id => id > 0)
+                .Distinct()
+                .ToList();
+
+                if (ids.Count == 0)
+                {
+                    return new List<UsuarioAuditRespDTO>();
+                }
+
+                return (await _repository.GetLatestSessionByUserIdsAsync(ids))
+                .Select(s => new UsuarioAuditRespDTO
+                {
+                    Id = s.Id,
+                    UsuarioId = s.UsuarioId,
+                    LoginTime = s.LoginTime,
+                    LogoutTime = s.LogoutTime,
+                    Ip = s.Ip,
+                    Navegador = s.Navegador
+
+                }).ToList();
+            }
+            catch (DbUpdateException dbEx)
+            {
+                throw new Exception("Error en la base de datos", dbEx);
+            }
+            catch (Exception ex)
+            {
+                throw new Exception("Error al obtener las sesiones de los usuarios", ex);
+            }
+        }
+
+        /*
         * Metodos de identificadion interna de IP y Navegador
         */
         private string GetClientIp(HttpContext httpContext)

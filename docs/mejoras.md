@@ -448,13 +448,25 @@ posterior; no cambian el comportamiento.
 
 ## M-FE-04 — N+1 en la carga de auditorías de usuarios
 
-**Evidencia**
+**Estado:** `hecho` (T1.7, 2026-12-14) — `GET /api/UsuarioAudit/sessions?userIds=...` devuelve la
+última sesión de cada usuario en una sola petición (`GROUP BY UsuarioId` + `MAX(Id)` en la base) y
+`useCargarDatosUsuarios` la consume una vez, con cualquier cantidad de usuarios. El perfil conserva
+su historial de cinco sesiones vía `GET /api/UsuarioAudit/{id}`.
+
+**Evidencia** (antes)
 - `src/hooks/useCargarDatosUsuarios.ts:39-40`:
   ```ts
   for (const usuario of usuarios) {
     const auditorias = await ObtenerUsuarioAudit(usuario.id);
   ```
   Serie de peticiones HTTP, una por usuario, sin paralelismo ni caché.
+
+**Evidencia** (después)
+- Una sola llamada a `ObtenerSesionesPorLote(usuarios.map(u => u.id))`; la prueba con 50 usuarios
+  cuenta **una** petición.
+- `services/usuarioAuditService.test.ts` y `hooks/useCargarDatosUsuarios.test.tsx` cubren el lote y
+  el camino de error; `UsuarioAuditBatchEndpointTests` cubre ruta, binding, `401` y `400`.
+- Límite de 200 ids por petición; backend 365/365 pruebas.
 
 **Impacto**
 Con 50 usuarios son 50 round-trips secuenciales al abrir la pantalla de Usuarios; el tiempo crece

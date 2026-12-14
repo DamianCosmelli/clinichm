@@ -218,6 +218,23 @@ vuelve a lanzar. Excepciones al patrón: `login` devuelve `null` si la API recha
 devuelve `boolean`, `buscarPacientePorDNI` devuelve `null` ante un 404 sin mostrar notificación,
 `eliminarService` centraliza borrados.
 
+### Carga por lote de auditorías
+
+La pantalla de Usuarios necesitaba la última sesión de cada usuario. Antes hacía una petición por
+usuario (`for await` sobre `ObtenerUsuarioAudit`), así que el tiempo crecía con la plantilla
+(M-FE-04). Ahora:
+
+- `GET /api/UsuarioAudit/sessions?userIds=1&userIds=2&...` devuelve la sesión más reciente de cada
+  usuario en una sola llamada (`UsuarioAuditRespDTO`, con `Sesion` calculada en el servidor). Acepta
+  hasta `UsuarioAuditController.MaxUsersPerRequest = 200` ids por petición; sin ids responde `400`.
+- `ObtenerSesionesPorLote` (`services/usuarioAuditService.ts`) arma la query reiterando `userIds` y
+  `useCargarDatosUsuarios` la consume una sola vez, con la cantidad de usuarios que sea.
+- `ObtenerUsuarioAudit` (`/api/UsuarioAudit/{id}`) sigue entregando el historial de hasta cinco
+  sesiones que usa el perfil del usuario.
+
+El endpoint por lote agrupa en la base (`GROUP BY UsuarioId` sobre el `MAX(Id)`) y trae solo esas
+filas, así que tampoco hace una consulta por usuario.
+
 ### Errores y notificaciones
 
 - `utils/notification.ts` publica `app:notify` sobre `window`; así la capa de datos no importa
@@ -297,7 +314,7 @@ dist/assets/index-*.css               80,13 kB │ gzip:  15,11 kB
 | Type-check | `npm run typecheck` | **OK**, sin errores |
 | Lint | `npm run lint` | **OK**, sin errores ni warnings |
 | Build producción | `npm run build` | **OK** · 47 chunks · entrada ≈ 147 kB gzip · 0 llamadas a `console` |
-| Pruebas | `npm run test` | **OK** · 16 archivos / 46 pruebas (Vitest + Testing Library) |
+| Pruebas | `npm run test` | **OK** · 18 archivos / 50 pruebas (Vitest + Testing Library) |
 | React único | `npm ls react` | **OK** · 19.1.0 en todo el árbol |
 
 ---

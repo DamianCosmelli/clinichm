@@ -132,4 +132,66 @@ public class UsuarioAuditServicesTests
         Assert.Null(deletedTurno);
     }
 
+    [Fact]
+    public async Task GetLatestSessionsByUserIdsAsync_ReturnsOnlyTheNewestSessionPerUser()
+    {
+        using var context = CreateNewContext();
+        var service = new UsuarioAuditServices(new UsuarioAuditRepository(context));
+
+        context.UsuarioAudit.AddRange(
+            new UsuarioAudit{Id=1, LoginTime=DateTime.UtcNow.AddDays(-2), LogoutTime=DateTime.UtcNow.AddDays(-2), Ip="10.0.0.1", Navegador="FireFox", UsuarioId=1},
+            new UsuarioAudit{Id=2, LoginTime=DateTime.UtcNow.AddDays(-1), LogoutTime=DateTime.UtcNow.AddDays(-1), Ip="10.0.0.2", Navegador="FireFox", UsuarioId=2},
+            new UsuarioAudit{Id=3, LoginTime=DateTime.UtcNow.AddDays(-3), LogoutTime=DateTime.UtcNow.AddDays(-3), Ip="10.0.0.3", Navegador="FireFox", UsuarioId=3},
+            new UsuarioAudit{Id=4, LoginTime=DateTime.UtcNow.AddDays(-2), LogoutTime=DateTime.UtcNow.AddDays(-2), Ip="10.0.0.3", Navegador="FireFox", UsuarioId=3},
+            new UsuarioAudit{Id=5, LoginTime=DateTime.UtcNow, LogoutTime=null, Ip="10.0.0.3", Navegador="FireFox", UsuarioId=3}
+        );
+        await context.SaveChangesAsync();
+
+        // Act
+        var result = await service.GetLatestSessionsByUserIdsAsync(new[] { 1, 2, 3 });
+
+        // Assert
+        Assert.Equal(3, result.Count);
+        Assert.Equal(1, result.Single(sesion => sesion.UsuarioId == 1).Id);
+        Assert.Equal(2, result.Single(sesion => sesion.UsuarioId == 2).Id);
+        var ultimaDelUsuario3 = result.Single(sesion => sesion.UsuarioId == 3);
+        Assert.Equal(5, ultimaDelUsuario3.Id);
+        Assert.Equal("Activa", ultimaDelUsuario3.Sesion);
+    }
+
+    [Fact]
+    public async Task GetLatestSessionsByUserIdsAsync_IgnoresUnknownAndRepeatedIds()
+    {
+        using var context = CreateNewContext();
+        var service = new UsuarioAuditServices(new UsuarioAuditRepository(context));
+
+        context.UsuarioAudit.Add(
+            new UsuarioAudit{Id=1, LoginTime=DateTime.UtcNow, Ip="10.0.0.1", Navegador="FireFox", UsuarioId=1});
+        await context.SaveChangesAsync();
+
+        // Act
+        var result = await service.GetLatestSessionsByUserIdsAsync(new[] { 1, 1, 99 });
+
+        // Assert
+        Assert.Single(result);
+        Assert.Equal(1, result[0].UsuarioId);
+    }
+
+    [Fact]
+    public async Task GetLatestSessionsByUserIdsAsync_WithoutIds_ReturnsEmptyList()
+    {
+        using var context = CreateNewContext();
+        var service = new UsuarioAuditServices(new UsuarioAuditRepository(context));
+
+        context.UsuarioAudit.Add(
+            new UsuarioAudit{Id=1, LoginTime=DateTime.UtcNow, Ip="10.0.0.1", Navegador="FireFox", UsuarioId=1});
+        await context.SaveChangesAsync();
+
+        // Act
+        var result = await service.GetLatestSessionsByUserIdsAsync(Array.Empty<int>());
+
+        // Assert
+        Assert.Empty(result);
+    }
+
 }

@@ -209,7 +209,7 @@ Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
 | Tipos | `npm run typecheck` | Correcto |
 | Lint | `npm run lint` | Correcto |
 | Build | `npm run build` | Correcto - 47 chunks, 147 kB gzip iniciales (React + router + layout); gráficos y calendario en chunks aparte, sin llamadas a `console` |
-| Pruebas | `npm run test` | 16 archivos / 46 pruebas en verde (Vitest + jsdom + Testing Library) |
+| Pruebas | `npm run test` | 18 archivos / 50 pruebas en verde (Vitest + jsdom + Testing Library) |
 | CI | `.github/workflows/ci.yml` | lint + typecheck + test + build del frontend y build + test del backend en cada PR |
 
 ---
@@ -221,7 +221,6 @@ El detalle y el plan de cada una están en [`docs/mejoras.md`](../docs/mejoras.m
 
 - Las dependencias de gráficos (ApexCharts y Chart.js) pesan 210 kB gzip y solo se descargan al
   abrir caja o reportes; el calendario agrega 73 kB gzip al entrar a turnos, agenda o recepción.
-- La carga de auditorías de usuarios hace una petición por usuario (N+1).
 
 Garantías vigentes:
 
