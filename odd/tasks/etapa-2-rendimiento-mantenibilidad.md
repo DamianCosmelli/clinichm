@@ -24,8 +24,8 @@ backend y frontend.
 ## Criterio de salida
 
 - [ ] Los listados grandes aceptan `page`/`pageSize` y devuelven `{ items, total }`.
-- [ ] No queda ningún `.Result` ni `.Wait()` en el código de producción.
-- [ ] Una respuesta 500 no incluye `ex.Message` ni `InnerException`; incluye un `traceId`.
+- [x] No queda ningún `.Result` ni `.Wait()` en el código de producción.
+- [x] Una respuesta 500 no incluye `ex.Message` ni `InnerException`; incluye un `traceId`.
 - [x] `POST /api/auth/login` responde 429 al superar el límite de intentos.
 - [ ] CORS no usa `*` en ningún entorno; si la UI y el API comparten origen, el middleware se elimina.
 - [ ] `GET /api/health` devuelve un objeto JSON, no un string serializado.
@@ -101,7 +101,7 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
 
 - [ ] **T2.1** — Paginación y proyección de listados · S1 · M-BE-10 · `pendiente`
 - [ ] **T2.2** — Unidad de trabajo y transacciones · S2 · M-BE-11 · `pendiente`
-- [x] **T2.3** — Errores 500 sin detalle interno · S3 · M-BE-12 · `hecho` (2026-12-14, `improve/etapa-2-medio`)
+- [x] **T2.3** - Errores 500 sin detalle interno · S3 · M-BE-12 · `hecho` (`9338a75`, 2026-12-14)
 - [x] **T2.4** — Rate limiting en login · S4 · M-BE-13 · `hecho` (cerrado en T0.8; el pendiente opcional es el bloqueo persistente `423`)
 - [ ] **T2.5** — CORS acotado o eliminado · S5 · M-BE-14 · `pendiente` (producción ya lista orígenes explícitos; falta retirar el `*` de desarrollo)
 - [ ] **T2.6** — Health check y Swagger coherentes · S6 · M-BE-17, M-BE-18 · `pendiente`
@@ -266,3 +266,6 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
     `unassessable`), así que el lote se cerró con el verificador independiente del riesgo ítem 2 y
     sin recibo. Desactivar RDD (`gentle-ai review mode disable --scope clone`) sigue siendo decisión
     del mantenedor.
+  - El lote quedó en **`9338a75`**. La matriz y el criterio de salida de la etapa reflejan el estado
+    real: el `.Result`/`.Wait()` que el criterio prohíbe ya no existe en producción (los cuatro
+    aciertos del grep son `executedContext.Result` de MVC, no llamadas bloqueantes).
