@@ -294,6 +294,14 @@ Variables de entorno relevantes: `ASPNETCORE_ENVIRONMENT`, `TZ`.
   `UpdateAsync`, `DeleteAsync`; **cada operación llama a `SaveChangesAsync`** (no hay unidad de trabajo).
 - **DTOs**: un archivo por entidad, con variantes (`XDTO`, `XResponseDTO`, `XFullDTO`).
 - **Filtros**: `NotFoundResultFilter` y `BadRequestResultFilter` (normalizan cuerpo de error).
+- **Errores**: `ExceptionMiddleware` responde `{ code, message, traceId }` a toda excepción no
+  controlada (`INTERNAL_ERROR` en 500, `UNAUTHORIZED` en 401). El mensaje de la excepción **no** sale
+  al cliente: queda en Serilog con el mismo `traceId`, que es `HttpContext.TraceIdentifier`. Los
+  filtros mantienen `{ message, details }` en 400 y 404.
+- **Importación masiva**: cuando una fila no se puede guardar, `ExcelServices` devuelve
+  `{ objeto, error }` con un motivo estable ("duplicado o referencia inexistente"); el mensaje del
+  proveedor queda en el log. `POST /api/import/import/{modelo}` responde `200` con el resumen y sigue
+  siendo el único endpoint que devuelve las filas rechazadas.
 - **Logging**: Serilog a consola + `logs/log-.log` diario, retención 5 archivos / 10 MB.
 - **Zona horaria**: se obtiene `America/Argentina/Buenos_Aires` al arrancar y se limpia la caché
   de zonas horarias (efecto global en el proceso).
@@ -313,7 +321,7 @@ dotnet build clinichm-api.sln
 
 ```
 dotnet test clinichm-api.sln
-→ Total: 356 · Superadas: 356 · Con error: 0
+→ Total: 370 · Superadas: 370 · Con error: 0
 ```
 
 Los 5 fallos registrados en la auditoría original ya tienen causa corregida:

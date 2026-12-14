@@ -7,7 +7,7 @@
 | Severidad | Medio |
 | Documentos fuente | [`docs/mejoras.md`](../../docs/mejoras.md) · [`ADR-001`](../../docs/adr/ADR-001-autenticacion-y-autorizacion.md) |
 | Depende de | Etapas 0 y 1 |
-| Estado | `planificado` |
+| Estado | `en curso` |
 
 ---
 
@@ -26,7 +26,7 @@ backend y frontend.
 - [ ] Los listados grandes aceptan `page`/`pageSize` y devuelven `{ items, total }`.
 - [ ] No queda ningún `.Result` ni `.Wait()` en el código de producción.
 - [ ] Una respuesta 500 no incluye `ex.Message` ni `InnerException`; incluye un `traceId`.
-- [ ] `POST /api/auth/login` responde 429 al superar el límite de intentos.
+- [x] `POST /api/auth/login` responde 429 al superar el límite de intentos.
 - [ ] CORS no usa `*` en ningún entorno; si la UI y el API comparten origen, el middleware se elimina.
 - [ ] `GET /api/health` devuelve un objeto JSON, no un string serializado.
 - [ ] Swagger permite iniciar sesión y probar un endpoint protegido.
@@ -101,9 +101,9 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
 
 - [ ] **T2.1** — Paginación y proyección de listados · S1 · M-BE-10 · `pendiente`
 - [ ] **T2.2** — Unidad de trabajo y transacciones · S2 · M-BE-11 · `pendiente`
-- [ ] **T2.3** — Errores 500 sin detalle interno · S3 · M-BE-12 · `pendiente`
-- [ ] **T2.4** — Rate limiting en login · S4 · M-BE-13 · `pendiente`
-- [ ] **T2.5** — CORS acotado o eliminado · S5 · M-BE-14 · `pendiente`
+- [x] **T2.3** — Errores 500 sin detalle interno · S3 · M-BE-12 · `hecho` (2026-12-14, `improve/etapa-2-medio`)
+- [x] **T2.4** — Rate limiting en login · S4 · M-BE-13 · `hecho` (cerrado en T0.8; el pendiente opcional es el bloqueo persistente `423`)
+- [ ] **T2.5** — CORS acotado o eliminado · S5 · M-BE-14 · `pendiente` (producción ya lista orígenes explícitos; falta retirar el `*` de desarrollo)
 - [ ] **T2.6** — Health check y Swagger coherentes · S6 · M-BE-17, M-BE-18 · `pendiente`
 - [ ] **T2.7** — Configuración estándar · S7 · M-BE-19 · `pendiente`
 - [ ] **T2.8** — Cliente HTTP tipado · S8 · M-FE-07 · `pendiente`
@@ -136,6 +136,23 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
 - **RED:** una excepción de servicio no expone el mensaje interno en la respuesta.
 - **Verificación:** `dotnet test clinichm-api.sln`
 - **Hecho cuando:** ninguna respuesta contiene nombres de tabla, columnas ni mensajes de MySQL.
+- **Resultado (2026-12-14):** `ExceptionMiddleware` responde `{ code, message, traceId }` con
+  `INTERNAL_ERROR` / `UNAUTHORIZED` y el `TraceIdentifier` del request, que también viaja al log. El
+  `401` dejó de devolver `unauthorizedEx.Message`. `NotFoundResultFilter` y `BadRequestResultFilter`
+  quedaron sin cambios: ya devolvían mensajes de cara al usuario y no exponían detalle del motor. La
+  unificación de los cuatro formatos de error no entra en esta tarea; queda anotada en el Log como
+  trabajo de T2.1, cuando el contrato de listados obligue a tocar los consumidores.
+- **Hallazgo del verificador:** `ExcelServices.cs:151` devolvía
+  `ex.InnerException?.Message ?? ex.Message` dentro del `200` de `POST /api/import/import/{modelo}`,
+  así que una clave duplicada entregaba al cliente el mensaje de MySqlConnector con nombres de tabla
+  y columna. Era anterior a esta tarea, pero incumplía su `Hecho cuando`. Se sustituyó por un motivo
+  estable y el detalle pasó a `_logger.LogWarning(ex, ...)`.
+- **Pruebas:** `clinichm-api.Tests/Middleware/ExceptionMiddlewareTests.cs` (4 casos: 500 sin detalle,
+  500 con `InnerException` sin fuga y con exactamente tres propiedades, 401 sin eco del mensaje, y
+  correlación `traceId` cuerpo↔log) y
+  `ExcelServicesTest.CargarMasivoExcel_ErrorDeGuardado_NoDevuelveElMensajeDelMotor`.
+  `ExceptionMiddlewareTests` vive en la colección `serilog-global` con `DisableParallelization`:
+  reemplaza `Log.Logger` y no puede correr junto a las pruebas de integración, que arrancan la API.
 
 ### T2.4 — Rate limiting en login
 
@@ -215,3 +232,37 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
   resolvieron antes, en T1.2 y T0.6 respectivamente, porque su código desaparece en esas tareas.
 - **L3** — 2026-12-03: M-BE-14 queda mayormente resuelto por el despliegue same-origin de T0.3; esta
   etapa solo retira el comodín y el middleware si ya no son necesarios.
+
+- **L4** — 2026-12-14, arranque de la etapa en `improve/etapa-2-medio`:
+  - La rama apuntaba a `897ecd2` (38 commits atrás, sin trabajo propio). Se alineó con
+    `improve/etapa-1-alto` por fast-forward, sin perder nada.
+  - **Dos tareas ya estaban resueltas antes de empezar.** M-BE-13 (rate limiting) se cerró en la
+    suite de aceptación de T0.8: `Utils/LoginAttemptLimiter.cs`, `429` en `AuthController.Login` y
+    `tests/Integration/LoginRateLimitTests.cs`. M-BE-14 (CORS) está resuelto en producción
+    (`appsettings.Production.json` lista cinco orígenes explícitos) y sigue abierto en desarrollo
+    (`appsettings.Development.json` usa `["*"]`). T2.4 pasa a `hecho` y T2.5 se reduce a retirar el
+    comodín de desarrollo.
+  - T2.3 RED: `ExceptionMiddlewareTests` con 2 casos en rojo (el cuerpo 500 traía `ex.Message` e
+    `InnerException`, y el 401 devolvía el mensaje de la excepción).
+  - T2.3 GREEN: `ExceptionMiddleware` responde `{ code, message, traceId }`; el detalle queda en
+    Serilog correlacionado por el mismo `TraceIdentifier`. Backend **370/370** con
+    `dotnet build -warnaserror` en 0.
+  - El verificador independiente (riesgo ítem 2) dio S3 por cumplido pero marcó que el `Hecho cuando`
+    seguía roto por una ruta anterior a la tarea: `ExcelServices.cs:151` metía el mensaje de
+    MySqlConnector en el `200` de la importación masiva. Se corrigió en el mismo lote, con prueba que
+    falla contra el código anterior. También señaló un hueco de cobertura (los tests no fijaban el
+    conjunto exacto de propiedades ni el caso con `InnerException`); se agregaron ambos.
+  - La prueba que captura el log escribe el `Log.Logger` estático, así que la clase pasó a la colección
+    `serilog-global` con `DisableParallelization`: las pruebas de integración arrancan la API y lo
+    reconfiguran. Sin eso fallaba solo en la suite completa, nunca aislada.
+  - Se dejó `NotFoundResultFilter` y `BadRequestResultFilter` sin tocar: no exponen detalle del
+    motor y su formato ya es el que el frontend normaliza. Unificar los cuatro formatos se hace en
+    T2.1, que es donde hay que abrir el contrato de todas formas.
+  - Inexactitudes documentales que marcó el verificador y se corrigieron: la ruta de la cobertura en
+    `docs/mejoras.md` y la afirmación de que el 401 devuelve `code`/`traceId` (el 401 de login sigue
+    devolviendo `{ message }`; el del middleware solo aplica a `UnauthorizedAccessException`, que hoy
+    nadie lanza).
+  - Native review: sigue inoperante en este runtime (`review assess` → `risk: high`, reason
+    `unassessable`), así que el lote se cerró con el verificador independiente del riesgo ítem 2 y
+    sin recibo. Desactivar RDD (`gentle-ai review mode disable --scope clone`) sigue siendo decisión
+    del mantenedor.

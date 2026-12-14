@@ -20,7 +20,8 @@ export class ApiError extends Error {
 
   /**
    * Construye el error desde la respuesta. El backend devuelve `{ message, details }` en los
-   * filtros de 400/404 y `{ message }` en 401/429; `[ApiController]` puede devolver ProblemDetails
+   * filtros de 400/404 y en el 401 de login, `{ message }` en 429 y `{ code, message, traceId }` en
+   * el 500 del middleware de excepciones; `[ApiController]` puede devolver ProblemDetails
    * (`title`/`detail`), así que se aceptan ambos formatos y cualquier cuerpo ilegible cae al
    * `statusText`.
    */

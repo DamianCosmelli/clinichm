@@ -148,7 +148,10 @@ namespace clinichm_api.Services
                     }
                     catch (DbUpdateException ex)
                     {
-                        errores.Add(new { objeto, error = ex.InnerException?.Message ?? ex.Message });
+                        // El mensaje del proveedor nombra tablas, columnas y claves: queda en el log,
+                        // no en la respuesta que ve el cliente (M-BE-12).
+                        _logger.LogWarning(ex, "No se pudo guardar un registro de la carga masiva de {Modelo}", modelo);
+                        errores.Add(new { objeto, error = "No se pudo guardar el registro: duplicado o referencia inexistente." });
                         _context.Entry(objeto).State = EntityState.Detached;
                     }
                 }

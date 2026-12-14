@@ -515,6 +515,13 @@ los flujos compuestos en `IDbContextTransaction`.
 
 ## M-BE-12 — Fuga de detalles internos en respuestas 500
 
+**Estado:** `hecho` (T2.3, 2026-12-14) — `ExceptionMiddleware` responde
+`{ code, message, traceId }` con un mensaje genérico; el mensaje de la excepción queda solo en
+Serilog, correlacionado por el `TraceIdentifier` que devuelve el cuerpo. El `401` dejó de devolver
+`unauthorizedEx.Message`. La importación masiva también dejó de devolver el mensaje del proveedor
+(`ExcelServices.cs:151`). Cobertura: `clinichm-api.Tests/Middleware/ExceptionMiddlewareTests.cs` y
+`ExcelServicesTest.CargarMasivoExcel_ErrorDeGuardado_NoDevuelveElMensajeDelMotor`.
+
 **Evidencia** `Middleware/ExceptionMiddleware.cs`: la respuesta incluye `ex.Message` y
 `InnerException?.InnerException?.Message`. Además duplica la normalización que ya hacen
 `NotFoundFilter` y `BadRequestFilter` (registrados en `Program.cs:106-107`).

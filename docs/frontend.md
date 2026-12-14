@@ -189,8 +189,11 @@ await apiService(input, init) → Response   // solo si la respuesta es 2xx
 - Emite `auth:unauthorized` ante un `401` para que `AuthProvider` limpie el estado.
 - Ante cualquier respuesta que no sea 2xx rechaza con `ApiError` (`api/ApiError.ts`), que expone
   `status`, `code`, `message` y `details`. El `message` se toma del cuerpo que ya devuelve el
-  backend (`{ message, details }` en los filtros de 400/404, `{ message }` en 401/429) con
-  `title`/`detail` de ProblemDetails y `statusText` como respaldo.
+  backend (`{ message, details }` en los filtros de 400/404 y en el 401 de login, `{ message }` en
+  429, `{ code, message, traceId }` en el 500 del `ExceptionMiddleware`) con `title`/`detail` de
+  ProblemDetails y `statusText` como respaldo. Cuando el cuerpo trae `code`, tiene prioridad sobre el
+  `HTTP_<status>` que sintetiza el cliente; el `traceId` del 500 permite correlacionar con el log del
+  API aunque `ApiError` todavía no lo exponga.
 - Salvo el `401` (que vuelve al login), publica una notificación de error para que el usuario vea
   qué pasó. Un llamador que trata el rechazo como parte de su flujo pasa `skipErrorNotification`.
 - No aplica timeout, reintentos ni cancelación.

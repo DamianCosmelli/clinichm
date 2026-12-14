@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using clinichm_api.Data;
 using clinichm_api.Services;
@@ -78,6 +79,56 @@ namespace clinichm_api.Tests
             // Assert
             Assert.Equal(4, registrosExitosos);
             Assert.Empty(errores);
+        }
+
+        [Fact]
+        public async Task CargarMasivoExcel_ErrorDeGuardado_NoDevuelveElMensajeDelMotor()
+        {
+            using var context = new FailingSaveDbContext(
+                new DbContextOptionsBuilder<AppDbContext>()
+                    .UseInMemoryDatabase(Guid.NewGuid().ToString())
+                    .Options);
+            var excelServices = new ExcelServices(context, NullLogger<ExcelServices>.Instance);
+
+            var filePath = Path.Combine(AppContext.BaseDirectory, "Mocks", "Medicos_TestPlantilla.xlsx");
+            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read);
+            var file = new FormFile(stream, 0, stream.Length, "file", Path.GetFileName(filePath))
+            {
+                Headers = new HeaderDictionary
+                {
+                    ["Content-Type"] = new Microsoft.Extensions.Primitives.StringValues(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                }
+            };
+
+            var (registrosExitosos, errores) = await excelServices.CargarMasivoExcel("Medicos", file);
+
+            Assert.Equal(0, registrosExitosos);
+            Assert.Equal(4, errores.Count);
+
+            // El detalle del motor solo vive en el log: ni tabla, ni clave, ni mensaje de MySQL.
+            foreach (var error in errores)
+            {
+                var payload = System.Text.Json.JsonSerializer.Serialize(error);
+
+                Assert.DoesNotContain("MySql", payload, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("Duplicate entry", payload);
+                Assert.DoesNotContain("PRIMARY", payload);
+                Assert.Contains("No se pudo guardar", payload);
+            }
+        }
+
+        /// <summary>Contexto que falla al guardar, como lo haría MySQL ante una clave duplicada.</summary>
+        private sealed class FailingSaveDbContext : AppDbContext
+        {
+            public FailingSaveDbContext(DbContextOptions<AppDbContext> options) : base(options)
+            {
+            }
+
+            public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
+                Task.FromException<int>(new DbUpdateException(
+                    "An error occurred while saving the entity changes.",
+                    new Exception("MySqlException: Duplicate entry '1' for key 'PRIMARY'")));
         }
 
     }
