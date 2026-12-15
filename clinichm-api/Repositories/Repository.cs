@@ -24,6 +24,28 @@ namespace clinichm_api.Repositories
         public async Task<IEnumerable<T>> FindAsync(Expression<Func<T, bool>> predicate) =>
             await _dbSet.Where(predicate).ToListAsync();
 
+        public async Task<(List<T> Items, int Total)> GetPagedAsync(
+            int page,
+            int pageSize,
+            Expression<Func<T, bool>>? predicate,
+            Func<IQueryable<T>, IOrderedQueryable<T>> orderBy)
+        {
+            IQueryable<T> query = _dbSet.AsNoTracking();
+
+            if (predicate != null)
+            {
+                query = query.Where(predicate);
+            }
+
+            var total = await query.CountAsync();
+            var items = await orderBy(query)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, total);
+        }
+
         public async Task AddAsync(T entity) => await _dbSet.AddAsync(entity);
 
         public Task UpdateAsync(T entity)

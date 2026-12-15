@@ -21,9 +21,17 @@ namespace clinichm_api.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<PacienteResponseDTO>>> GetAll() => Ok(await _service.GetAllAsync());
+        public async Task<ActionResult<PagedResult<PacienteResponseDTO>>> GetAll(
+            [FromQuery] int? page,
+            [FromQuery] int? pageSize,
+            [FromQuery] string? search) =>
+            Ok(await _service.GetPagedAsync(page, pageSize, search));
 
-        [HttpGet("{id}")]
+        [HttpGet("estadisticas")]
+        public async Task<ActionResult<PacienteEstadisticasDTO>> GetEstadisticas() =>
+            Ok(await _service.GetEstadisticasAsync());
+
+        [HttpGet("{id:int}")]
         public async Task<ActionResult<PacienteResponseDTO>> GetById(int id)
         {
             var paciente = await _service.GetByIdAsync(id);

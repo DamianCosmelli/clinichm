@@ -10,6 +10,7 @@ export const ENDPOINTS = {
     //Rutas de la API
     MEDICOS: endpoint('api/Medicos'),
     PACIENTES: endpoint('api/Pacientes'),
+    PACIENTES_ESTADISTICAS: endpoint('api/Pacientes/estadisticas'),
     EMPLEADOS: endpoint('api/Empleado'),
     SUCURSALES: endpoint('api/Sucursales'),
     TURNOS: endpoint('api/Turnos'),

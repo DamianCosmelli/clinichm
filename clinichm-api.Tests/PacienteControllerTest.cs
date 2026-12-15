@@ -55,16 +55,13 @@ public class PacienteControllerTests
         await context.SaveChangesAsync();
 
         // Act
-        var result = await controller.GetAll();
+        var result = await controller.GetAll(null, null, null);
 
         // Assert
         var actionResult = Assert.IsType<OkObjectResult>(result.Result);
-
-        // Aquí, solo esperamos IEnumerable<RolDTO> en lugar de una List
-        var returnValue = Assert.IsType<List<PacienteResponseDTO>>(actionResult.Value);
-        
-        // Asegurarnos de que haya 2 elementos en la secuencia
-        Assert.Equal(2, returnValue.Count());
+        var returnValue = Assert.IsType<PagedResult<PacienteResponseDTO>>(actionResult.Value);
+        Assert.Equal(2, returnValue.Total);
+        Assert.Equal(2, returnValue.Items.Count);
     }
 
     [Fact]

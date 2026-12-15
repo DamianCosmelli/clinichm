@@ -2,7 +2,9 @@ using clinichm_api.DTOs;
 using clinichm_api.Models;
 using clinichm_api.Data;
 using clinichm_api.Repositories;
+using clinichm_api.Utils;
 using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
 
 namespace clinichm_api.Services
 {
@@ -48,6 +50,152 @@ namespace clinichm_api.Services
                 throw new Exception("Error al obtener todos los pacientes", ex);
             }
         }
+
+        /// <summary>
+        /// Página de pacientes. La búsqueda viaja al servidor: si se quedara en el cliente, el
+        /// usuario solo encontraría coincidencias dentro de la página que tiene delante.
+        /// </summary>
+        public async Task<PagedResult<PacienteResponseDTO>> GetPagedAsync(int? page, int? pageSize, string? search)
+        {
+            try
+            {
+                var (normalizedPage, normalizedSize) = Pagination.Normalize(page, pageSize);
+
+                Expression<Func<Pacientes, bool>>? predicate = null;
+                var term = search?.Trim();
+                if (!string.IsNullOrEmpty(term))
+                {
+                    var pattern = $"%{term}%";
+                    predicate = p =>
+                        EF.Functions.Like(p.Nombre, pattern) ||
+                        EF.Functions.Like(p.Apellido, pattern) ||
+                        EF.Functions.Like(p.DNI, pattern) ||
+                        EF.Functions.Like(p.Celular, pattern);
+                }
+
+                var (items, total) = await _repository.GetPagedAsync(
+                    normalizedPage,
+                    normalizedSize,
+                    predicate,
+                    // Id descendente reproduce el orden que la pantalla mostraba (la lista llegaba
+                    // en orden de inserción y el cliente la invertía) y es determinista, que es lo
+                    // que el paginado necesita.
+                    q => q.OrderByDescending(p => p.Id));
+
+                return new PagedResult<PacienteResponseDTO>
+                {
+                    Items = items.Select(ToResponse).ToList(),
+                    Total = total,
+                    Page = normalizedPage,
+                    PageSize = normalizedSize
+                };
+            }
+            catch (DbUpdateException dbEx)
+            {
+                throw new Exception("Error en la base de datos", dbEx);
+            }
+            catch (Exception ex)
+            {
+                throw new Exception("Error al obtener los pacientes paginados", ex);
+            }
+        }
+
+        /// <summary>
+        /// Totales del reporte de captación. El medio de publicidad se agrupa en el motor; los rangos
+        /// de edad se calculan sobre la fecha de nacimiento, que es la única columna que se lee.
+        /// </summary>
+        public async Task<PacienteEstadisticasDTO> GetEstadisticasAsync()
+        {
+            try
+            {
+                var porMedio = await _pacienteRepository.ContarPorMedioPublicidadAsync();
+                var fechasNacimiento = await _pacienteRepository.ObtenerFechasNacimientoAsync();
+                var hoy = DateTime.Today;
+
+                var conteoEdad = new int[EdadRangos.Length];
+                foreach (var fechaNac in fechasNacimiento)
+                {
+                    if (fechaNac is null)
+                    {
+                        continue;
+                    }
+
+                    var edad = CalcularEdad(fechaNac.Value, hoy);
+                    for (var i = 0; i < EdadRangos.Length; i++)
+                    {
+                        if (EdadRangos[i].MaxInclusive is null || edad <= EdadRangos[i].MaxInclusive)
+                        {
+                            conteoEdad[i]++;
+                            break;
+                        }
+                    }
+                }
+
+                return new PacienteEstadisticasDTO
+                {
+                    Total = fechasNacimiento.Count,
+                    PorEdad = EdadRangos
+                        .Select((rango, index) => new PacienteEdadDTO
+                        {
+                            Rango = rango.Rango,
+                            Cantidad = conteoEdad[index]
+                        })
+                        .ToList(),
+                    PorMedioPublicidad = porMedio
+                        .Select(fila => new PacienteMedioDTO
+                        {
+                            Medio = string.IsNullOrWhiteSpace(fila.Medio) ? "No especificado" : fila.Medio!,
+                            Cantidad = fila.Cantidad
+                        })
+                        .ToList()
+                };
+            }
+            catch (DbUpdateException dbEx)
+            {
+                throw new Exception("Error en la base de datos", dbEx);
+            }
+            catch (Exception ex)
+            {
+                throw new Exception("Error al calcular las estadísticas de pacientes", ex);
+            }
+        }
+
+        private static readonly (string Rango, int? MaxInclusive)[] EdadRangos =
+        {
+            ("0-18", 18),
+            ("19-30", 30),
+            ("31-40", 40),
+            ("41-50", 50),
+            ("51-60", 60),
+            ("61+", null)
+        };
+
+        private static int CalcularEdad(DateOnly fechaNac, DateTime hoy)
+        {
+            var edad = hoy.Year - fechaNac.Year;
+            if (fechaNac.Month > hoy.Month || (fechaNac.Month == hoy.Month && fechaNac.Day > hoy.Day))
+            {
+                edad--;
+            }
+
+            return edad;
+        }
+
+        private static PacienteResponseDTO ToResponse(Pacientes p) => new PacienteResponseDTO
+        {
+            Id = p.Id,
+            Nombre = p.Nombre,
+            Apellido = p.Apellido,
+            Celular = p.Celular,
+            Email = p.Email,
+            DNI = p.DNI,
+            Direccion = p.Direccion,
+            CodigoPostal = p.CodigoPostal,
+            MedioPublicidad = p.MedioPublicidad,
+            SoloConsulto = p.SoloConsulto,
+            FechaNac = p.FechaNac,
+            FechaDeRecontacto = p.FechaDeRecontacto
+        };
 
         public async Task<PacienteResponseDTO?> GetByIdAsync(int id)
         {

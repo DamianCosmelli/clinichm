@@ -15,6 +15,16 @@ namespace clinichm_api.Repositories
         Task<T?> GetByIdAsync(int id);
         Task<IEnumerable<T>> FindAsync(Expression<Func<T, bool>> predicate);
 
+        /// <summary>
+        /// Una página del listado, con el total de filas que cumplen el filtro. Exige un orden
+        /// explícito: sin <c>ORDER BY</c> el motor puede devolver filas distintas en cada página.
+        /// </summary>
+        Task<(List<T> Items, int Total)> GetPagedAsync(
+            int page,
+            int pageSize,
+            Expression<Func<T, bool>>? predicate,
+            Func<IQueryable<T>, IOrderedQueryable<T>> orderBy);
+
         /// <summary>Marca la entidad para insertar. No confirma: ver <see cref="SaveAsync"/>.</summary>
         Task AddAsync(T entity);
 

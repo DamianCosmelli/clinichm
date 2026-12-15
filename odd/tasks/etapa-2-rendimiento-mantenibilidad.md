@@ -46,9 +46,15 @@ Ninguno: la Etapa 1 dejó la suite en verde. Cualquier fallo es una regresión.
 
 ### S1 — Listados paginados y proyectados
 
-`GetAllAsync` deja de materializar la tabla completa en los recursos que crecen sin techo
-(`Pacientes`, `Turnos`, `MovimientosCaja`, `AuditStock`). Cada listado acepta `page`, `pageSize` y
-filtros del servidor, y proyecta a DTO en la consulta.
+Los listados de `Pacientes`, `Turnos`, `MovimientosCaja` y `AuditStock` paginan siempre: aceptan
+`page` y `pageSize`, ordenan de forma determinista en el servidor y devuelven
+`{ items, total, page, pageSize }`. No existe la variante que devuelve la tabla completa.
+
+Los filtros que hoy resuelve el cliente se mueven al servidor: búsqueda de texto en `Pacientes`;
+mes, tipo, medio de pago y sucursal en `MovimientosCaja`.
+
+Los consumidores que necesitan el universo completo usan un endpoint de agregación propio que
+devuelve los totales ya calculados, en vez de pedir todas las filas y agrupar en el navegador.
 
 ### S2 — Escrituras atómicas
 
@@ -99,7 +105,7 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
 
 ## Tasks
 
-- [ ] **T2.1** — Paginación y proyección de listados · S1 · M-BE-10 · `pendiente`
+- [ ] **T2.1** — Paginación y proyección de listados · S1 · M-BE-10 · `en curso` (Pacientes cerrado; faltan MovimientoCaja, Turnos y AuditStock)
 - [x] **T2.2** - Unidad de trabajo y transacciones · S2 · M-BE-11 · `hecho` (2026-12-15)
 - [x] **T2.3** - Errores 500 sin detalle interno · S3 · M-BE-12 · `hecho` (`9338a75`, 2026-12-14)
 - [x] **T2.4** — Rate limiting en login · S4 · M-BE-13 · `hecho` (cerrado en T0.8; el pendiente opcional es el bloqueo persistente `423`)
@@ -114,8 +120,8 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
 
 - **Spec:** S1 · **Hallazgo:** M-BE-10 · **Riesgo:** ítem 3 (contrato de listados consumido por la UI)
 - **Superficie:** `clinichm-api/Repositories/Repository.cs`, `clinichm-api/Repositories/*.cs`, `clinichm-api/Controllers/**`, `clinichm-api/DTOs/**`, `clinichm-ui/src/services/**`, `clinichm-ui/src/hooks/**`
-- **Pasos:** agregar `PagedResult<T>` (`items`, `total`, `page`, `pageSize`); filtros y `Skip`/`Take` en la consulta; `Select` a DTO para no traer columnas innecesarias; adaptar los consumidores del frontend en el mismo slice para no romper la pantalla.
-- **RED:** `GET api/Pacientes?page=2&pageSize=10` devuelve 10 ítems y el `total` correcto; sin parámetros, mantiene el contrato anterior durante una release.
+- **Pasos:** agregar `PagedResult<T>` (`items`, `total`, `page`, `pageSize`); orden determinista y `Skip`/`Take` en la consulta; `AsNoTracking`; filtros al servidor; adaptar los consumidores del frontend en el mismo slice para no romper la pantalla; endpoint de agregación para el reporte de estadística etaria y captación.
+- **RED:** `GET api/Pacientes?page=2&pageSize=10` devuelve 10 ítems y el `total` correcto; un usuario de la página 2 no desaparece al buscar por texto; el reporte de estadística devuelve los mismos totales que el cálculo anterior sobre el universo.
 - **Verificación:** `dotnet test clinichm-api.sln` · `npm run test` · `npm run build`
 - **Hecho cuando:** ningún listado de tabla grande materializa la tabla completa.
 
@@ -331,3 +337,41 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
     **lista estática** que se vaciaba en cada cierre. Dos cierres simultáneos se pisaban las
     comisiones. Pasó a lista local. No tiene prueba determinista: el entrelazado depende del
     planificador; queda como prueba de caracterización la de dos sucursales seguidas.
+
+- **L6** — 2026-12-15, decisión del usuario para T2.1, verbatim (respuesta a la pregunta sobre el
+  reporte de estadística etaria y captación, que agrupa sobre todos los pacientes):
+
+  > Endpoint de agregación propio
+
+  Alcance de la decisión: `GET api/Pacientes`, `api/Turnos`, `api/MovimientoCaja` y `api/AuditStock`
+  paginan siempre y ponen techo en el servidor; **no** conservan el array completo cuando no se envían
+  parámetros, que era la salida que proponía el RED original de S1. Los filtros que hoy hace el
+  cliente se mueven al servidor. El reporte deja de pedir el universo y consume un endpoint de
+  agregación que devuelve los totales ya calculados. S1 se reescribió con este alcance.
+
+- **L7** — 2026-12-15, T2.1, primer corte: `Pacientes`.
+  - Base compartida: `PagedResult<T>` (`items`, `total`, `page`, `pageSize`), `Pagination.Normalize`
+    (25 por defecto, techo 100, valores absurdos caen al default en vez de romper el listado) y
+    `Repository<T>.GetPagedAsync`, que exige un orden explícito y usa `AsNoTracking`. El orden es
+    parámetro obligatorio, no opcional: sin `ORDER BY` el motor puede devolver filas distintas en
+    cada página y el total deja de cuadrar.
+  - `GET api/Pacientes` pagina siempre y acepta `search`. La búsqueda viaja al servidor porque
+    filtrar en el cliente solo encuentra coincidencias dentro de la página visible: el usuario
+    buscaría un paciente que existe y la pantalla diría que no está.
+  - Orden `Id` descendente. Reproduce lo que la pantalla mostraba (la lista llegaba en orden de
+    inserción y el cliente la invertía con `.reverse()`) y es determinista, que es lo que el paginado
+    necesita. Ordenar por apellido habría sido más lindo y también un cambio no pedido.
+  - `GET api/Pacientes/estadisticas` reemplaza la descarga del universo que hacía el reporte de
+    captación. El medio de publicidad se agrupa en el motor con `GROUP BY`; los rangos de edad se
+    calculan sobre la única columna que se lee (`FechaNac`), porque la aritmética de fechas no se
+    traduce igual en todos los proveedores y el de pruebas no es el de producción.
+  - Frontend: `obtenerPacientes` devuelve la página, `Pacientes.tsx` pagina contra el servidor con
+    búsqueda demorada 350 ms (y vuelve a la página 1 al buscar) y `EstadisticaEtariaCaptacion.tsx`
+    consume los totales ya calculados en vez de agrupar en el navegador.
+  - Aviso de proceso, sin maquillaje: el RED de este corte **no se pudo observar compilando**, porque
+    los tipos nuevos (`PagedResult`, `PacienteEstadisticasDTO`) no existen en el árbol previo y la
+    prueba no compila contra él. La prueba de la agregación afirma los mismos conteos por rango y por
+    medio que hacía el cálculo del cliente, así que funciona como caracterización del comportamiento
+    anterior; no es un RED observado y así queda anotado.
+  - GREEN: backend **393/393** (384 + 9 de `PacientePaginationTests`), `typecheck` del frontend en 0 y
+    18 archivos de prueba en verde.
