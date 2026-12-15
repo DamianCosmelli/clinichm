@@ -88,6 +88,7 @@ namespace clinichm_api.Services
                     ComisionEspecial = tratamientoDto.ComisionEspecial
                 };
                 await _repository.AddAsync(tratamiento);
+                await _repository.SaveAsync();
 
                 return new TratamientoResponseDTO
                 {
@@ -128,6 +129,7 @@ namespace clinichm_api.Services
                 tratamiento.ComisionEncargado = tratamientoDto.ComisionEncargado;
                 tratamiento.ComisionEspecial = tratamientoDto.ComisionEspecial;
                 await _repository.UpdateAsync(tratamiento);
+                await _repository.SaveAsync();
                 
                 return new TratamientoResponseDTO
                 {
@@ -162,6 +164,7 @@ namespace clinichm_api.Services
                 var tratamiento = await _repository.GetByIdAsync(id);
                 if (tratamiento == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)

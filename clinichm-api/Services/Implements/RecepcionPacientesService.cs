@@ -100,6 +100,7 @@ namespace clinichm_api.Services.Implements
 
                 };
                 await _repository.AddAsync(recepcionPacientes);
+                await _repository.SaveAsync();
 
                 return new RecepcionPacientesResponseDTO
                 {
@@ -147,6 +148,7 @@ namespace clinichm_api.Services.Implements
                 recepcionPacientes.MotivoConsulta = dto.MotivoConsulta;
 
                 await _repository.UpdateAsync(recepcionPacientes);
+                await _repository.SaveAsync();
                 return new RecepcionPacientesResponseDTO
                 {
                     Id = recepcionPacientes.Id,
@@ -179,6 +181,7 @@ namespace clinichm_api.Services.Implements
                 var recepcionPacientes = await _repository.GetByIdAsync(id);
                 if (recepcionPacientes == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)

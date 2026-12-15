@@ -291,7 +291,13 @@ Variables de entorno relevantes: `ASPNETCORE_ENVIRONMENT`, `TZ`.
 - **Services**: interfaz + implementación; mapeo manual entidad→DTO; `try/catch` que envuelve y
   relanza con `throw new Exception(...)`, perdiendo el tipo original.
 - **Repositories**: `Repository<T>` expone `GetAllAsync`, `GetByIdAsync`, `FindAsync`, `AddAsync`,
-  `UpdateAsync`, `DeleteAsync`; **cada operación llama a `SaveChangesAsync`** (no hay unidad de trabajo).
+  `UpdateAsync`, `DeleteAsync`, `SaveAsync` y `BeginTransactionAsync`. Las operaciones de escritura
+  **solo marcan** la entidad: el servicio confirma con `SaveAsync`, que cubre todo lo pendiente del
+  request en un viaje. `BeginTransactionAsync` devuelve `null` si el proveedor no soporta
+  transacciones (el InMemory de las pruebas).
+- **Flujos compuestos**: un cobro, un cierre de caja y un cambio o borrado de agenda médica abren
+  una transacción con `BeginTransactionAsync` y confirman al final; si algo falla, el motor deshace
+  todo. Son los métodos que escriben en más de una tabla.
 - **DTOs**: un archivo por entidad, con variantes (`XDTO`, `XResponseDTO`, `XFullDTO`).
 - **Filtros**: `NotFoundResultFilter` y `BadRequestResultFilter` (normalizan cuerpo de error).
 - **Errores**: `ExceptionMiddleware` responde `{ code, message, traceId }` a toda excepción no
@@ -321,7 +327,7 @@ dotnet build clinichm-api.sln
 
 ```
 dotnet test clinichm-api.sln
-→ Total: 370 · Superadas: 370 · Con error: 0
+→ Total: 384 · Superadas: 384 · Con error: 0
 ```
 
 Los 5 fallos registrados en la auditoría original ya tienen causa corregida:

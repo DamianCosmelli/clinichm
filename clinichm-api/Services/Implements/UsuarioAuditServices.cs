@@ -85,6 +85,7 @@ namespace clinichm_api.Services
 
                 };
                 await _repository.AddAsync(auditoria);
+                await _repository.SaveAsync();
 
                 return new UsuarioAuditDTO
                 {
@@ -120,6 +121,7 @@ namespace clinichm_api.Services
      
 
                 await _repository.UpdateAsync(auditoria);
+                await _repository.SaveAsync();
                 return new UsuarioAuditDTO
                 {
                     Id = auditoria.Id,
@@ -150,6 +152,7 @@ namespace clinichm_api.Services
                 var auditoria = await _repository.GetByIdAsync(id);
                 if (auditoria == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)

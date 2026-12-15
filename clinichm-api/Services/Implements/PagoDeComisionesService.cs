@@ -76,6 +76,7 @@ namespace clinichm_api.Services.Implements
                     CierreDeCajaId = dto.CierreDeCajaId
                 };
                 await _repository.AddAsync(pagoDeComisiones);
+                await _repository.SaveAsync();
 
                 return new PagoDeComisionesResponseDTO
                 {
@@ -109,6 +110,7 @@ namespace clinichm_api.Services.Implements
                 pagoDeComisiones.Monto = dto.Monto;
                 pagoDeComisiones.CierreDeCajaId = dto.CierreDeCajaId;
                 await _repository.UpdateAsync(pagoDeComisiones);
+                await _repository.SaveAsync();
                 return new PagoDeComisionesResponseDTO
                 {
                     Id = pagoDeComisiones.Id,
@@ -136,6 +138,7 @@ namespace clinichm_api.Services.Implements
                 var pagoDeComisiones = await _repository.GetByIdAsync(id);
                 if (pagoDeComisiones == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)

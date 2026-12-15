@@ -61,6 +61,7 @@ namespace clinichm_api.Services
                     NoAutoDescontable = productoDto.NoAutoDescontable
                 };
                 await _repository.AddAsync(producto);
+                await _repository.SaveAsync();
                 return new ProductoDTO
                 {
                     Id = producto.Id,
@@ -87,6 +88,7 @@ namespace clinichm_api.Services
                 producto.NoAutoDescontable = productoDto.NoAutoDescontable;
 
                 await _repository.UpdateAsync(producto);
+                await _repository.SaveAsync();
 
                 return new ProductoDTO
                 {
@@ -110,6 +112,7 @@ namespace clinichm_api.Services
                 if (producto == null) return false;
 
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (Exception ex)

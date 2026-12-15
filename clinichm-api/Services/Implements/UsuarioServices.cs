@@ -34,6 +34,7 @@ namespace clinichm_api.Services
                     SucursalID = usuarioDTO.SucursalID
                 };
                 await _repository.AddAsync(usuario);
+                await _repository.SaveAsync();
 
                 return new UsuarioResponseDTO
                 {
@@ -64,6 +65,7 @@ namespace clinichm_api.Services
                 var Usuario = await _repository.GetByIdAsync(id);
                 if (Usuario == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)
@@ -154,6 +156,7 @@ namespace clinichm_api.Services
                     usuario.SecurityStamp = Guid.NewGuid().ToString();
                 }
                 await _repository.UpdateAsync(usuario);
+                await _repository.SaveAsync();
                 return new UsuarioResponseDTO
                 {
                     Id = usuario.Id,
@@ -230,6 +233,7 @@ namespace clinichm_api.Services
             usuario.PasswordHash = PasswordHasher.Hash(newPassword);
             usuario.SecurityStamp = Guid.NewGuid().ToString();
             await _repository.UpdateAsync(usuario);
+            await _repository.SaveAsync();
             return true;
         }
 
@@ -244,6 +248,7 @@ namespace clinichm_api.Services
             usuario.PasswordHash = PasswordHasher.Hash(newPassword);
             usuario.SecurityStamp = Guid.NewGuid().ToString();
             await _repository.UpdateAsync(usuario);
+            await _repository.SaveAsync();
             return true;
         }
 
@@ -261,6 +266,7 @@ namespace clinichm_api.Services
 
             usuario.SecurityStamp = Guid.NewGuid().ToString();
             await _repository.UpdateAsync(usuario);
+            await _repository.SaveAsync();
             return true;
         }
 
@@ -310,6 +316,7 @@ namespace clinichm_api.Services
                 usuario.PasswordHash = PasswordHasher.Hash(usuarioRequest.NewPassword!);
                 usuario.SecurityStamp = Guid.NewGuid().ToString();
                 await _repository.UpdateAsync(usuario);
+                await _repository.SaveAsync();
 
                 return new UsuarioAuthDTO
                 {

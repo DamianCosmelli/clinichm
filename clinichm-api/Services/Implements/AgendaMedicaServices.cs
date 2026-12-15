@@ -84,6 +84,7 @@ namespace clinichm_api.Services
                     FechaFin = agendaMedicaDto.FechaFin
                 };
                 await _repository.AddAsync(agendaMedica);
+                await _repository.SaveAsync();
                 return new AgendaMedicaResponseDTO
                 {
                     Id = agendaMedica.Id,
@@ -110,7 +111,11 @@ namespace clinichm_api.Services
             {
                 var agendaMedica = await _repository.GetByIdAsync(id);
                 if (agendaMedica == null) return null!;
-                
+
+                // Los turnos afectados y el cambio de agenda son un solo trabajo: si falla el
+                // guardado de la agenda no pueden quedar turnos afectados huérfanos.
+                await using var transaction = await _repository.BeginTransactionAsync();
+
                 /* Ejecuta turnos afectados por el cambio de agenda */
                 if (agendaMedica.FechaInicio.Date != agendaMedicaDto.FechaInicio.Date)
                 {
@@ -128,7 +133,13 @@ namespace clinichm_api.Services
                 agendaMedica.SucursalId = agendaMedicaDto.SucursalId;
                 agendaMedica.FechaFin = agendaMedicaDto.FechaFin;
                 await _repository.UpdateAsync(agendaMedica);
-                
+                await _repository.SaveAsync();
+
+                if (transaction != null)
+                {
+                    await transaction.CommitAsync();
+                }
+
                 return new AgendaMedicaResponseDTO
                 {
                     Id = agendaMedica.Id,
@@ -155,9 +166,21 @@ namespace clinichm_api.Services
             {
                 var agendaMedica = await _repository.GetByIdAsync(id);
                 if (agendaMedica == null) return false;
+
+                // Borrar la agenda y registrar sus turnos afectados es un solo trabajo: si falla el
+                // segundo guardado la agenda no puede desaparecer.
+                await using var transaction = await _repository.BeginTransactionAsync();
+
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 /* Ejecuta turnos afectados por el cambio de agenda */
                 await TurnosAfectadosVerify(agendaMedica.MedicoId, agendaMedica.FechaInicio, agendaMedica.FechaFin, "Delete");
+
+                if (transaction != null)
+                {
+                    await transaction.CommitAsync();
+                }
+
                 return true;
             }
             catch (DbUpdateException dbEx)
@@ -268,7 +291,10 @@ namespace clinichm_api.Services
                     };
 
                     await _turnoAfectadosRepository.AddAsync(turnoAfectado);
+                    await _turnoAfectadosRepository.SaveAsync();
+
                 }
+
 
             }
         }

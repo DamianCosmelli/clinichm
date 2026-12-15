@@ -118,6 +118,7 @@ namespace clinichm_api.Services
                     NoEncontrado = turnoDto.NoEncontrado
                 };
                 await _repository.AddAsync(turno);
+                await _repository.SaveAsync();
                 // Verificar si ya existe un turno para el mismo paciente en cualquier fecha y horario posterior al turno tomado
                 var duplicados = await GetTurnosDuplicadosAsync(turno.PacienteId);
 
@@ -171,6 +172,7 @@ namespace clinichm_api.Services
                 turno.Cancelado = turnoDto.Cancelado;
                 turno.NoEncontrado = turnoDto.NoEncontrado;
                 await _repository.UpdateAsync(turno);
+                await _repository.SaveAsync();
 
                 return new TurnoResponseDTO
                 {
@@ -208,6 +210,7 @@ namespace clinichm_api.Services
                 var turno = await _repository.GetByIdAsync(id);
                 if (turno == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)
@@ -404,6 +407,8 @@ namespace clinichm_api.Services
 
             turnoAfectado.ConResolucion = !turnoAfectado.ConResolucion;
             await turnosAfectadosRepository.UpdateAsync(turnoAfectado);
+            await turnosAfectadosRepository.SaveAsync();
+
             return true;
         }
 

@@ -100,7 +100,7 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
 ## Tasks
 
 - [ ] **T2.1** — Paginación y proyección de listados · S1 · M-BE-10 · `pendiente`
-- [ ] **T2.2** — Unidad de trabajo y transacciones · S2 · M-BE-11 · `pendiente`
+- [x] **T2.2** - Unidad de trabajo y transacciones · S2 · M-BE-11 · `hecho` (2026-12-15)
 - [x] **T2.3** - Errores 500 sin detalle interno · S3 · M-BE-12 · `hecho` (`9338a75`, 2026-12-14)
 - [x] **T2.4** — Rate limiting en login · S4 · M-BE-13 · `hecho` (cerrado en T0.8; el pendiente opcional es el bloqueo persistente `423`)
 - [ ] **T2.5** — CORS acotado o eliminado · S5 · M-BE-14 · `pendiente` (producción ya lista orígenes explícitos; falta retirar el `*` de desarrollo)
@@ -127,6 +127,32 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
 - **RED:** si el segundo repositorio falla, el primero no persiste (prueba con contexto en memoria y fallo simulado).
 - **Verificación:** `dotnet test clinichm-api.sln`
 - **Hecho cuando:** no existe escritura parcial en un flujo de dos o más repositorios.
+- **Resultado (2026-12-15):** `AddAsync`, `UpdateAsync` y `DeleteAsync` ya no confirman: solo marcan
+  la entidad. `IRepository<T>` expone `SaveAsync` (confirma todo lo pendiente del request en un viaje)
+  y `BeginTransactionAsync` (transacción sobre el contexto compartido por todos los repositorios del
+  request; devuelve `null` si el proveedor no soporta transacciones, que es el caso del InMemory de
+  las pruebas). Los 79 puntos de escritura de los servicios ahora confirman explícitamente.
+- **Flujos compuestos:** `CobrosServices.ProcesarCobro`,
+  `CierreCajaRepository.ProcesarCierreDiarioAsync` y `AgendaMedicaServices.UpdateAsync`/`DeleteAsync`
+  abren una transacción y confirman al final. En el cierre se pasó de seis confirmaciones sueltas a
+  dos dentro de una transacción, y la lista estática de comisiones -compartida entre requests- pasó a
+  ser local. La agenda médica quedaba a medias en los dos sentidos: un cambio podía dejar turnos
+  afectados huérfanos si fallaba el guardado de la agenda, y un borrado podía dejar la agenda
+  eliminada si fallaba el registro de sus turnos afectados.
+- **Pruebas:** `clinichm-api.Tests/Repositories/RepositorySaveTests.cs` (6: las tres escrituras no
+  se ven desde otro contexto hasta `SaveAsync`, `SaveAsync` confirma todo junto, y una transacción
+  sin confirmar sobre SQLite deja la base como estaba), `CierreCajaAtomicityTests.cs` (3: si falla el
+  marcado de movimientos no queda el cierre ni el movimiento marcado; camino feliz; dos sucursales
+  seguidas conservan sus propias comisiones), `CobrosAtomicityTests.cs` (2: si falla la segunda
+  escritura no queda ningún movimiento; camino feliz) y `AgendaMedicaAtomicityTests.cs` (3: si falla
+  el guardado de la agenda no queda el turno afectado; si falla el registro de turnos afectados no se
+  borra la agenda; camino feliz).
+- **Proveedor de pruebas:** se agregó `Microsoft.EntityFrameworkCore.Sqlite` (solo al proyecto de
+  pruebas) porque el InMemory lanza `InvalidOperationException` al abrir una transacción, así que
+  sin un proveedor relacional la reversión no se puede probar.
+- **Hallazgo de verificación:** el build incremental ocultaba un `CS8602` en
+  `RepositorySaveTests.cs` que sí rompe `dotnet build -t:Rebuild -warnaserror` y por tanto el CI. Se
+  corrigió y la verificación de la etapa pasa a usar `-t:Rebuild` para no repetir el engaño.
 
 ### T2.3 — Errores 500 sin detalle interno
 
@@ -269,3 +295,39 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
   - El lote quedó en **`9338a75`**. La matriz y el criterio de salida de la etapa reflejan el estado
     real: el `.Result`/`.Wait()` que el criterio prohíbe ya no existe en producción (los cuatro
     aciertos del grep son `executedContext.Result` de MVC, no llamadas bloqueantes).
+
+- **L5** — 2026-12-15, T2.2 (unidad de trabajo y transacciones):
+  - Arrancó la comprobación y apareció la primera restricción dura: **el proveedor InMemory lanza
+    `InvalidOperationException` al abrir una transacción**. Sin un proveedor relacional, "revertir"
+    no se puede probar. Se agregó `Microsoft.EntityFrameworkCore.Sqlite` solo al proyecto de pruebas
+    y una base SQLite en memoria (`tests/Support/SqliteTestDatabase.cs`) para los tres casos de
+    atomicidad; el resto de la suite sigue en InMemory.
+  - RED: el cierre de caja dejaba el cierre creado aunque fallara el marcado de movimientos, y el
+    cobro dejaba el movimiento creado si fallaba el segundo guardado. Ambos fallos se reprodujeron
+    con un contexto que revienta en el guardado N.
+  - GREEN: `Repository<T>` dejó de confirmar por operación; 79 puntos de escritura en 20 servicios
+    pasan a confirmar explícitamente, y los flujos compuestos abren transacción. Backend **381/381**
+    con `dotnet build -warnaserror` en 0.
+  - Ronda de corrección tras el verificador independiente (dos blockers reales):
+    1. `RepositorySaveTests.cs:153` desreferenciaba `IDbContextTransaction?`. El build **incremental**
+       no reemitía el warning; con `-t:Rebuild -warnaserror` sale `CS8602` y rompe el CI. Desde aquí
+       la verificación de la etapa usa `-t:Rebuild`, no el build incremental.
+    2. `AgendaMedicaServices` seguía con escritura parcial en dos direcciones: `UpdateAsync` confirmaba
+       los turnos afectados antes de la agenda, y `DeleteAsync` borraba la agenda antes de registrar
+       los afectados. Es un flujo de dos repositorios, así que el `Hecho cuando` de S2 no se cumplía.
+       Ambos métodos abren transacción y confirman al final.
+  - RED de la corrección: contra `HEAD` completo (copia en `git archive`, no solo el archivo de
+    servicio) los tres casos de `AgendaMedicaAtomicityTests` fallan. Hubo un falso arranque: reemplazar
+    solo el servicio no reproduce el RED porque `Repository<T>` del árbol ya no guarda por operación;
+    el estado pre-cambio tiene que ser el árbol completo.
+  - Trampa de proveedor documentada: `AppDbContext.ConfigureConventions` aplica un convertidor global
+    de strings, así que `"Delete_UpdateDate"` se persiste como `"Delete_Updatedate"`. La prueba de
+    camino feliz afirma el valor persistido y lo explica.
+  - GREEN final: backend **384/384**, `dotnet build -t:Rebuild -warnaserror` en 0.
+  - `BeginTransactionAsync` devuelve `null` cuando el proveedor no es relacional. Es deliberado: el
+    InMemory de las pruebas ignora la transacción en lugar de reventar, y MySQL es siempre
+    relacional. Está documentado en la interfaz para que nadie lo lea como una degradación silenciosa.
+  - Bug de concurrencia encontrado de paso: `CierreCajaRepository` guardaba las comisiones en una
+    **lista estática** que se vaciaba en cada cierre. Dos cierres simultáneos se pisaban las
+    comisiones. Pasó a lista local. No tiene prueba determinista: el entrelazado depende del
+    planificador; queda como prueba de caracterización la de dos sucursales seguidas.

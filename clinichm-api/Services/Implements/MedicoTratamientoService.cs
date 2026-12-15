@@ -70,6 +70,7 @@ namespace clinichm_api.Services.Implements
                     TratamientoId = dto.TratamientoId
                 };
                 await _repository.AddAsync(medicoTratamiento);
+                await _repository.SaveAsync();
 
                 return new MedicoTratamientoResponseDTO
                 {
@@ -98,6 +99,7 @@ namespace clinichm_api.Services.Implements
                 medicoTratamiento.MedicoId = dto.MedicoId;
                 medicoTratamiento.TratamientoId = dto.TratamientoId;
                 await _repository.UpdateAsync(medicoTratamiento);
+                await _repository.SaveAsync();
                 return new MedicoTratamientoResponseDTO
                 {
                     Id = medicoTratamiento.Id,
@@ -123,6 +125,7 @@ namespace clinichm_api.Services.Implements
                 var medicoTratamiento = await _repository.GetByIdAsync(id);
                 if (medicoTratamiento == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)

@@ -100,6 +100,7 @@ namespace clinichm_api.Services
                     FechaDeRecontacto = pacienteDto.FechaDeRecontacto
                 };
                 await _repository.AddAsync(paciente);
+                await _repository.SaveAsync();
 
                 return new PacienteResponseDTO
                 {
@@ -146,6 +147,7 @@ namespace clinichm_api.Services
                 paciente.FechaNac = pacienteDto.FechaNac;
                 paciente.FechaDeRecontacto = pacienteDto.FechaDeRecontacto;
                 await _repository.UpdateAsync(paciente);
+                await _repository.SaveAsync();
                 
                 return new PacienteResponseDTO
                 {
@@ -181,6 +183,7 @@ namespace clinichm_api.Services
                 var paciente = await _repository.GetByIdAsync(id);
                 if (paciente == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)

@@ -102,6 +102,7 @@ namespace clinichm_api.Services.Implements
                     IdSucursal = dto.IdSucursal
                 };
                 await _repository.AddAsync(cierreCaja);
+                await _repository.SaveAsync();
 
                 return new CierreCajaResponseDTO
                 {
@@ -149,6 +150,7 @@ namespace clinichm_api.Services.Implements
                 cierreCaja.TotalSinCargo = dto.TotalSinCargo;
                 cierreCaja.IdSucursal = dto.IdSucursal;
                 await _repository.UpdateAsync(cierreCaja);
+                await _repository.SaveAsync();
                 return new CierreCajaResponseDTO
                 {
                     Id = cierreCaja.Id,
@@ -183,6 +185,7 @@ namespace clinichm_api.Services.Implements
                 var cierreCaja = await _repository.GetByIdAsync(id);
                 if (cierreCaja == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)

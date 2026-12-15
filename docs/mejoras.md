@@ -499,10 +499,19 @@ servidor y proyección a DTO en la consulta (`Select`) para no traer columnas in
 
 ---
 
-## M-BE-11 — Sin unidad de trabajo
+## M-BE-11 - Sin unidad de trabajo
 
-**Evidencia** `Repository<T>` ejecuta `SaveChangesAsync` en `AddAsync`, `UpdateAsync` y `DeleteAsync`.
-Un servicio que toca dos repositorios no puede confirmar o revertir el conjunto.
+**Estado:** `hecho` (T2.2, 2026-12-15) - `Repository<T>` ya no confirma por operación: `AddAsync`,
+`UpdateAsync` y `DeleteAsync` solo marcan la entidad y el servicio confirma con `SaveAsync`. Los dos
+flujos que escriben en varias tablas -cobro y cierre de caja- abren una transacción
+(`BeginTransactionAsync`) y confirman al final; si algo falla, el motor deshace todo. El cierre de
+caja dejó además de usar una lista estática compartida entre requests. Cobertura:
+`clinichm-api.Tests/Repositories/RepositorySaveTests.cs`, `CierreCajaAtomicityTests.cs` y
+`CobrosAtomicityTests.cs`, estos dos últimos sobre SQLite en memoria porque el proveedor InMemory no
+soporta transacciones.
+
+**Evidencia** `Repository<T>` ejecutaba `SaveChangesAsync` en `AddAsync`, `UpdateAsync` y `DeleteAsync`.
+Un servicio que toca dos repositorios no podía confirmar o revertir el conjunto.
 
 **Impacto** Escrituras parciales ante error a mitad de un flujo (cobro + movimiento + auditoría).
 

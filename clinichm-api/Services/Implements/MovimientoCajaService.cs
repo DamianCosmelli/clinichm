@@ -136,6 +136,7 @@ namespace clinichm_api.Services.Implements
                     DescripcionRetiro = movimientoCajaDto.DescripcionRetiro
                 };
                 await _repository.AddAsync(movimientoCaja);
+                await _repository.SaveAsync();
 
                 return new MovimientoCajaResponseDTO
                 {
@@ -195,6 +196,7 @@ namespace clinichm_api.Services.Implements
                 movimientoCaja.DescripcionRetiro = movimientoCajaDto.DescripcionRetiro;
 
                 await _repository.UpdateAsync(movimientoCaja);
+                await _repository.SaveAsync();
                 return new MovimientoCajaResponseDTO
                 {
                     Id = movimientoCaja.Id,
@@ -230,6 +232,7 @@ namespace clinichm_api.Services.Implements
                 var movimientoCaja = await _repository.GetByIdAsync(id);
                 if (movimientoCaja == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)
