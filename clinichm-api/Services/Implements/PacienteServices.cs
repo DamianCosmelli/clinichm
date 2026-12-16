@@ -66,11 +66,13 @@ namespace clinichm_api.Services
                 if (!string.IsNullOrEmpty(term))
                 {
                     var pattern = $"%{term}%";
+                    // La pantalla filtraba sobre el nombre armado ("Nombre Apellido") y el DNI.
+                    // Comparar columna por columna pierde la búsqueda de nombre completo
+                    // ("Ana Perez") porque el espacio no está en ninguna columna; y el celular
+                    // nunca formó parte del filtro.
                     predicate = p =>
-                        EF.Functions.Like(p.Nombre, pattern) ||
-                        EF.Functions.Like(p.Apellido, pattern) ||
-                        EF.Functions.Like(p.DNI, pattern) ||
-                        EF.Functions.Like(p.Celular, pattern);
+                        EF.Functions.Like(p.Nombre + " " + p.Apellido, pattern) ||
+                        EF.Functions.Like(p.DNI, pattern);
                 }
 
                 var (items, total) = await _repository.GetPagedAsync(
@@ -142,11 +144,16 @@ namespace clinichm_api.Services
                         })
                         .ToList(),
                     PorMedioPublicidad = porMedio
-                        .Select(fila => new PacienteMedioDTO
+                        // El motor agrupa por el valor crudo: null y cadena vacía son claves
+                        // distintas. La pantalla las mostraba juntas como "No especificado".
+                        .GroupBy(fila => string.IsNullOrWhiteSpace(fila.Medio) ? "No especificado" : fila.Medio!)
+                        .Select(grupo => new PacienteMedioDTO
                         {
-                            Medio = string.IsNullOrWhiteSpace(fila.Medio) ? "No especificado" : fila.Medio!,
-                            Cantidad = fila.Cantidad
+                            Medio = grupo.Key,
+                            Cantidad = grupo.Sum(fila => fila.Cantidad)
                         })
+                        .OrderByDescending(m => m.Cantidad)
+                        .ThenBy(m => m.Medio)
                         .ToList()
                 };
             }

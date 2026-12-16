@@ -13,10 +13,10 @@ API REST monolítica que expone los módulos operativos de una clínica: turnos 
 pacientes y recepción, caja y cobros, comisiones, stock y productos, empleados, sucursales,
 usuarios/roles, auditoría, reportes Excel, integración WhatsApp y cotización del dólar.
 
-- **137 endpoints** distribuidos en **26 controladores**.
+- **140 endpoints** distribuidos en **26 controladores**.
 - **28 entidades** EF Core (Code-First) en **un único `DbContext`**.
 - **27 servicios** de aplicación y **9 repositorios** (1 genérico + 8 específicos).
-- **331 pruebas** xUnit (326 pasan, 5 fallan).
+- **411 pruebas** xUnit (411 pasan).
 - Organización en capas lógicas dentro de **un solo proyecto** (no hay proyectos separados de dominio/infraestructura).
 
 ---
@@ -350,7 +350,7 @@ dotnet build clinichm-api.sln
 
 ```
 dotnet test clinichm-api.sln
-→ Total: 409 · Superadas: 409 · Con error: 0
+→ Total: 411 · Superadas: 411 · Con error: 0
 ```
 
 Los 5 fallos registrados en la auditoría original ya tienen causa corregida:

@@ -5,6 +5,7 @@ using clinichm_api.Data;
 using clinichm_api.Models;
 using clinichm_api.Repositories;
 using clinichm_api.Services;
+using clinichm_api.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -91,6 +92,46 @@ public class PacientePaginationTests
     }
 
     [Fact]
+    public async Task GetPagedAsync_SearchByFullName_MatchesNameAndSurnameTogether()
+    {
+        using var context = NewContext();
+        var paciente = Paciente(0);
+        paciente.Nombre = "Ana";
+        paciente.Apellido = "Perez";
+        context.Pacientes.Add(paciente);
+        context.Pacientes.Add(Paciente(1));
+        await context.SaveChangesAsync();
+
+        // La pantalla filtraba sobre "Nombre Apellido": buscar cada columna por separado pierde
+        // el término con espacio.
+        var result = await NewService(context).GetPagedAsync(page: 1, pageSize: 10, search: "Ana Perez");
+
+        Assert.Equal(1, result.Total);
+        Assert.Single(result.Items);
+        Assert.Equal("Ana", result.Items[0].Nombre);
+        Assert.Equal("Perez", result.Items[0].Apellido);
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_SearchByFullName_IsTranslatedByARelationalProvider()
+    {
+        using var database = new SqliteTestDatabase();
+        await using var context = database.CreateContext();
+        var paciente = Paciente(0);
+        paciente.Nombre = "Ana";
+        paciente.Apellido = "Perez";
+        context.Pacientes.Add(paciente);
+        await context.SaveChangesAsync();
+
+        // Contra InMemory la expresión se evalúa en memoria y ocultaría un predicado que el motor
+        // relacional no sabe traducir; SQLite obliga a generar SQL.
+        var result = await NewService(context).GetPagedAsync(page: 1, pageSize: 10, search: "Ana Perez");
+
+        Assert.Equal(1, result.Total);
+        Assert.Equal("Ana", result.Items[0].Nombre);
+    }
+
+    [Fact]
     public async Task GetPagedAsync_PageSizeAboveTheCeiling_IsClampedByTheServer()
     {
         using var context = NewContext();
@@ -137,20 +178,24 @@ public class PacientePaginationTests
         Add(3, 45, "Facebook");
         Add(4, 55, "Radio");
         Add(5, 70, "");
+        Add(6, 30, "  ");
         await context.SaveChangesAsync();
 
         var result = await NewService(context).GetEstadisticasAsync();
 
-        Assert.Equal(6, result.Total);
+        Assert.Equal(7, result.Total);
         Assert.Equal(
-            new[] { 1, 1, 1, 1, 1, 1 },
+            new[] { 1, 2, 1, 1, 1, 1 },
             result.PorEdad.Select(e => e.Cantidad).ToArray());
         Assert.Equal(
             new[] { "0-18", "19-30", "31-40", "41-50", "51-60", "61+" },
             result.PorEdad.Select(e => e.Rango).ToArray());
 
         Assert.Equal(2, result.PorMedioPublicidad.Single(m => m.Medio == "Instagram").Cantidad);
-        Assert.Equal(1, result.PorMedioPublicidad.Single(m => m.Medio == "No especificado").Cantidad);
+        // La cadena vacía y solo espacios son claves distintas en el motor; el reporte las
+        // muestra juntas como "No especificado".
+        var sinEspecificar = Assert.Single(result.PorMedioPublicidad, m => m.Medio == "No especificado");
+        Assert.Equal(2, sinEspecificar.Cantidad);
     }
 
     [Fact]

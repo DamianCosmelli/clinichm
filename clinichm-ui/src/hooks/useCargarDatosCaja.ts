@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import {
   fetchMovimientosCaja,
   fetchResumenCaja,
-  type MovimientosCajaQuery,
+  type ResumenCajaQuery,
   type ResumenCaja,
 } from '../services/MovimientoCajaService';
 import { fetchMediosDePago } from '../services/mediosDePagoService';
@@ -29,7 +29,9 @@ const RESUMEN_VACIO: ResumenCaja = {
   serieMontos: [],
 };
 
-const useCargarDatosCaja = (query: MovimientosCajaQuery = {}) => {
+type CajaQuery = ResumenCajaQuery & { page?: number; pageSize?: number };
+
+const useCargarDatosCaja = (query: CajaQuery = {}) => {
   const [datos, setDatos] = useState<DatosCaja>({
     movimientos: [],
     totalMovimientos: 0,

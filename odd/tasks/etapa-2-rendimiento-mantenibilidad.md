@@ -105,7 +105,7 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
 
 ## Tasks
 
-- [ ] **T2.1** — Paginación y proyección de listados · S1 · M-BE-10 · `en curso` (los cuatro listados implementados: Pacientes `33e977b`, MovimientoCaja `f8a3937`, Turnos y AuditStock en el commit de este corte; pendiente el verificador independiente del riesgo ítem 3)
+- [ ] **T2.1** — Paginación y proyección de listados · S1 · M-BE-10 · `en curso` (los cuatro listados implementados: Pacientes `33e977b`, MovimientoCaja `f8a3937`, Turnos y AuditStock `df28311`; correcciones post-verificador en L10, recheck pendiente)
 - [x] **T2.2** - Unidad de trabajo y transacciones · S2 · M-BE-11 · `hecho` (2026-12-15)
 - [x] **T2.3** - Errores 500 sin detalle interno · S3 · M-BE-12 · `hecho` (`9338a75`, 2026-12-14)
 - [x] **T2.4** — Rate limiting en login · S4 · M-BE-13 · `hecho` (cerrado en T0.8; el pendiente opcional es el bloqueo persistente `423`)
@@ -425,3 +425,26 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
     -t:Rebuild -warnaserror` en 0, `typecheck` y `lint` del frontend en 0. S1 queda implementado en
     los cuatro listados; T2.1 sigue `en curso` hasta el verificador independiente (la tarea declara
     riesgo ítem 3).
+
+- **L10** - 2026-12-16, T2.1, ronda de corrección tras el verificador independiente (riesgo ítem 3).
+  - Veredicto inicial: S1 **no cumple** por dos blockers y desajustes documentales.
+  - **Blocker 1 — búsqueda por nombre completo.** La pantalla filtraba sobre `"Nombre Apellido"`
+    armado y sobre el DNI; el predicado del servidor comparaba cada columna por separado y además
+    incluía el celular (que nunca estuvo en el filtro). Buscar `"Ana Perez"` dejó de encontrar al
+    paciente. Se restauró el alcance original: `LIKE` sobre `Nombre + " " + Apellido` y sobre DNI,
+    sin celular. Pruebas nuevas en `PacientePaginationTests`: una sobre InMemory y otra sobre
+    SQLite para obligar a que el motor relacional traduzca la concatenación (InMemory evalúa en
+    memoria y ocultaría una expresión no traducible).
+  - **Blocker 2 — panel de Cobro truncado.** `Cobro.tsx` pedía solo la página 1 de cobros (25) y
+    no tenía paginador, así que los cobros anteriores desaparecían. Ahora pagina contra el
+    servidor con el mismo control que la tabla de Caja, y el filtro/orden los aplica el servidor
+    (se quitó el filtro y el orden en el cliente). Los catálogos (medios, sucursales) se cargan en
+    un efecto aparte para no repetirlos en cada página.
+  - **Advisories corregidos de paso:** `GetEstadisticasAsync` vuelve a unir las claves en blanco
+    (`""` y solo espacios) en un único "No especificado", como hacía el cliente; el tipo del query
+    de `useCargarDatosCaja` ya no acepta `idCierreCaja` (lo ignoraba en silencio).
+  - **Documentos:** `docs/backend.md` sigue diciendo 137 endpoints y 331 pruebas en el resumen;
+    `docs/README.md` decía 135 endpoints. Actualizados a 140 endpoints y 411 pruebas.
+  - GREEN de la corrección: `dotnet build -c Release -t:Rebuild -warnaserror` en 0, backend
+    **411/411** (409 + 2 de búsqueda por nombre completo), `typecheck`/`lint` en 0 y frontend
+    18 archivos / 50 pruebas en verde. Pendiente el recheck limitado a los blockers.

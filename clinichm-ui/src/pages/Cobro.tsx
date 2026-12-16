@@ -22,6 +22,8 @@ import IconoNotas from '../assets/IconoComentario.svg';
 import PopupNotas from '../components/common/PopupNotas';
 import iconoError from '../assets/triang_Error.svg'; 
 
+const PAGE_SIZE = 25;
+
 const Cobro: React.FC = () => {
   const [paciente, setPaciente] = useState<Paciente | null>(null); // Restaurar paciente
   const [dni, setDni] = useState<string>('');
@@ -29,37 +31,70 @@ const Cobro: React.FC = () => {
   const [mostrarContenedor, setMostrarContenedor] = useState(false); // Restaurar mostrarContenedor
   const [mensajeExito, setMensajeExito] = useState<string | null>(null); // Restaurar setMensajeExito
   const [movimientos, setMovimientos] = useState<MovimientoCaja[]>([]);
+  const [totalMovimientos, setTotalMovimientos] = useState(0);
+  const [page, setPage] = useState(1);
   const [sucursales, setSucursales] = useState<Sucursal[]>([]); // Estado para las sucursales
   const [mediosDePago, setMediosDePago] = useState<MedioDePago[]>([]); // Estado para los medios de pago
-  //mostrar popup de notas 
+  //mostrar popup de notas
   const [notasSeleccionadas, setNotasSeleccionadas] = useState<{id: number, notas: string} | null>(null);
   const [verNotas, setVerNotas] = useState<boolean>(false);
   const [mensajeStock, setMensajeStock] = useState<string | null>(null);
-  
+
   useEffect(() => {
-    const cargarDatos = async () => {
+    const cargarCatalogos = async () => {
       try {
-        // El panel es "Últimos movimientos": pide la página más reciente de cobros. Antes
-        // descargaba todos los movimientos y filtraba en el navegador.
-        const movimientosCaja = await fetchMovimientosCaja({
-          tipoMovimiento: 'cobro',
-          page: 1,
-          pageSize: 25,
-        });
-        setMovimientos(movimientosCaja.items);
-
-        const medios = await fetchMediosDePago(); // Obtener los medios de pago
+        const [medios, sucursalesData] = await Promise.all([
+          fetchMediosDePago(), // Obtener los medios de pago
+          ListaSucursales(), // Obtener las sucursales
+        ]);
         setMediosDePago(medios);
-
-        const sucursalesData = await ListaSucursales(); // Obtener las sucursales
         setSucursales(sucursalesData);
       } catch (error) {
         logError('Error al cargar los datos:', error);
       }
     };
 
-    cargarDatos();
+    cargarCatalogos();
   }, []);
+
+  useEffect(() => {
+    let cancelado = false;
+
+    const cargarMovimientos = async () => {
+      try {
+        // El panel es "Últimos movimientos": pide página por página los cobros al servidor. Antes
+        // descargaba todos los movimientos y filtraba en el navegador; filtrar solo la página 1
+        // sin paginador escondía los cobros viejos.
+        const movimientosCaja = await fetchMovimientosCaja({
+          tipoMovimiento: 'cobro',
+          page,
+          pageSize: PAGE_SIZE,
+        });
+
+        if (!cancelado) {
+          setMovimientos(movimientosCaja.items);
+          setTotalMovimientos(movimientosCaja.total);
+        }
+      } catch (error) {
+        if (!cancelado) {
+          logError('Error al cargar los movimientos de caja:', error);
+        }
+      }
+    };
+
+    cargarMovimientos();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [page]);
+
+  const totalPages = Math.max(1, Math.ceil(totalMovimientos / PAGE_SIZE));
+
+  const handlePageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextPage = Math.max(1, Math.min(totalPages, parseInt(e.target.value, 10) || 1));
+    setPage(nextPage);
+  };
 
     const handlerNotas = (id: number, nota: string) => {
     if (notasSeleccionadas?.id === id) {
@@ -72,10 +107,9 @@ const Cobro: React.FC = () => {
   }
 
   const movimientosFiltradosTabla = useMemo(() => {
+    // El filtro de tipo y el orden por fecha ya los aplica el servidor; repetirlos acá
+    // escondería cualquier diferencia entre ambos.
     return movimientos
-      .filter((mov: MovimientoCaja) => mov.tipoMovimiento.toLowerCase() === 'cobro') // Filtrar solo movimientos de tipo "Cobro"
-      .slice()
-      .sort((a: MovimientoCaja, b: MovimientoCaja) => new Date(b.fechaHora).getTime() - new Date(a.fechaHora).getTime()) // Ordenar por fecha descendente
       .map((mov: MovimientoCaja) => {
         const medioPago = mediosDePago.find((medio) => medio.id === mov.idMedioPago); // Obtener el medio de pago real
         const sucursal = sucursales.find((s) => s.id === mov.idSucursal); // Obtener la sucursal real
@@ -236,6 +270,17 @@ const Cobro: React.FC = () => {
             </div>
             <div className="w-full h-[400px] overflow-y-auto"> {/* Habilitar scroll */}
               <TableListados headers={TABLE_HEAD} rows={movimientosFiltradosTabla} showTooltip={false} /> {/* Desactivar Tooltip */}
+              <div className="flex justify-center items-center mt-4">
+                <div className="flex items-center mx-2">
+                  <input
+                    type="number"
+                    value={page}
+                    onChange={handlePageChange}
+                    className="w-12 text-center border rounded"
+                  />
+                  <span className="ml-2 font-bold">/ {totalPages}</span>
+                </div>
+              </div>
             </div>
           </div>
         ) : (

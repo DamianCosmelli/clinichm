@@ -6,7 +6,7 @@ Documentación técnica del proyecto, verificada sobre la rama `Refactor` (commi
 |---|---|
 | [arquitectura.md](./arquitectura.md) | Visión C4 (contexto y contenedores), stack, estilo arquitectónico de backend y frontend, contratos entre capas, modelo de dominio, integraciones, seguridad, despliegue y decisiones (AD-01…AD-12). |
 | [adr/ADR-001-autenticacion-y-autorizacion.md](./adr/ADR-001-autenticacion-y-autorizacion.md) | Decisión formal de autenticación: cookie `HttpOnly`, BCrypt, políticas por capacidad, same-origin, migración y criterios de aceptación. |
-| [backend.md](./backend.md) | Stack, arquitectura por capas, pipeline de middleware, modelo de datos, inventario de 135 endpoints, autenticación, configuración, tests y despliegue de `clinichm-api`. |
+| [backend.md](./backend.md) | Stack, arquitectura por capas, pipeline de middleware, modelo de datos, inventario de 140 endpoints, autenticación, configuración, tests y despliegue de `clinichm-api`. |
 | [frontend.md](./frontend.md) | Stack, routing y RBAC, flujo de autenticación, capa de datos, formularios, build y rendimiento, despliegue de `clinichm-ui`. |
 | [mejoras.md](./mejoras.md) | Puntos de mejora priorizados (Crítico → Bajo) con evidencia `archivo:línea`, impacto, propuesta y hoja de ruta por fases. |
 
@@ -29,7 +29,7 @@ Las mejoras se ejecutan con ODD, agrupadas por severidad en cuatro etapas:
 | Ámbito | Comando | Resultado |
 |---|---|---|
 | Backend · build | `dotnet build clinichm-api.sln` | Correcto — 0 advertencias, 0 errores |
-| Backend · tests | `dotnet test clinichm-api.sln` | 409 total · 409 pasan |
+| Backend · tests | `dotnet test clinichm-api.sln` | 411 total · 411 pasan |
 | Frontend · tipos | `npm run typecheck` | Correcto |
 | Frontend · lint | `npm run lint` | Correcto |
 | Frontend · build | `npm run build` | Correcto - 47 chunks, ≈147 kB gzip iniciales |
