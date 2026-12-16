@@ -23,7 +23,7 @@ backend y frontend.
 
 ## Criterio de salida
 
-- [ ] Los listados grandes aceptan `page`/`pageSize` y devuelven `{ items, total }`.
+- [x] Los listados grandes aceptan `page`/`pageSize` y devuelven `{ items, total }`.
 - [x] No queda ningún `.Result` ni `.Wait()` en el código de producción.
 - [x] Una respuesta 500 no incluye `ex.Message` ni `InnerException`; incluye un `traceId`.
 - [x] `POST /api/auth/login` responde 429 al superar el límite de intentos.
@@ -105,7 +105,7 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
 
 ## Tasks
 
-- [ ] **T2.1** — Paginación y proyección de listados · S1 · M-BE-10 · `en curso` (los cuatro listados implementados: Pacientes `33e977b`, MovimientoCaja `f8a3937`, Turnos y AuditStock `df28311`; correcciones post-verificador en L10, recheck pendiente)
+- [x] **T2.1** — Paginación y proyección de listados · S1 · M-BE-10 · `hecho` (2026-12-16; `33e977b` Pacientes, `f8a3937` MovimientoCaja, `df28311` Turnos y AuditStock, `d17be0e` correcciones del verificador; detalle en L7–L10)
 - [x] **T2.2** - Unidad de trabajo y transacciones · S2 · M-BE-11 · `hecho` (2026-12-15)
 - [x] **T2.3** - Errores 500 sin detalle interno · S3 · M-BE-12 · `hecho` (`9338a75`, 2026-12-14)
 - [x] **T2.4** — Rate limiting en login · S4 · M-BE-13 · `hecho` (cerrado en T0.8; el pendiente opcional es el bloqueo persistente `423`)
@@ -447,4 +447,6 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
     `docs/README.md` decía 135 endpoints. Actualizados a 140 endpoints y 411 pruebas.
   - GREEN de la corrección: `dotnet build -c Release -t:Rebuild -warnaserror` en 0, backend
     **411/411** (409 + 2 de búsqueda por nombre completo), `typecheck`/`lint` en 0 y frontend
-    18 archivos / 50 pruebas en verde. Pendiente el recheck limitado a los blockers.
+    18 archivos / 50 pruebas en verde.
+  - Recheck del verificador independiente: ambos blockers resueltos (`cumple`) y conteos de
+    docs consistentes (140 endpoints, 411 pruebas). **T2.1 cerrado**; sin sweep nuevo.
