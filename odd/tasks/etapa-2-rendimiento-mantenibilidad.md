@@ -27,7 +27,7 @@ backend y frontend.
 - [x] No queda ningún `.Result` ni `.Wait()` en el código de producción.
 - [x] Una respuesta 500 no incluye `ex.Message` ni `InnerException`; incluye un `traceId`.
 - [x] `POST /api/auth/login` responde 429 al superar el límite de intentos.
-- [x] CORS no usa `*` en ningún entorno; si la UI y el API comparten origen, el middleware se elimina.
+- [x] CORS no usa `*` en ningún entorno; se conserva con orígenes explícitos por entorno y `AllowCredentials` (variante de S5 para consumidores externos; el proxy same-origin no depende de CORS).
 - [ ] `GET /api/health` devuelve un objeto JSON, no un string serializado.
 - [ ] Swagger permite iniciar sesión y probar un endpoint protegido.
 - [ ] La aplicación arranca desde cualquier `cwd`.
@@ -469,5 +469,10 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
     configuración y conteos), `mejoras.md` (M-BE-14), `etapas.md` (M-BE-14 y M-BE-11) y conteos
     en `README.md`.
   - Verificación propia: `dotnet build -c Release -t:Rebuild -warnaserror` en 0; backend
-    **416/416** (411 + 5 de `CorsTests`). Sin cambios en frontend. Pendiente el verificador
-    independiente (riesgo ítem 2).
+    **416/416** (411 + 5 de `CorsTests`). Sin cambios en frontend.
+  - Verificador independiente (riesgo ítem 2): **cumple**, sin blockers. Probó además Production
+    (origen listado y no listado) y el preflight con métodos/cabeceras; se plegaron esos casos a
+    `CorsTests` (8 casos; backend **419/419**). Aviso pre-existente, fuera de T2.5: el `catch`
+    global de `Program.cs` registra el fallo de arranque pero no devuelve código de salida distinto
+    de 0. Se actualizaron conteos de pruebas en `clinichm-api/README.md` y `arquitectura.md`.
+  - `S5`/`T2.5` cerrados.

@@ -65,6 +65,51 @@ public class CorsTests : IClassFixture<ApiFactory>
         Assert.False(response.Headers.Contains("Access-Control-Allow-Origin"));
     }
 
+    [Fact]
+    public async Task PreflightFromListedOrigin_ReceivesMethodsAndHeaders()
+    {
+        using var client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Options, "/api/health");
+        request.Headers.Add("Origin", "http://localhost:5173");
+        request.Headers.Add("Access-Control-Request-Method", "GET");
+        request.Headers.Add("Access-Control-Request-Headers", "Content-Type");
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(
+            new[] { "http://localhost:5173" },
+            response.Headers.GetValues("Access-Control-Allow-Origin"));
+        Assert.Equal(
+            new[] { "true" },
+            response.Headers.GetValues("Access-Control-Allow-Credentials"));
+        Assert.True(response.Headers.Contains("Access-Control-Allow-Methods"));
+        Assert.True(response.Headers.Contains("Access-Control-Allow-Headers"));
+    }
+
+    [Fact]
+    public async Task Production_UnlistedOrigin_DoesNotReceiveCorsHeaders()
+    {
+        using var factory = new ProductionApiFactory();
+        using var client = factory.CreateClient();
+        using var response = await client.SendAsync(HealthGet("http://origen-no-listado.example"));
+
+        Assert.False(response.Headers.Contains("Access-Control-Allow-Origin"));
+    }
+
+    [Fact]
+    public async Task Production_ListedOrigin_ReceivesOriginAndCredentials()
+    {
+        using var factory = new ProductionApiFactory();
+        using var client = factory.CreateClient();
+        using var response = await client.SendAsync(HealthGet("http://3.14.68.191"));
+
+        Assert.Equal(
+            new[] { "http://3.14.68.191" },
+            response.Headers.GetValues("Access-Control-Allow-Origin"));
+        Assert.Equal(
+            new[] { "true" },
+            response.Headers.GetValues("Access-Control-Allow-Credentials"));
+    }
+
     [Theory]
     [InlineData("appsettings.Development.json")]
     [InlineData("appsettings.Production.json")]

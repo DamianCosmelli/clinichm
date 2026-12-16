@@ -23,7 +23,7 @@ API RESTful para la gestión integral de una clínica médica: turnos, pacientes
 | Swashbuckle (Swagger) | 6.6.2 | Documentación interactiva |
 | ClosedXML | 0.104.2 | Generación de reportes Excel |
 | Health Checks | 8.0.3 / 8.0.1 | Health checks de app y BD |
-| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 356 pruebas (unitarias + integración), en `clinichm-api.Tests` |
+| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 419 pruebas (unitarias + integración), en `clinichm-api.Tests` |
 
 ---
 
@@ -94,7 +94,7 @@ clinichm-api/
 ├── Utils/                   # AuthPolicies, CookieAuthEvents, PasswordHasher/Policy, filtros globales
 ├── Extensions/              # DI registration (ServiceCollectionExtensions)
 ├── Migrations/              # Migraciones versionadas; se aplican al arrancar
-├── Tests/                   # 54 archivos / 331 casos (xUnit + Moq + Mvc.Testing) - anidado en el proyecto API
+├── Tests/                   # 68 archivos / 419 casos (xUnit + Moq + Mvc.Testing) - anidado en el proyecto API
 ├── Properties/              # launchSettings.json
 ├── Scripts/                 # Scripts de utilidad (SQL, bash)
 ├── Mocks/                   # Datos de prueba (Excel, JSON)
@@ -447,14 +447,14 @@ El proyecto de pruebas vive en `clinichm-api.Tests/`, hermano del proyecto API, 
 
 Framework: **xUnit** + **Moq** + **EF Core InMemory** + **Microsoft.AspNetCore.Mvc.Testing**.
 
-**356 casos** entre servicios, controladores e integración de sesión.
+**419 casos** entre servicios, controladores e integración de sesión.
 
 ### Estado de verificación
 
 | Comprobación | Comando | Resultado |
 |---|---|---|
 | Build | `dotnet build clinichm-api.sln` | 0 advertencias, 0 errores |
-| Pruebas | `dotnet test clinichm-api.sln` | 356 total (356 pasan, 0 fallan) |
+| Pruebas | `dotnet test clinichm-api.sln` | 419 total (419 pasan, 0 fallan) |
 | Integración | `dotnet test clinichm-api.sln --filter FullyQualifiedName~Integration` | 33/33 en verde |
 
 El proyecto de pruebas ya no forma parte del artefacto de producción: `dotnet publish` no incluye
