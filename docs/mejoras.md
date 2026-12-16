@@ -621,6 +621,8 @@ comparaciones de secretos.
 
 ## M-BE-17 — Health check doblemente serializado
 
+**Estado:** `hecho` (T2.6, 2026-12-16) — `CheckHealthDetails` devuelve `StatusCode(código, response)` con el objeto anónimo; el cliente recibe `{ status, checks, totalDuration }` sin doble serialización.
+
 **Evidencia** `Controllers/HealthCheckController.cs`: serializa a `jsonResponse` y luego
 `return Ok(jsonResponse)` → el cliente recibe un **string** JSON escapado, no un objeto.
 
@@ -634,6 +636,8 @@ contrato no es el esperado.
 ---
 
 ## M-BE-18 — Swagger incompleto
+
+**Estado:** `hecho` (T2.6, 2026-12-16) — Swagger declara el esquema `cookieAuth` (`apiKey` en cookie, nombre vigente `clinichm.dev`/`__Host-clinichm`), el requisito global y el endpoint `POST /api/auth/login` para iniciar sesión y probar endpoints protegidos.
 
 **Evidencia** `Program.cs:132-161` declara solo el esquema `ApiKey`; no hay `Bearer`.
 

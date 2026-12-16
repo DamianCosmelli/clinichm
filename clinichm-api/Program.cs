@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.OpenApi.Models;
 
 var MyAllowSpecificOrigins = "_myAllowSpecificOrigins";
 var builder = WebApplication.CreateBuilder(args);
@@ -82,15 +83,16 @@ try
 
     // Autenticación por cookie de sesión (ADR-001 §9.2). La cookie es host-only,
     // HttpOnly y SameSite=Strict; en producción lleva el prefijo __Host- y Secure=Always.
+    var isProductionEnvironment = builder.Environment.IsProduction();
+    var sessionCookieName = isProductionEnvironment ? "__Host-clinichm" : "clinichm.dev";
     builder.Services
         .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
         .AddCookie(options =>
         {
-            var isProduction = builder.Environment.IsProduction();
-            options.Cookie.Name = isProduction ? "__Host-clinichm" : "clinichm.dev";
+            options.Cookie.Name = sessionCookieName;
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Strict;
-            options.Cookie.SecurePolicy = isProduction ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+            options.Cookie.SecurePolicy = isProductionEnvironment ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
             options.Cookie.Path = "/";
             options.Cookie.Domain = null;
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
@@ -192,6 +194,29 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new() { Title = "Mi API", Version = "v1" });
+    // La sesión es una cookie HttpOnly: Swagger UI la conserva al probar el login y el navegador
+    // la envía en los endpoints protegidos. Se declara con el nombre vigente del entorno.
+    c.AddSecurityDefinition("cookieAuth", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.ApiKey,
+        In = ParameterLocation.Cookie,
+        Name = sessionCookieName,
+        Description = "Cookie de sesión HttpOnly emitida por POST /api/auth/login. Iniciar sesión desde Swagger UI y luego ejecutar el endpoint protegido; el navegador envía la cookie automáticamente."
+    });
+    c.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "cookieAuth"
+                }
+            },
+            Array.Empty<string>()
+        }
+    });
 });
 
     builder.Services.Configure<EncryptionSettings>(builder.Configuration.GetSection("Encryption"));

@@ -55,8 +55,8 @@ Leyenda de estado: `pendiente` · `en curso` · `hecha` · `parcial` · `bloquea
 | M-BE-14 | Medio | Backend | CORS abierto | 2 | T2.5 | `hecho` |
 | M-BE-15 | Medio → 1 | Backend | Instanciación directa de servicios | 1 | T1.2 | `hecho` |
 | M-BE-16 | Medio → 0 | Backend | Comparación de API Key no constante | 0 | T0.6 | `hecho` |
-| M-BE-17 | Medio | Backend | Health check doblemente serializado | 2 | T2.6 | `pendiente` |
-| M-BE-18 | Medio | Backend | Swagger sin esquema de sesión | 2 | T2.6 | `pendiente` |
+| M-BE-17 | Medio | Backend | Health check doblemente serializado | 2 | T2.6 | `hecho` |
+| M-BE-18 | Medio | Backend | Swagger sin esquema de sesión | 2 | T2.6 | `hecho` |
 | M-BE-19 | Medio | Backend | Configuración frágil | 2 | T2.7 | `pendiente` |
 | M-FE-07 | Medio | Frontend | Duplicación del patrón `fetch` | 2 | T2.8 | `pendiente` |
 | M-FE-10 | Medio | Frontend | Librerías duplicadas | 2 | T2.9 | `pendiente` |

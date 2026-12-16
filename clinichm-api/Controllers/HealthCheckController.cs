@@ -1,8 +1,8 @@
 using clinichm_api.Utils;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using System.Text.Json;
 
 [ApiController]
 [Route("api/health")]
@@ -48,8 +48,10 @@ public class HealthCheckController : ControllerBase
             totalDuration = report.TotalDuration.TotalMilliseconds
         };
 
-        var jsonResponse = JsonSerializer.Serialize(response, new JsonSerializerOptions { WriteIndented = true });
-
-        return report.Status == HealthStatus.Healthy ? Ok(jsonResponse) : StatusCode(503, jsonResponse);
+        return StatusCode(
+            report.Status == HealthStatus.Healthy
+                ? StatusCodes.Status200OK
+                : StatusCodes.Status503ServiceUnavailable,
+            response);
     }
 }

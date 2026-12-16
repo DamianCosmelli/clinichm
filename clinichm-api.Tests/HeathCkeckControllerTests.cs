@@ -61,8 +61,11 @@ public class HealthCheckControllerTests
 
         Assert.NotNull(result);
         Assert.Equal(503, result!.StatusCode);
-        var jsonResponse = result.Value?.ToString();
+        // El cuerpo debe ser el objeto de respuesta, no un string JSON que obligue a parsear dos veces.
+        Assert.IsNotType<string>(result.Value);
+        var jsonResponse = System.Text.Json.JsonSerializer.Serialize(result.Value);
         Assert.Contains("Database connection failed", jsonResponse);
+        Assert.Contains("Unhealthy", jsonResponse);
     }
 }
 

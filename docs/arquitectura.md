@@ -115,7 +115,7 @@ flowchart TB
 | Excel | ClosedXML | 0.104.2 | Importación/exportación |
 | Salud | HealthChecks + MySQL | 8.0.3 / 8.0.1 | `/api/health` |
 | Cliente HTTP | `IHttpClientFactory` (`HttpClient` inyectado) | — | WhatsApp y Dólar |
-| Pruebas | xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 419 pruebas (unitarias + integración) |
+| Pruebas | xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 422 pruebas (unitarias + integración) |
 
 ### 4.2 Frontend
 
@@ -528,7 +528,7 @@ flowchart LR
 | Atributo | Evaluación | Evidencia |
 |---|---|---|
 | **Mantenibilidad** | Regular | Capas claras y convenciones consistentes; componentes de 400–700 líneas y 203 `console.*` restan |
-| **Testabilidad** | Mejorando | Backend 419 pruebas; frontend 50 con Vitest |
+| **Testabilidad** | Mejorando | Backend 422 pruebas; frontend 50 con Vitest |
 | **Seguridad** | Débil | Ver §10: autorización inexistente y contraseñas reversibles |
 | **Rendimiento** | Regular | API sin paginación (2 usos de `Skip`/`Take`); frontend con 3,16 MB en un chunk |
 | **Escalabilidad** | Limitada | Monolito con estado por proceso; sin caché distribuida ni paginación |

@@ -16,7 +16,7 @@ usuarios/roles, auditoría, reportes Excel, integración WhatsApp y cotización 
 - **140 endpoints** distribuidos en **26 controladores**.
 - **28 entidades** EF Core (Code-First) en **un único `DbContext`**.
 - **27 servicios** de aplicación y **9 repositorios** (1 genérico + 8 específicos).
-- **419 pruebas** xUnit (419 pasan).
+- **422 pruebas** xUnit (422 pasan).
 - Organización en capas lógicas dentro de **un solo proyecto** (no hay proyectos separados de dominio/infraestructura).
 
 ---
@@ -227,6 +227,14 @@ descargar todas las filas:
 - `GET api/MovimientoCaja/cierre/{idCierreCaja}`: movimientos de un cierre. Está acotado por clave,
   así que devuelve el conjunto completo y no es un listado creciente.
 
+### Salud y Swagger
+
+`GET api/health` (anónimo) devuelve `{ status }`. `GET api/health/details` (política
+`Admin.Health`) devuelve `{ status, checks, totalDuration }` como objeto JSON. En Development,
+Swagger publica el esquema `cookieAuth` (`apiKey` en cookie, nombre vigente de la cookie de
+sesión) y el requisito global; el login `POST api/auth/login` se prueba desde la misma página y
+el navegador envía la cookie HttpOnly en los endpoints protegidos.
+
 ---
 
 ## 8. Seguridad y autenticación (comportamiento real)
@@ -354,7 +362,7 @@ dotnet build clinichm-api.sln
 
 ```
 dotnet test clinichm-api.sln
-→ Total: 419 · Superadas: 419 · Con error: 0
+→ Total: 422 · Superadas: 422 · Con error: 0
 ```
 
 Los 5 fallos registrados en la auditoría original ya tienen causa corregida:
