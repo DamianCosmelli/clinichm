@@ -444,7 +444,7 @@ flowchart LR
 | Hashing de contraseñas | **Presente** (BCrypt; ventana AES heredada) | `PasswordHasher`, `UsuarioServices` |
 | Exposición de contraseñas | **Eliminada** | Sin endpoint de lectura; hash irreversible |
 | Validación de entrada | Parcial | DTOs sin `DataAnnotations`; Zod solo en cliente |
-| CORS | Abierto en desarrollo | `AllowedOrigins: ["*"]` |
+| CORS | Acotado por entorno | `AllowedOrigins` con orígenes explícitos y credenciales; sin comodín (`Program.cs` rechaza `*`) |
 | TLS | Fuera de la aplicación | Depende del proxy externo |
 | Rate limiting | **Presente** | `LoginAttemptLimiter`: 5 intentos/minuto por usuario e IP; `429` al exceder |
 | Firma del webhook WhatsApp | **Presente** | `WhatsAppSignatureMiddleware` (HMAC-SHA256, falla cerrado) |

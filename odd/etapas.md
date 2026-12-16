@@ -49,10 +49,10 @@ Leyenda de estado: `pendiente` · `en curso` · `hecha` · `parcial` · `bloquea
 | M-FE-03 | Alto | Frontend | Errores invisibles | 1 | T1.5 | `hecho` |
 | M-FE-04 | Alto | Frontend | N+1 en auditorías | 1 | T1.7 | `hecho` |
 | M-BE-10 | Medio | Backend | Listados sin paginación | 2 | T2.1 | `hecho` |
-| M-BE-11 | Medio | Backend | Sin unidad de trabajo | 2 | T2.2 | `pendiente` |
+| M-BE-11 | Medio | Backend | Sin unidad de trabajo | 2 | T2.2 | `hecho` |
 | M-BE-12 | Medio | Backend | Fuga de detalles en 500 | 2 | T2.3 | `hecho` |
 | M-BE-13 | Medio | Backend | Login sin rate limiting | 2 | T2.4 | `hecho` (cerrado en T0.8) |
-| M-BE-14 | Medio | Backend | CORS abierto | 2 | T2.5 | `pendiente` |
+| M-BE-14 | Medio | Backend | CORS abierto | 2 | T2.5 | `hecho` |
 | M-BE-15 | Medio → 1 | Backend | Instanciación directa de servicios | 1 | T1.2 | `hecho` |
 | M-BE-16 | Medio → 0 | Backend | Comparación de API Key no constante | 0 | T0.6 | `hecho` |
 | M-BE-17 | Medio | Backend | Health check doblemente serializado | 2 | T2.6 | `pendiente` |

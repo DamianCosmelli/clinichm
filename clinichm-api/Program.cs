@@ -125,19 +125,26 @@ try
         }
     });
 
-    // Lee los orígenes desde appsettings.json
-    var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>();
+    // Lee los orígenes permitidos desde appsettings. La política admite credenciales (cookie de
+    // sesión), así que el comodín no es una opción: WithOrigins("*") con AllowCredentials es inválido.
+    var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+    if (allowedOrigins.Any(origin => origin == "*"))
+    {
+        throw new InvalidOperationException(
+            "AllowedOrigins no admite el comodín \"*\"; enumera los orígenes permitidos.");
+    }
 
     builder.Services.AddCors(options =>
     {
         options.AddPolicy(name: MyAllowSpecificOrigins,
                         policy =>
                         {
-                            if (allowedOrigins != null && allowedOrigins.Length > 0)
+                            if (allowedOrigins.Length > 0)
                             {
                                 policy.WithOrigins(allowedOrigins)
                                         .AllowAnyMethod()
-                                        .AllowAnyHeader();
+                                        .AllowAnyHeader()
+                                        .AllowCredentials();
                             }
                         });
     });

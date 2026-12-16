@@ -569,7 +569,11 @@ y auditoría de intentos fallidos.
 
 ---
 
-## M-BE-14 — CORS abierto
+## M-BE-14 - CORS abierto
+
+**Estado:** `hecho` (T2.5, 2026-12-16) - `appsettings.Development.json` lista `http://localhost:5173`
+en lugar de `*`; `Program.cs` rechaza el comodín al arrancar y la política usa orígenes explícitos
+con `AllowCredentials`. Production ya listaba orígenes explícitos.
 
 **Evidencia** `conf/appsettings.Development.json` → `"AllowedOrigins": ["*"]`; `Program.cs:87-99`
 aplica `WithOrigins(allowedOrigins)`.

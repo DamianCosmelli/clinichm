@@ -27,7 +27,7 @@ backend y frontend.
 - [x] No queda ningún `.Result` ni `.Wait()` en el código de producción.
 - [x] Una respuesta 500 no incluye `ex.Message` ni `InnerException`; incluye un `traceId`.
 - [x] `POST /api/auth/login` responde 429 al superar el límite de intentos.
-- [ ] CORS no usa `*` en ningún entorno; si la UI y el API comparten origen, el middleware se elimina.
+- [x] CORS no usa `*` en ningún entorno; si la UI y el API comparten origen, el middleware se elimina.
 - [ ] `GET /api/health` devuelve un objeto JSON, no un string serializado.
 - [ ] Swagger permite iniciar sesión y probar un endpoint protegido.
 - [ ] La aplicación arranca desde cualquier `cwd`.
@@ -109,7 +109,7 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
 - [x] **T2.2** - Unidad de trabajo y transacciones · S2 · M-BE-11 · `hecho` (2026-12-15)
 - [x] **T2.3** - Errores 500 sin detalle interno · S3 · M-BE-12 · `hecho` (`9338a75`, 2026-12-14)
 - [x] **T2.4** — Rate limiting en login · S4 · M-BE-13 · `hecho` (cerrado en T0.8; el pendiente opcional es el bloqueo persistente `423`)
-- [ ] **T2.5** — CORS acotado o eliminado · S5 · M-BE-14 · `pendiente` (producción ya lista orígenes explícitos; falta retirar el `*` de desarrollo)
+- [x] **T2.5** - CORS acotado o eliminado · S5 · M-BE-14 · `hecho` (2026-12-16; lista explícita con `AllowCredentials` y rechazo de `*` al arrancar; detalle en L11)
 - [ ] **T2.6** — Health check y Swagger coherentes · S6 · M-BE-17, M-BE-18 · `pendiente`
 - [ ] **T2.7** — Configuración estándar · S7 · M-BE-19 · `pendiente`
 - [ ] **T2.8** — Cliente HTTP tipado · S8 · M-FE-07 · `pendiente`

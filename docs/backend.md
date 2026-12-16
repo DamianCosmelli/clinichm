@@ -16,7 +16,7 @@ usuarios/roles, auditoría, reportes Excel, integración WhatsApp y cotización 
 - **140 endpoints** distribuidos en **26 controladores**.
 - **28 entidades** EF Core (Code-First) en **un único `DbContext`**.
 - **27 servicios** de aplicación y **9 repositorios** (1 genérico + 8 específicos).
-- **411 pruebas** xUnit (411 pasan).
+- **416 pruebas** xUnit (416 pasan).
 - Organización en capas lógicas dentro de **un solo proyecto** (no hay proyectos separados de dominio/infraestructura).
 
 ---
@@ -252,6 +252,10 @@ middleware de autenticación de ASP.NET Core:
 5. **Webhook** - `POST /api/webhook` no usa sesión pero exige `X-Hub-Signature-256` (HMAC-SHA256
    sobre el cuerpo crudo con `WhatsAppApi:AppSecret`, comparación de tiempo constante). Sin secreto
    configurado o con firma inválida responde `401`; `GET` valida `hub.verify_token`.
+6. **CORS** - `Program.cs` lee `AllowedOrigins` y rechaza el comodín `*` al arrancar. Solo los
+   orígenes listados reciben cabeceras CORS, con `AllowCredentials` para la cookie de sesión.
+   Development declara `http://localhost:5173`; Production mantiene su lista explícita. La UI
+   servida por nginx y el proxy de Vite comparten origen y no dependen de CORS.
 
 ### Consecuencia operativa
 
@@ -292,8 +296,8 @@ builder.Configuration
 | Archivo | Estado en Git | Contenido |
 |---|---|---|
 | `conf/appsettings.json` | versionado | Solo `Logging` |
-| `conf/appsettings.Development.json` | versionado | `WhatsAppApi`, `DolarApi`, `AllowedOrigins` |
-| `conf/appsettings.Production.json` | versionado | Overrides de producción sin secretos |
+| `conf/appsettings.Development.json` | versionado | `WhatsAppApi`, `DolarApi`, `AllowedOrigins` (orígenes explícitos, sin comodín) |
+| `conf/appsettings.Production.json` | versionado | Overrides de producción sin secretos (`AllowedOrigins` explícitos) |
 | `conf/toxinas.json` | versionado | Valores unitarios de toxinas |
 
 Las credenciales (`ConnectionStrings__DefaultConnection`, `WhatsAppApi__AppSecret`,
@@ -350,7 +354,7 @@ dotnet build clinichm-api.sln
 
 ```
 dotnet test clinichm-api.sln
-→ Total: 411 · Superadas: 411 · Con error: 0
+→ Total: 416 · Superadas: 416 · Con error: 0
 ```
 
 Los 5 fallos registrados en la auditoría original ya tienen causa corregida:
