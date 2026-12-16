@@ -46,11 +46,11 @@ public class MovimientoCajaServiceTests
         await context.SaveChangesAsync();
 
         // Act
-        var result = await service.GetAllAsync();
+        var result = await service.GetPagedAsync(null, null, null, null, null, null, null);
 
         // Assert
         Assert.NotNull(result);
-        Assert.Equal(2, result.Count());
+        Assert.Equal(2, result.Total);
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public class MovimientoCajaServiceTests
         await context.SaveChangesAsync();
 
         // Act
-        var result = (await service.GetAllAsync()).ToList();
+        var result = (await service.GetPagedAsync(null, null, null, null, null, null, null)).Items.ToList();
 
         // Assert
         Assert.Equal("nota con movimiento", result.Single(m => m.NumeroFactura == "123").Notas);

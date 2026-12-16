@@ -58,9 +58,9 @@ public class MovimientoCajaControllerTests
         var actionResult = Assert.IsType<ActionResult<MovimientoCajaResponseDTO>>(result);
 
         // Verificar que ahora hay 1 movimiento de caja en la BD
-        var movimientosCaja = await service.GetAllAsync();
-        Assert.Single(movimientosCaja);
-        Assert.Equal(1, movimientosCaja.First().IdMedico);
+        var movimientosCaja = await service.GetPagedAsync(null, null, null, null, null, null, null);
+        Assert.Single(movimientosCaja.Items);
+        Assert.Equal(1, movimientosCaja.Items.First().IdMedico);
     }
 
     [Fact]
@@ -89,16 +89,16 @@ public class MovimientoCajaControllerTests
         await context.SaveChangesAsync();
 
         // Act
-        var result = await controller.GetAll();
+        var result = await controller.GetAll(null, null, null, null, null, null, null);
 
         // Assert
         var actionResult = Assert.IsType<OkObjectResult>(result.Result);
 
-        // Aquí, solo esperamos IEnumerable<MovimientoCajaDTO> en lugar de una List
-        var returnValue = Assert.IsType<List<MovimientoCajaResponseDTO>>(actionResult.Value);
-        
+        var returnValue = Assert.IsType<PagedResult<MovimientoCajaResponseDTO>>(actionResult.Value);
+
         // Asegurarnos de que haya 2 elementos en la secuencia
-        Assert.Equal(2, returnValue.Count());
+        Assert.Equal(2, returnValue.Total);
+        Assert.Equal(2, returnValue.Items.Count);
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public class MovimientoCajaControllerTests
         var result = await controller.Delete(1);
 
         // Assert
-        var movimientosCaja = await service.GetAllAsync(); 
+        var movimientosCaja = (await service.GetPagedAsync(null, null, null, null, null, null, null)).Items;
         Assert.Empty(movimientosCaja);
     }
 }

@@ -29,7 +29,7 @@ Las mejoras se ejecutan con ODD, agrupadas por severidad en cuatro etapas:
 | Ámbito | Comando | Resultado |
 |---|---|---|
 | Backend · build | `dotnet build clinichm-api.sln` | Correcto — 0 advertencias, 0 errores |
-| Backend · tests | `dotnet test clinichm-api.sln` | 384 total · 384 pasan |
+| Backend · tests | `dotnet test clinichm-api.sln` | 404 total · 404 pasan |
 | Frontend · tipos | `npm run typecheck` | Correcto |
 | Frontend · lint | `npm run lint` | Correcto |
 | Frontend · build | `npm run build` | Correcto - 47 chunks, ≈147 kB gzip iniciales |

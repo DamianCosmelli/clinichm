@@ -39,8 +39,14 @@ const Cobro: React.FC = () => {
   useEffect(() => {
     const cargarDatos = async () => {
       try {
-        const movimientosCaja = await fetchMovimientosCaja();
-        setMovimientos(movimientosCaja);
+        // El panel es "Últimos movimientos": pide la página más reciente de cobros. Antes
+        // descargaba todos los movimientos y filtraba en el navegador.
+        const movimientosCaja = await fetchMovimientosCaja({
+          tipoMovimiento: 'cobro',
+          page: 1,
+          pageSize: 25,
+        });
+        setMovimientos(movimientosCaja.items);
 
         const medios = await fetchMediosDePago(); // Obtener los medios de pago
         setMediosDePago(medios);

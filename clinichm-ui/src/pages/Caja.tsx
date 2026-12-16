@@ -1,5 +1,5 @@
 import { logError } from '../utils/logger';
-import React, { useState, useMemo, useContext } from 'react';
+import React, { useState, useMemo, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ReactApexChart from 'react-apexcharts';
 import BotonConIcono from "../components/common/BotonConIcono";
@@ -24,12 +24,13 @@ import PopupNotas from '../components/common/PopupNotas';
 import { generarInformeMovimientosyCom } from '../services/MovimientoCajaService';
 
 
+const PAGE_SIZE = 25;
+
 const Caja: React.FC = () => {
   const [mostrarPopup, setMostrarPopup] = useState(false);
   const [fecha, setFecha] = useState<string>(new Date().toISOString().split('T')[0]); // Fecha actual
   const navigate = useNavigate();
   const { user } = useContext(AuthContext);
-  const { movimientos, mediosDePago, sucursales, error, cierresCaja } = useCargarDatosCaja();
   const [filtro, setFiltro] = useState({
     mes: 'este-mes',
     tipoMovimiento: 'todos-los-movimientos',
@@ -38,31 +39,33 @@ const Caja: React.FC = () => {
     ? user?.usuarioData?.sucursalID?.toString() ?? "todos"
     : "todos",
   });
+  const [page, setPage] = useState(1);
+
+  // Los filtros que la pantalla resolvía en el navegador ahora viajan al servidor. "este-mes"
+  // conserva su comportamiento histórico de NO filtrar por mes; la etiqueta engañosa es un
+  // hallazgo aparte que no se corrige acá para no cambiar lo que muestra el panel por defecto.
+  const filtroServidor = useMemo(() => ({
+    mes: filtro.mes === 'este-mes' ? undefined : parseInt(filtro.mes, 10),
+    tipoMovimiento: filtro.tipoMovimiento === 'todos-los-movimientos' ? undefined : filtro.tipoMovimiento,
+    medioPago: filtro.medioPago === 'todos' ? undefined : parseInt(filtro.medioPago, 10),
+    sucursal: filtro.sucursal === 'todos' ? undefined : parseInt(filtro.sucursal, 10),
+  }), [filtro]);
+
+  // Cambiar cualquier filtro vuelve a la primera página.
+  useEffect(() => {
+    setPage(1);
+  }, [filtro]);
+
+  const { movimientos, totalMovimientos, resumen, mediosDePago, sucursales, error, cierresCaja } =
+    useCargarDatosCaja({ ...filtroServidor, page });
+
+  const totalPages = Math.max(1, Math.ceil(totalMovimientos / PAGE_SIZE));
 
   // Mostrar pantalla de carga si no hay datos
   const isLoading = !movimientos.length && !cierresCaja.length;
   //mostrar popup de notas 
   const [notasSeleccionadas, setNotasSeleccionadas] = useState<{id: number, notas: string} | null>(null);
   const [verNotas, setVerNotas] = useState<boolean>(false);
-
-  const movimientosFiltrados = useMemo(() => {
-  
-    return movimientos.filter((mov) => {
-      const mesMovimiento = new Date(mov.fechaHora).getMonth() + 1; // Obtener el mes del movimiento
-      const cumpleMes =
-        filtro.mes === 'este-mes' || mesMovimiento === parseInt(filtro.mes, 10);
-      const cumpleTipo =
-        filtro.tipoMovimiento === 'todos-los-movimientos' ||
-        mov.tipoMovimiento.toLowerCase() === filtro.tipoMovimiento.toLowerCase();
-      const cumpleMedio =
-        filtro.medioPago === 'todos' ||
-        mov.idMedioPago === parseInt(filtro.medioPago, 10);
-      const cumpleSucursal =
-        filtro.sucursal === 'todos' ||
-        mov.idSucursal === parseInt(filtro.sucursal, 10);
-      return cumpleMes && cumpleTipo && cumpleMedio && cumpleSucursal;
-    });
-  }, [movimientos, filtro]);
 
   const handlerNotas = (id: number, nota: string) => {
     if (notasSeleccionadas?.id === id) {
@@ -75,7 +78,7 @@ const Caja: React.FC = () => {
   }
 
   const movimientosFiltradosTabla = useMemo(() => {
-    return movimientosFiltrados
+    return movimientos
       .slice() // Crear una copia para no mutar el original
       .sort((a, b) => new Date(b.fechaHora).getTime() - new Date(a.fechaHora).getTime()) // Ordenar por fecha descendente
       .map((mov) => {
@@ -143,7 +146,7 @@ const Caja: React.FC = () => {
         };
       });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [movimientosFiltrados, mediosDePago, sucursales]);
+  }, [movimientos, mediosDePago, sucursales]);
 
   const TABLE_HEAD_CIERRES = ["Cierre de caja", "Operación", "Sede", "Monto"];
 
@@ -207,45 +210,19 @@ const Caja: React.FC = () => {
     return <div className="error-message">{error}</div>;
   }
 
-  const calcularTotalesPorMedioDePago = () => {
-    const totalesPorMedio: Record<number, number> = {};
-    movimientosFiltrados.forEach((mov) => {
-      if (totalesPorMedio[mov.idMedioPago] === undefined) {
-        totalesPorMedio[mov.idMedioPago] = 0;
-      }
-      if ((mov.tipoMovimiento.toLowerCase() === "retiro") ||
-          (mov.tipoMovimiento.toLowerCase() === "vuelto")){
-        totalesPorMedio[mov.idMedioPago] -= Math.abs(mov.monto);
-      } else {
-        totalesPorMedio[mov.idMedioPago] += mov.monto;
-      }
-    });
-    return totalesPorMedio;
-  };
+  // Los totales y la serie llegan calculados por el servidor sobre el mismo filtro que la página.
+  // Sumar solo la página visible daría totales falsos.
+  const totalesPorMedio: Record<number, number> = {};
+  resumen.totalesPorMedio.forEach(({ idMedioPago, total }) => {
+    totalesPorMedio[idMedioPago] = total;
+  });
+  const ingresosTotales = resumen.ingresosTotales;
+  const seriesData = resumen.serieMontos;
 
-  const calcularIngresosTotales = () => {
-    return movimientosFiltrados
-      .filter((mov) => mov.idMedioPago !== 2 &&
-                       mov.idMedioPago !== 6) // Excluir Efectivo Dolar y Sin cargo
-      .reduce((total, mov) => {
-        if ((mov.tipoMovimiento.toLowerCase() === "retiro") ||
-            (mov.tipoMovimiento.toLowerCase() === "vuelto")){
-          return total - Math.abs(mov.monto);
-        }
-        return total + mov.monto;
-      }, 0);
+  const handlePageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextPage = Math.max(1, Math.min(totalPages, parseInt(e.target.value, 10) || 1));
+    setPage(nextPage);
   };
-
-  const generarDatosGrafico = () => {
-    const seriesData = movimientosFiltrados
-      .filter((mov) => mov.idMedioPago !== 2 && // Excluir Efectivo Dolar
-                       mov.idMedioPago !== 6) // Excluir Sin Cargo
-      .map((mov) => mov.monto);
-    return { seriesData };
-  };
-
-  const totalesPorMedio = calcularTotalesPorMedioDePago();
-  const { seriesData } = generarDatosGrafico();
 
   const ApexChart = () => {
     const state = {
@@ -420,7 +397,7 @@ const Caja: React.FC = () => {
                 </div>
               </div>
               <div className="mt-2 text-[#111] font-poppins text-2xl font-semibold leading-[150%] tracking-[-0.48px] flex items-center">
-                ${calcularIngresosTotales().toFixed(2)}
+                ${ingresosTotales.toFixed(2)}
               </div>
               <div className="chart-body">
                 <ApexChart />
@@ -489,6 +466,17 @@ const Caja: React.FC = () => {
           </div>
           <div className="w-full h-[400px] overflow-y-auto"> {/* Habilitar scroll */}
             <TableListados headers={TABLE_HEAD} rows={movimientosFiltradosTabla} />
+            <div className="flex justify-center items-center mt-4">
+              <div className="flex items-center mx-2">
+                <input
+                  type="number"
+                  value={page}
+                  onChange={handlePageChange}
+                  className="w-12 text-center border rounded"
+                />
+                <span className="ml-2 font-bold">/ {totalPages}</span>
+              </div>
+            </div>
           </div>
         </div>
 

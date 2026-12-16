@@ -1,6 +1,6 @@
 import { logError } from '../utils/logger';
 import { useEffect, useState } from 'react';
-import { fetchMovimientosCaja } from '../services/MovimientoCajaService';
+import { fetchMovimientosDeCierre } from '../services/MovimientoCajaService';
 import { fetchMediosDePago } from '../services/mediosDePagoService';
 import { ListaEmpleados } from '../services/empleadosService';
 import { MovimientoCaja } from '../models/MovimientoCaja';
@@ -28,7 +28,7 @@ const useCargarCierreCaja = (idCierreCaja: number = 0): CierreCajaState => {
     const cargarDatos = async () => {
       try {
         const [movimientos, mediosDePago, empleados] = await Promise.all([
-          fetchMovimientosCaja(),
+          fetchMovimientosDeCierre(idCierreCaja),
           fetchMediosDePago(),
           ListaEmpleados(),
         ]);

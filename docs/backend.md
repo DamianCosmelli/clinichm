@@ -186,8 +186,8 @@ Todos los controladores usan `[Route("api/[controller]")]` y `[ApiController]`.
 | `MedicosController` | `api/Medicos` | 5 | CRUD médicos |
 | `MedicoTratamientoController` | `api/MedicoTratamiento` | 5 | Asignación médico↔tratamiento |
 | `MedioDePagoController` | `api/MedioDePago` | 5 | CRUD medios de pago |
-| `MovimientoCajaController` | `api/MovimientoCaja` | 7 | Movimientos, retiros y export |
-| `PacientesController` | `api/Pacientes` | 9 | ABM, búsqueda DNI, filtros clínicos |
+| `MovimientoCajaController` | `api/MovimientoCaja` | 9 | Movimientos, resumen, cierre, retiros y export |
+| `PacientesController` | `api/Pacientes` | 10 | ABM, búsqueda DNI, listado paginado, estadísticas |
 | `PagoDeComisionesController` | `api/PagoDeComisiones` | 6 | Liquidación de comisiones |
 | `ProductoController` | `api/Producto` | 5 | CRUD productos |
 | `RecepcionPacientesController` | `api/RecepcionPacientes` | 7 | Ingreso/egreso y estados |
@@ -202,7 +202,30 @@ Todos los controladores usan `[Route("api/[controller]")]` y `[ApiController]`.
 | `AuthController` | `api/auth` | 5 | Login, logout, sesión, cambio y reset de contraseña |
 | `WhatsAppWebhookController` | `api/webhook` | 2 | Webhook Meta/WhatsApp Cloud API |
 
-**Total: 137 endpoints.**
+**Total: 140 endpoints.**
+
+### Listados paginados
+
+`GET api/Pacientes` y `GET api/MovimientoCaja` devuelven una página con la forma
+`{ items, total, page, pageSize }` (`PagedResult<T>`). El servidor normaliza los parámetros
+(`Pagination.Normalize`): página mínima 1, `pageSize` por defecto 25 y techo 100; un valor ausente
+o fuera de rango cae al valor válido en vez de romper el listado. No existe la variante que devuelva
+la tabla completa.
+
+Cada listado exige un orden explícito en el repositorio (`GetPagedAsync`), porque sin `ORDER BY`
+el motor puede devolver filas distintas en cada página. Los filtros de la pantalla viajan como
+parámetros de consulta: `search` en Pacientes; `tipoMovimiento`, `medioPago`, `sucursal`, `mes`
+(1–12) e `idCierreCaja` en MovimientoCaja.
+
+Los consumidores que necesitan el conjunto completo usan un endpoint de agregación en lugar de
+descargar todas las filas:
+
+- `GET api/Pacientes/estadisticas`: totales del reporte de captación por rango de edad y por medio
+  de publicidad.
+- `GET api/MovimientoCaja/resumen`: totales por medio de pago, ingresos totales y serie de montos
+  para el filtro vigente.
+- `GET api/MovimientoCaja/cierre/{idCierreCaja}`: movimientos de un cierre. Está acotado por clave,
+  así que devuelve el conjunto completo y no es un listado creciente.
 
 ---
 
@@ -327,7 +350,7 @@ dotnet build clinichm-api.sln
 
 ```
 dotnet test clinichm-api.sln
-→ Total: 384 · Superadas: 384 · Con error: 0
+→ Total: 404 · Superadas: 404 · Con error: 0
 ```
 
 Los 5 fallos registrados en la auditoría original ya tienen causa corregida:

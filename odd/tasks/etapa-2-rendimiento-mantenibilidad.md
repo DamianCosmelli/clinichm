@@ -375,3 +375,31 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
     anterior; no es un RED observado y así queda anotado.
   - GREEN: backend **393/393** (384 + 9 de `PacientePaginationTests`), `typecheck` del frontend en 0 y
     18 archivos de prueba en verde.
+
+- **L8** — 2026-12-15, T2.1, segundo corte: `MovimientoCaja`.
+  - `GET api/MovimientoCaja` pagina siempre y acepta los filtros que el panel resolvía en el
+    navegador: `tipoMovimiento` (sin distinguir mayúsculas), `medioPago`, `sucursal`, `mes` (1–12)
+    e `idCierreCaja`. Orden por `FechaHora` descendente y después `Id`, que es lo que mostraba la
+    tabla después de ordenarla en el cliente.
+  - `GET api/MovimientoCaja/resumen` devuelve los totales del panel para el filtro vigente:
+    totales por medio de pago, ingresos totales y la serie de montos. La regla de signos se
+    conservó tal cual: Retiro y Vuelto restan con valor absoluto; Efectivo Dólar (2) y Sin Cargo (6)
+    no suman a los ingresos.
+  - Decisión deliberada: la suma de signos se hace en memoria sobre una proyección de tres columnas
+    (`IdMedioPago`, `TipoMovimiento`, `Monto`) y no con `GROUP BY` más `Math.Abs` en SQL. Evita
+    depender de cómo cada proveedor traduce el valor absoluto y la comparación de textos, y el
+    volumen que viaja desde la base deja de ser la fila completa más la segunda consulta de notas.
+  - `GET api/MovimientoCaja/cierre/{idCierreCaja}` reemplaza a `fetchMovimientosCaja()` en
+    `useCargarCierreCaja`: el cierre necesita todos sus movimientos para calcular totales, y ese
+    conjunto está acotado por clave, no por un listado creciente. Paginarlo habría truncado la suma
+    del cierre en silencio.
+  - Frontend: `fetchMovimientosCaja` devuelve la página, `fetchResumenCaja` los totales,
+    `useCargarDatosCaja` recibe filtro y página, `Caja.tsx` agrega paginador y `Cobro.tsx` pide la
+    página más reciente de cobros (25) para su panel de "Últimos movimientos".
+  - Hallazgo que NO se corrige en este corte: la opción por defecto del selector de mes está
+    etiquetada "Este mes" (`este-mes`) pero su filtro trata el valor como "sin filtro" y muestra
+    todos los meses, tanto en movimientos como en cierres. Se conservó el comportamiento para no
+    cambiar lo que el panel muestra por defecto; la etiqueta engañosa queda anotada.
+  - GREEN: backend **404/404** (393 + 11 de `MovimientoCajaPaginationTests`), `typecheck` del
+    frontend en 0 y 18 archivos de prueba (50 pruebas) en verde. Un fallo previo de
+    `useCargarDatosUsuarios.test.tsx` por `waitFor` agotado bajo carga no se reprodujo en solitario.
