@@ -476,3 +476,11 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
     global de `Program.cs` registra el fallo de arranque pero no devuelve código de salida distinto
     de 0. Se actualizaron conteos de pruebas en `clinichm-api/README.md` y `arquitectura.md`.
   - `S5`/`T2.5` cerrados.
+
+- **L12** - 2026-12-16, T2.6 (health y Swagger), commit `528957b`.
+  - RED observado en `HealthSwaggerTests`: `GET /api/health/details` respondía `text/plain` con un string JSON escapado en lugar de un objeto JSON, y `/swagger/v1/swagger.json` no declaraba esquema de sesión.
+  - GREEN: `HealthCheckController.CheckHealthDetails` devuelve `StatusCode(200|503, response)` con el objeto anónimo (`status`, `checks`, `totalDuration`), sin `JsonSerializer.Serialize`; `GET /api/health` ya devolvía `{ status }`.
+  - Swagger: `Program.cs` declara `cookieAuth` (`apiKey` en cookie, nombre `clinichm.dev` en Development y `__Host-clinichm` en Production, reutilizando la variable de la cookie de sesión), requisito de seguridad global y el endpoint `POST /api/auth/login` queda disponible en la misma UI para iniciar sesión y probar endpoints protegidos. `AddSwaggerGen` requiere `Microsoft.OpenApi.Models`.
+  - Pruebas nuevas: `tests/Integration/HealthSwaggerTests.cs` (3): liveness como objeto sin `checks`, details como objeto con `checks`, Swagger con esquema/requisito/login y `/swagger/index.html` en 200. Se ajustó la prueba unitaria de `HealthCheckControllerTests` para afirmar que el cuerpo es un objeto y contiene el detalle serializado.
+  - Verificación propia: `dotnet build -c Release -t:Rebuild -warnaserror` en 0 (corregido `xUnit2012` en la nueva prueba); backend **422/422**. Sin cambios en frontend.
+  - Riesgo: ninguno; no requiere verificador independiente. `S6`/`T2.6` cerrados.
