@@ -1,11 +1,13 @@
 using clinichm_api.DTOs;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 
 namespace clinichm_api.Services
 {
     public interface IAuditStockService
     {
-        Task<IEnumerable<AuditStockResponseDTO>> GetAllAsync();
+        /// <summary>
+        /// Página de la auditoría de stock. El registro crece sin techo, así que no se devuelve la
+        /// tabla completa.
+        /// </summary>
+        Task<PagedResult<AuditStockResponseDTO>> GetPagedAsync(int? page, int? pageSize);
     }
 }

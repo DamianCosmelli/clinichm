@@ -48,7 +48,7 @@ Leyenda de estado: `pendiente` · `en curso` · `hecha` · `parcial` · `bloquea
 | M-FE-12 | Medio → 1 | Frontend | Material Tailwind vs React 19 | 1 | T1.6 | `hecho` |
 | M-FE-03 | Alto | Frontend | Errores invisibles | 1 | T1.5 | `hecho` |
 | M-FE-04 | Alto | Frontend | N+1 en auditorías | 1 | T1.7 | `hecho` |
-| M-BE-10 | Medio | Backend | Listados sin paginación | 2 | T2.1 | `pendiente` |
+| M-BE-10 | Medio | Backend | Listados sin paginación | 2 | T2.1 | `hecho` |
 | M-BE-11 | Medio | Backend | Sin unidad de trabajo | 2 | T2.2 | `pendiente` |
 | M-BE-12 | Medio | Backend | Fuga de detalles en 500 | 2 | T2.3 | `hecho` |
 | M-BE-13 | Medio | Backend | Login sin rate limiting | 2 | T2.4 | `hecho` (cerrado en T0.8) |

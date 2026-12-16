@@ -27,15 +27,19 @@ export const guardarTurno = async (turno: Turno) => {
   }
 };
 
+/**
+ * Turnos de un paciente. El listado ahora pagina en el servidor, así que se pide una página
+ * amplia; la función hoy no tiene consumidores activos.
+ */
 export const obtenerTurnosPorPacienteId = async (pacienteId: number): Promise<Turno[]> => {
   try {
-    const response = await apiService(`${ENDPOINTS.TURNOS}?pacienteId=${pacienteId}`);
+    const response = await apiService(`${ENDPOINTS.TURNOS}?pacienteId=${pacienteId}&pageSize=100`);
     if (!response.ok) {
       const errorText = await response.text();
       throw new Error(`Error al obtener turnos: ${errorText}`);
     }
-    const data: Turno[] = await response.json();
-    return data;
+    const data: { items?: Turno[] } = await response.json();
+    return Array.isArray(data?.items) ? data.items : [];
   } catch (error) {
     logError('Error al obtener turnos:', error);
     throw error;

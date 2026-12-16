@@ -105,7 +105,7 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
 
 ## Tasks
 
-- [ ] **T2.1** — Paginación y proyección de listados · S1 · M-BE-10 · `en curso` (Pacientes cerrado; faltan MovimientoCaja, Turnos y AuditStock)
+- [ ] **T2.1** — Paginación y proyección de listados · S1 · M-BE-10 · `en curso` (los cuatro listados implementados: Pacientes `33e977b`, MovimientoCaja `f8a3937`, Turnos y AuditStock en el commit de este corte; pendiente el verificador independiente del riesgo ítem 3)
 - [x] **T2.2** - Unidad de trabajo y transacciones · S2 · M-BE-11 · `hecho` (2026-12-15)
 - [x] **T2.3** - Errores 500 sin detalle interno · S3 · M-BE-12 · `hecho` (`9338a75`, 2026-12-14)
 - [x] **T2.4** — Rate limiting en login · S4 · M-BE-13 · `hecho` (cerrado en T0.8; el pendiente opcional es el bloqueo persistente `423`)
@@ -403,3 +403,25 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
   - GREEN: backend **404/404** (393 + 11 de `MovimientoCajaPaginationTests`), `typecheck` del
     frontend en 0 y 18 archivos de prueba (50 pruebas) en verde. Un fallo previo de
     `useCargarDatosUsuarios.test.tsx` por `waitFor` agotado bajo carga no se reprodujo en solitario.
+
+- **L9** - 2026-12-16, T2.1, tercer corte: `Turnos` y `AuditStock`.
+  - `GET api/Turnos` pagina siempre (`page`, `pageSize`) y acepta `pacienteId`, el único filtro que
+    el código ya pedía por esa ruta; orden `FechaHora` descendente y después `Id`. `CreatedAtAction`
+    de `POST api/Turnos` pasó a apuntar a `GetById`: apuntaba a `GetAll`, que ya no devuelve el
+    turno creado ni acepta la ruta con `id`. `GET api/Turnos/rango-fecha` y el resto de las rutas
+    del controlador no cambian.
+  - `GET api/AuditStock` pagina siempre con orden `Fecha` descendente y después `Id`; no recibe
+    filtros porque ninguno existía. Ninguno de los dos listados tiene consumidor activo en la UI
+    (`obtenerTurnosPorPacienteId` solo tiene su definición y un import comentado); el único adaptado
+    es ese servicio, que pide `pageSize=100` y lee `items`. Si en el futuro un consumidor necesita
+    más de una página, tendrá que iterar `page`; pedir una sola página dejaría fuera el resto en
+    silencio.
+  - Pruebas nuevas: `TurnosAuditPaginationTests.cs` (5: página 2 y total con orden descendente,
+    filtro por paciente en el servidor, techo de `pageSize`, página y orden de auditoría, y mapeo de
+    campos de auditoría). Las pruebas existentes de `TurnosServicesTests` y
+    `AuditStockControllerTest`/`AuditStockServiceTest` se adaptaron de `GetAllAsync` a
+    `GetPagedAsync`.
+  - GREEN: backend **409/409** (404 + 5 de `TurnosAuditPaginationTests`), `dotnet build -c Release
+    -t:Rebuild -warnaserror` en 0, `typecheck` y `lint` del frontend en 0. S1 queda implementado en
+    los cuatro listados; T2.1 sigue `en curso` hasta el verificador independiente (la tarea declara
+    riesgo ítem 3).

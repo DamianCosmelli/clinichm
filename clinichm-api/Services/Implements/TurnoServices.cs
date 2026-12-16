@@ -2,6 +2,7 @@ using clinichm_api.DTOs;
 using clinichm_api.Models;
 using clinichm_api.Data;
 using clinichm_api.Repositories;
+using clinichm_api.Utils;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -25,27 +26,25 @@ namespace clinichm_api.Services
             _context = context;
         }
 
-        public async Task<IEnumerable<TurnoResponseDTO>> GetAllAsync()
+        public async Task<PagedResult<TurnoResponseDTO>> GetPagedAsync(int? page, int? pageSize, int? pacienteId)
         {
             try
             {
-                return (await _repository.GetAllAsync()).Select(t => new TurnoResponseDTO
+                var (pageNumber, size) = Pagination.Normalize(page, pageSize);
+
+                var (items, total) = await _repository.GetPagedAsync(
+                    pageNumber,
+                    size,
+                    pacienteId == null ? null : t => t.PacienteId == pacienteId,
+                    q => q.OrderByDescending(t => t.FechaHora).ThenByDescending(t => t.Id));
+
+                return new PagedResult<TurnoResponseDTO>
                 {
-                    Id = t.Id,
-                    FechaHora = t.FechaHora,
-                    MedicoId = t.MedicoId,
-                    SucursalId = t.SucursalId,
-                    PacienteId = t.PacienteId,
-                    TratamientoId = t.TratamientoId,
-                    UsuarioRegistroId = t.UsuarioRegistroId,
-                    Confirmado = t.Confirmado,
-                    FechaHoraConfirmacion = t.FechaHoraConfirmacion,
-                    Reprogramado = t.Reprogramado,
-                    NuevoTurnoId = t.NuevoTurnoId,
-                    Asistio = t.Asistio,
-                    Cancelado = t.Cancelado,
-                    NoEncontrado = t.NoEncontrado
-                }).ToList();
+                    Items = items.Select(ToResponse).ToList(),
+                    Total = total,
+                    Page = pageNumber,
+                    PageSize = size
+                };
             }
             catch (DbUpdateException dbEx)
             {
@@ -57,6 +56,24 @@ namespace clinichm_api.Services
                 throw new Exception("Error al obtener todos los turnos", ex);
             }
         }
+
+        private static TurnoResponseDTO ToResponse(Turnos t) => new TurnoResponseDTO
+        {
+            Id = t.Id,
+            FechaHora = t.FechaHora,
+            MedicoId = t.MedicoId,
+            SucursalId = t.SucursalId,
+            PacienteId = t.PacienteId,
+            TratamientoId = t.TratamientoId,
+            UsuarioRegistroId = t.UsuarioRegistroId,
+            Confirmado = t.Confirmado,
+            FechaHoraConfirmacion = t.FechaHoraConfirmacion,
+            Reprogramado = t.Reprogramado,
+            NuevoTurnoId = t.NuevoTurnoId,
+            Asistio = t.Asistio,
+            Cancelado = t.Cancelado,
+            NoEncontrado = t.NoEncontrado
+        };
 
         public async Task<TurnoResponseDTO?> GetByIdAsync(int id)
         {

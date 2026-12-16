@@ -31,8 +31,9 @@ namespace clinichm_api.Tests
             );
             await context.SaveChangesAsync();
 
-            var result = await service.GetAllAsync();
-            Assert.Equal(2, result.Count());
+            var result = await service.GetPagedAsync(null, null);
+            Assert.Equal(2, result.Total);
+            Assert.Equal(2, result.Items.Count);
         }
     }
 }

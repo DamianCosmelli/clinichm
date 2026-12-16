@@ -21,9 +21,11 @@ namespace clinichm_api.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<AuditStockResponseDTO>>> GetAll()
+        public async Task<ActionResult<PagedResult<AuditStockResponseDTO>>> GetAll(
+            [FromQuery] int? page,
+            [FromQuery] int? pageSize)
         {
-            var result = await _auditStockService.GetAllAsync();
+            var result = await _auditStockService.GetPagedAsync(page, pageSize);
             return Ok(result);
         }
     }

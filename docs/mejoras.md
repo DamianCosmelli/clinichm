@@ -484,7 +484,15 @@ linealmente con la plantilla.
 
 # Medio
 
-## M-BE-10 — Listados sin paginación ni filtros
+## M-BE-10 - Listados sin paginación ni filtros
+
+**Estado:** `hecho` (T2.1, 2026-12-16) - `GET api/Pacientes`, `GET api/Turnos`,
+`GET api/MovimientoCaja` y `GET api/AuditStock` pagan siempre y ordenan de forma determinista en el
+servidor (`Repository<T>.GetPagedAsync`, `PagedResult<T>`, `Pagination.Normalize` con techo 100);
+no existe la variante que devuelva la tabla completa. Los filtros de la pantalla se movieron al
+servidor y los consumidores del universo completo usan `GET api/Pacientes/estadisticas`,
+`GET api/MovimientoCaja/resumen` y `GET api/MovimientoCaja/cierre/{idCierreCaja}`. Cobertura:
+`PacientePaginationTests.cs`, `MovimientoCajaPaginationTests.cs` y `TurnosAuditPaginationTests.cs`.
 
 **Evidencia** `Repositories/Repository.cs:14`: `GetAllAsync()` devuelve `_dbSet.ToListAsync()` completo.
 En todo el backend solo hay **2** usos de `Skip`/`Take`.

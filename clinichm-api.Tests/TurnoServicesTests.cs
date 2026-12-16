@@ -32,7 +32,7 @@ namespace clinichm_api.Tests
         }
 
         [Fact]
-        public async Task GetAllAsync_ShouldReturnTurnos()
+        public async Task GetPagedAsync_ShouldReturnTurnos()
         {
             // Arrange
             var turnos = new List<Turnos>
@@ -40,14 +40,21 @@ namespace clinichm_api.Tests
                 new Turnos { Id = 1, PacienteId = 1, FechaHora = DateTime.Now },
                 new Turnos { Id = 2, PacienteId = 2, FechaHora = DateTime.Now.AddDays(1) }
             };
-            _repositoryMock.Setup(r => r.GetAllAsync()).ReturnsAsync(turnos);
+            _repositoryMock
+                .Setup(r => r.GetPagedAsync(
+                    It.IsAny<int>(),
+                    It.IsAny<int>(),
+                    It.IsAny<System.Linq.Expressions.Expression<Func<Turnos, bool>>>(),
+                    It.IsAny<Func<IQueryable<Turnos>, IOrderedQueryable<Turnos>>>()))
+                .ReturnsAsync((turnos, turnos.Count));
 
             // Act
-            var result = await _turnoServices.GetAllAsync();
+            var result = await _turnoServices.GetPagedAsync(null, null, null);
 
             // Assert
             Assert.NotNull(result);
-            Assert.Equal(2, result.Count());
+            Assert.Equal(2, result.Total);
+            Assert.Equal(2, result.Items.Count);
         }
 
         [Fact]

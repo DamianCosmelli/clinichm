@@ -1,6 +1,7 @@
 using clinichm_api.DTOs;
 using clinichm_api.Models;
 using clinichm_api.Repositories;
+using clinichm_api.Utils;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Linq;
@@ -16,19 +17,32 @@ namespace clinichm_api.Services.Implements
             _auditStockRepository = repository;
         }
 
-        public async Task<IEnumerable<AuditStockResponseDTO>> GetAllAsync()
+        public async Task<PagedResult<AuditStockResponseDTO>> GetPagedAsync(int? page, int? pageSize)
         {
-            var audits = await _auditStockRepository.GetAllAsync();
-            return audits.Select(a => new AuditStockResponseDTO
+            var (pageNumber, size) = Pagination.Normalize(page, pageSize);
+
+            var (items, total) = await _auditStockRepository.GetPagedAsync(
+                pageNumber,
+                size,
+                null,
+                q => q.OrderByDescending(a => a.Fecha).ThenByDescending(a => a.Id));
+
+            return new PagedResult<AuditStockResponseDTO>
             {
-                Id = a.Id,
-                Fecha = a.Fecha,
-                IdRegistro = a.IdRegistro,
-                CantPrevia = a.CantPrevia,
-                CantNueva = a.CantNueva,
-                TipoMovimiento = a.TipoMovimiento,
-                UsuarioId = a.UsuarioId
-            }).ToList();
+                Items = items.Select(a => new AuditStockResponseDTO
+                {
+                    Id = a.Id,
+                    Fecha = a.Fecha,
+                    IdRegistro = a.IdRegistro,
+                    CantPrevia = a.CantPrevia,
+                    CantNueva = a.CantNueva,
+                    TipoMovimiento = a.TipoMovimiento,
+                    UsuarioId = a.UsuarioId
+                }).ToList(),
+                Total = total,
+                Page = pageNumber,
+                PageSize = size
+            };
         }
     }
 }

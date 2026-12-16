@@ -34,10 +34,11 @@ namespace clinichm_api.Tests
             );
             await context.SaveChangesAsync();
 
-            var result = await controller.GetAll();
+            var result = await controller.GetAll(null, null);
             var actionResult = Assert.IsType<OkObjectResult>(result.Result);
-            var returnValue = Assert.IsType<List<AuditStockResponseDTO>>(actionResult.Value);
-            Assert.Equal(2, returnValue.Count);
+            var returnValue = Assert.IsType<PagedResult<AuditStockResponseDTO>>(actionResult.Value);
+            Assert.Equal(2, returnValue.Total);
+            Assert.Equal(2, returnValue.Items.Count);
         }
     }
 }

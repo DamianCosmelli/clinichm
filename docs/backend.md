@@ -206,16 +206,16 @@ Todos los controladores usan `[Route("api/[controller]")]` y `[ApiController]`.
 
 ### Listados paginados
 
-`GET api/Pacientes` y `GET api/MovimientoCaja` devuelven una página con la forma
-`{ items, total, page, pageSize }` (`PagedResult<T>`). El servidor normaliza los parámetros
-(`Pagination.Normalize`): página mínima 1, `pageSize` por defecto 25 y techo 100; un valor ausente
-o fuera de rango cae al valor válido en vez de romper el listado. No existe la variante que devuelva
-la tabla completa.
+`GET api/Pacientes`, `GET api/Turnos`, `GET api/MovimientoCaja` y `GET api/AuditStock` devuelven
+una página con la forma `{ items, total, page, pageSize }` (`PagedResult<T>`). El servidor normaliza
+los parámetros (`Pagination.Normalize`): página mínima 1, `pageSize` por defecto 25 y techo 100; un
+valor ausente o fuera de rango cae al valor válido en vez de romper el listado. No existe la
+variante que devuelva la tabla completa.
 
 Cada listado exige un orden explícito en el repositorio (`GetPagedAsync`), porque sin `ORDER BY`
 el motor puede devolver filas distintas en cada página. Los filtros de la pantalla viajan como
-parámetros de consulta: `search` en Pacientes; `tipoMovimiento`, `medioPago`, `sucursal`, `mes`
-(1–12) e `idCierreCaja` en MovimientoCaja.
+parámetros de consulta: `search` en Pacientes; `pacienteId` en Turnos; `tipoMovimiento`, `medioPago`,
+`sucursal`, `mes` (1-12) e `idCierreCaja` en MovimientoCaja; AuditStock no recibe filtros.
 
 Los consumidores que necesitan el conjunto completo usan un endpoint de agregación en lugar de
 descargar todas las filas:
@@ -350,7 +350,7 @@ dotnet build clinichm-api.sln
 
 ```
 dotnet test clinichm-api.sln
-→ Total: 404 · Superadas: 404 · Con error: 0
+→ Total: 409 · Superadas: 409 · Con error: 0
 ```
 
 Los 5 fallos registrados en la auditoría original ya tienen causa corregida:
