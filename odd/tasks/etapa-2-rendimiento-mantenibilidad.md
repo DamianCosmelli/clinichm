@@ -450,3 +450,24 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
     18 archivos / 50 pruebas en verde.
   - Recheck del verificador independiente: ambos blockers resueltos (`cumple`) y conteos de
     docs consistentes (140 endpoints, 411 pruebas). **T2.1 cerrado**; sin sweep nuevo.
+- **L11** - 2026-12-16, T2.5 (CORS), commit `4d831cc`.
+  - Decisión: se conserva CORS con listas explícitas y `AllowCredentials` en lugar de retirar el
+    middleware. La UI servida por nginx y el proxy de Vite ya comparten origen, pero Production
+    declara orígenes explícitos (incluido `http://localhost:5173`, agregado por el usuario en
+    T0.3) y el spec S5 admite esa variante siempre que no haya comodín.
+  - RED observado en `CorsTests`: con `AllowedOrigins: ["*"]` en Development, un origen no listado
+    recibía `Access-Control-Allow-Origin: *`, el preflight también, el origen listado recibía `*`
+    en lugar de su origen y no había `Access-Control-Allow-Credentials`; la configuración de
+    Development contenía `*`.
+  - GREEN: Development lista solo `http://localhost:5173`; `Program.cs` rechaza `*` al arrancar
+    con `InvalidOperationException` y agrega `AllowCredentials` a la política de orígenes
+    explícitos. Production no se tocó.
+  - Pruebas nuevas: `tests/Integration/CorsTests.cs` (5): origen no listado sin cabeceras CORS en
+    GET, origen listado con `Allow-Origin` y `Allow-Credentials`, preflight de origen no listado
+    sin cabeceras, y ambos `appsettings` publicados sin `*`.
+  - Documentación: `arquitectura.md` (fila CORS), `backend.md` (punto 6 de seguridad, archivos de
+    configuración y conteos), `mejoras.md` (M-BE-14), `etapas.md` (M-BE-14 y M-BE-11) y conteos
+    en `README.md`.
+  - Verificación propia: `dotnet build -c Release -t:Rebuild -warnaserror` en 0; backend
+    **416/416** (411 + 5 de `CorsTests`). Sin cambios en frontend. Pendiente el verificador
+    independiente (riesgo ítem 2).
