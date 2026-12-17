@@ -16,7 +16,7 @@ usuarios/roles, auditoría, reportes Excel, integración WhatsApp y cotización 
 - **140 endpoints** distribuidos en **26 controladores**.
 - **28 entidades** EF Core (Code-First) en **un único `DbContext`**.
 - **27 servicios** de aplicación y **9 repositorios** (1 genérico + 8 específicos).
-- **425 pruebas** xUnit (425 pasan).
+- **428 pruebas** xUnit (428 pasan).
 - Organización en capas lógicas dentro de **un solo proyecto** (no hay proyectos separados de dominio/infraestructura).
 
 ---
@@ -358,7 +358,7 @@ dotnet build clinichm-api.sln
 
 ```
 dotnet test clinichm-api.sln
-→ Total: 425 · Superadas: 425 · Con error: 0
+→ Total: 428 · Superadas: 428 · Con error: 0
 ```
 
 Los 5 fallos registrados en la auditoría original ya tienen causa corregida:
