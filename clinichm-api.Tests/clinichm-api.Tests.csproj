@@ -24,9 +24,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- El arranque de Program lee appsettings desde <cwd>/conf. Las pruebas de
-         integración corren con su propio directorio de salida, así que copiamos
-         la carpeta de configuración de la API al output del proyecto de tests. -->
+    <!-- La configuración de dominio (conf/toxinas.json) se copia al output del proyecto de
+         pruebas; los appsettings llegan desde la raíz del proyecto API. -->
     <Content Include="..\clinichm-api\conf\**\*.json" Link="conf\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

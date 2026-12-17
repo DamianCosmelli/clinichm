@@ -23,7 +23,7 @@ API RESTful para la gestión integral de una clínica médica: turnos, pacientes
 | Swashbuckle (Swagger) | 6.6.2 | Documentación interactiva |
 | ClosedXML | 0.104.2 | Generación de reportes Excel |
 | Health Checks | 8.0.3 / 8.0.1 | Health checks de app y BD |
-| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 422 pruebas (unitarias + integración), en `clinichm-api.Tests` |
+| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 425 pruebas (unitarias + integración), en `clinichm-api.Tests` |
 
 ---
 
@@ -91,18 +91,18 @@ clinichm-api/
 ├── DTOs/                    # 26 archivos de DTOs
 ├── Data/                    # DbContext, SeedData, constraints
 ├── Middleware/               # ExceptionMiddleware
-├── Utils/                   # AuthPolicies, CookieAuthEvents, PasswordHasher/Policy, filtros globales
+├── Utils/                   # AuthPolicies, CookieAuthEvents, PasswordHasher/Policy, filtros globales, EncryptionSettings
 ├── Extensions/              # DI registration (ServiceCollectionExtensions)
 ├── Migrations/              # Migraciones versionadas; se aplican al arrancar
-├── Tests/                   # 69 archivos / 422 casos (xUnit + Moq + Mvc.Testing) - anidado en el proyecto API
+├── Tests/                   # 70 archivos / 425 casos (xUnit + Moq + Mvc.Testing) - anidado en el proyecto API
 ├── Properties/              # launchSettings.json
 ├── Scripts/                 # Scripts de utilidad (SQL, bash)
 ├── Mocks/                   # Datos de prueba (Excel, JSON)
-├── conf/                    # Archivos de configuración
-│   ├── appsettings.json
-│   ├── appsettings.Development.json
-│   ├── appsettings.Production.json
+├── conf/                    # Configuración de dominio
 │   └── toxinas.json
+├── appsettings.json         # Configuración base (logging)
+├── appsettings.Development.json
+├── appsettings.Production.json
 ├── .devcontainer/           # Config DevContainer (en raíz del repo)
 ├── Dockerfile               # Build multi-stage
 ├── docker-compose.yml       # Orquestación producción
@@ -123,14 +123,21 @@ clinichm-api/
 
 ## Configuración
 
-Los secretos **no** viven en el repositorio. `conf/` solo contiene configuración no sensible:
+La API usa la configuración estándar de ASP.NET Core: `appsettings.json` y
+`appsettings.{Environment}.json` en la raíz del proyecto (content root), secretos de usuario en
+Development (`UserSecretsId` `clinichm-api-dev`) y variables de entorno. Los secretos **no** viven
+en el repositorio:
 
 | Archivo | Propósito |
 |---|---|
 | `appsettings.json` | Configuración base (logging) |
 | `appsettings.Development.json` | Serilog, WhatsApp, Dólar, CORS — sin credenciales |
 | `appsettings.Production.json` | Overrides de producción — versionado, sin secretos |
-| `toxinas.json` | Valores unitarios de toxinas (botox, dysport, xeomin) |
+| `conf/toxinas.json` | Configuración de dominio: valores unitarios de toxinas (botox, dysport, xeomin) |
+
+En desarrollo, los secretos también pueden guardarse fuera del repositorio con
+`dotnet user-secrets set "Clave" "Valor" --project clinichm-api`. El arranque no depende del
+directorio de trabajo: `dotnet run --project clinichm-api` funciona desde cualquier carpeta.
 
 ### Variables de entorno
 
@@ -377,7 +384,7 @@ calculada con `WhatsAppApi:AppSecret`.
 - **Migraciones:** versionadas en `Migrations/` (`migrations_v1.0` con 29 tablas,
   `AddPasswordHash` y `AddSessionSecurityState`).
   `Program.cs` aplica las pendientes al arrancar, con reintentos mientras MySQL termina de iniciar.
-  Un clon limpio crea el esquema sin pasos manuales. `conf/appsettings.Production.json` también está
+  Un clon limpio crea el esquema sin pasos manuales. `appsettings.Production.json` también está
   versionado y no contiene secretos; la cadena de conexión llega por entorno.
 
 > **Volúmenes existentes:** si una base se creó antes de versionar las migraciones (por ejemplo el
@@ -447,14 +454,14 @@ El proyecto de pruebas vive en `clinichm-api.Tests/`, hermano del proyecto API, 
 
 Framework: **xUnit** + **Moq** + **EF Core InMemory** + **Microsoft.AspNetCore.Mvc.Testing**.
 
-**422 casos** entre servicios, controladores e integración de sesión.
+**425 casos** entre servicios, controladores e integración de sesión.
 
 ### Estado de verificación
 
 | Comprobación | Comando | Resultado |
 |---|---|---|
 | Build | `dotnet build clinichm-api.sln` | 0 advertencias, 0 errores |
-| Pruebas | `dotnet test clinichm-api.sln` | 422 total (422 pasan, 0 fallan) |
+| Pruebas | `dotnet test clinichm-api.sln` | 425 total (425 pasan, 0 fallan) |
 | Integración | `dotnet test clinichm-api.sln --filter FullyQualifiedName~Integration` | 33/33 en verde |
 
 El proyecto de pruebas ya no forma parte del artefacto de producción: `dotnet publish` no incluye

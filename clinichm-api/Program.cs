@@ -16,6 +16,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.OpenApi.Models;
+using Microsoft.Extensions.Configuration.UserSecrets;
+
+// El proyecto desactiva GenerateAssemblyInfo, así que el atributo que habilita los
+// secretos de usuario en Development (mismo ID declarado en el csproj) se emite aquí.
+[assembly: UserSecretsId("clinichm-api-dev")]
 
 var MyAllowSpecificOrigins = "_myAllowSpecificOrigins";
 var builder = WebApplication.CreateBuilder(args);
@@ -44,26 +49,8 @@ try
     Log.Information("Zona horaria configurada correctamente {TimeZone}", localTimeZone);
     // Add services to the container.
 
-    // Limpiar los proveedores de configuración predeterminados
-    builder.Configuration.Sources.Clear();
-
-    // Agregar configuración desde la carpeta "conf". En pruebas de integración el
-    // directorio de trabajo no es el del proyecto, así que se busca también junto al
-    // ejecutable antes de fallar.
-    var confDirectory = new[]
-        {
-            Path.Combine(Directory.GetCurrentDirectory(), "conf"),
-            Path.Combine(AppContext.BaseDirectory, "conf")
-        }
-        .FirstOrDefault(dir => File.Exists(Path.Combine(dir, "appsettings.json")))
-        ?? Path.Combine(Directory.GetCurrentDirectory(), "conf");
-
-    builder.Configuration
-        .SetBasePath(confDirectory)
-        .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
-        .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true)
-        .AddEnvironmentVariables();
-
+    // Configuración estándar de ASP.NET Core: appsettings.json y appsettings.{Environment}.json
+    // del content root, secretos de usuario en Development y variables de entorno.
     // La cadena de conexión se resuelve una sola vez. Las pruebas de integración
     // reemplazan el registro del DbContext por su propio proveedor en memoria.
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");

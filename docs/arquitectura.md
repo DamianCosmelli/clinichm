@@ -115,7 +115,7 @@ flowchart TB
 | Excel | ClosedXML | 0.104.2 | Importación/exportación |
 | Salud | HealthChecks + MySQL | 8.0.3 / 8.0.1 | `/api/health` |
 | Cliente HTTP | `IHttpClientFactory` (`HttpClient` inyectado) | — | WhatsApp y Dólar |
-| Pruebas | xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 422 pruebas (unitarias + integración) |
+| Pruebas | xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 425 pruebas (unitarias + integración) |
 
 ### 4.2 Frontend
 
@@ -512,7 +512,7 @@ flowchart LR
 | AD-06 | Secreto compartido API Key cliente-servidor | Simplicidad inicial | Una sola barrera para todo | Secreto público; sin identidad | Reemplazada (T0.6) |
 | AD-07 | JWT emitido y consumido solo por el cliente | Mostrar rol en la UI | UI con RBAC | Servidor sin identidad; `DateTime.Now` latente | Reemplazada (T0.6) |
 | AD-08 | Cifrado reversible de contraseñas | Poder "consultar" la clave | Recuperación directa | Contraseñas recuperables y deterministas | Reemplazada (T0.4) |
-| AD-09 | Configuración centralizada en `conf/` | Agrupar settings | Un único punto visible | `Sources.Clear()` + base path fijo; pierde estándares | Aceptada con reservas |
+| AD-09 | Configuración centralizada en `conf/` | Agrupar settings | Un único punto visible | `Sources.Clear()` + base path fijo; pierde estándares | Reemplazada (T2.7): configuración estándar en la raíz del proyecto; `conf/` solo conserva `toxinas.json` |
 | AD-10 | SPA estática en nginx con proxy `/api` | Separar UI y API | Mismo origen; sin CORS en producción | Un contenedor más en la red interna | Aceptada |
 | AD-11 | Tailwind 4 + primitivas propias | Velocidad de maquetado | Sin dependencia de componentes | Reimplementar Card/Tooltip/Checkbox (4 archivos) | Sustituida en T1.6: se retiró Material Tailwind |
 | AD-12 | Estado local + fetch manual | Evitar dependencias | Stack pequeño | Sin caché ni manejo de error central | Aceptada |
@@ -528,7 +528,7 @@ flowchart LR
 | Atributo | Evaluación | Evidencia |
 |---|---|---|
 | **Mantenibilidad** | Regular | Capas claras y convenciones consistentes; componentes de 400–700 líneas y 203 `console.*` restan |
-| **Testabilidad** | Mejorando | Backend 422 pruebas; frontend 50 con Vitest |
+| **Testabilidad** | Mejorando | Backend 425 pruebas; frontend 50 con Vitest |
 | **Seguridad** | Débil | Ver §10: autorización inexistente y contraseñas reversibles |
 | **Rendimiento** | Regular | API sin paginación (2 usos de `Skip`/`Take`); frontend con 3,16 MB en un chunk |
 | **Escalabilidad** | Limitada | Monolito con estado por proceso; sin caché distribuida ni paginación |

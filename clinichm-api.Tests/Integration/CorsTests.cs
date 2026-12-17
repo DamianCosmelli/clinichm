@@ -115,7 +115,7 @@ public class CorsTests : IClassFixture<ApiFactory>
     [InlineData("appsettings.Production.json")]
     public void ShippedConfiguration_NeverUsesWildcardOrigin(string fileName)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "conf", fileName);
+        var path = Path.Combine(AppContext.BaseDirectory, fileName);
         using var document = JsonDocument.Parse(File.ReadAllText(path));
         var origins = document.RootElement.GetProperty("AllowedOrigins")
             .EnumerateArray()

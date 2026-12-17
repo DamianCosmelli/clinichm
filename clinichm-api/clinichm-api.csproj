@@ -8,6 +8,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>clinichm_api</RootNamespace>
+    <UserSecretsId>clinichm-api-dev</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
@@ -37,9 +38,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Copia la configuración de la carpeta conf al directorio de salida para que
-         el arranque la encuentre aunque el proceso no corra desde el proyecto. -->
-    <Content Update="conf\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Copia la configuración de dominio (toxinas.json) al directorio de salida. Los
+         appsettings los copia el SDK web automáticamente desde la raíz del proyecto. -->
+    <Content Update="conf\toxinas.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

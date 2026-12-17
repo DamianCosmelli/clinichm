@@ -651,7 +651,9 @@ convivan.
 
 ---
 
-## M-BE-19 — Configuración frágil
+## M-BE-19 - Configuración frágil
+
+**Estado:** `hecho` (T2.7, 2026-12-17) - se eliminaron `Sources.Clear()` y la búsqueda de `conf/` relativa al directorio de trabajo; `appsettings*.json` viven en la raíz del proyecto y se cargan por la cadena estándar de ASP.NET Core (content root, secretos de usuario en Development vía `UserSecretsId` `clinichm-api-dev` y variables de entorno). `conf/` queda solo con `conf/toxinas.json` (configuración de dominio) y `EncryptionSettings` se movió a `Utils/`.
 
 **Evidencia** `Program.cs:46-53`: `builder.Configuration.Sources.Clear()` y
 `SetBasePath(Directory.GetCurrentDirectory() + "/conf")`.
@@ -848,8 +850,9 @@ que falle si cambia el inventario de controladores sin actualizar la tabla.
 
 ## M-BE-22 — Mensajes y typos inconsistentes
 
-`"Error al agregar un usario"` (`UsuarioServices.cs`), `EncrytionSettings.cs` (typo en el nombre del
-archivo), mezcla de español e inglés en identificadores y mensajes (`GetAll`, `AddAsync` + "Error al...").
+`"Error al agregar un usario"` (`UsuarioServices.cs`), mezcla de español e inglés en identificadores y
+mensajes (`GetAll`, `AddAsync` + "Error al..."). El typo `EncrytionSettings` ya se corrigió al mover la
+clase a `Utils/EncryptionSettings.cs` en T2.7; quedan los mensajes para T3.2.
 
 **Propuesta** Unificar mensajes de error en español neutro y corregir nombres de archivo/clase.
 

@@ -16,7 +16,7 @@ usuarios/roles, auditoría, reportes Excel, integración WhatsApp y cotización 
 - **140 endpoints** distribuidos en **26 controladores**.
 - **28 entidades** EF Core (Code-First) en **un único `DbContext`**.
 - **27 servicios** de aplicación y **9 repositorios** (1 genérico + 8 específicos).
-- **422 pruebas** xUnit (422 pasan).
+- **425 pruebas** xUnit (425 pasan).
 - Organización en capas lógicas dentro de **un solo proyecto** (no hay proyectos separados de dominio/infraestructura).
 
 ---
@@ -131,11 +131,13 @@ clinichm-api/
 ├── DTOs/                 27 contratos de entrada/salida
 ├── Data/                 AppDbContext, SeedData, UniqueConstraintsConfig, CapitalizeStringConverter
 ├── Middleware/           ExceptionMiddleware
-├── Utils/                AuthPolicies, CookieAuthEvents, PasswordHasher/Policy, filtros, EncryptionHelper (legacy)
+├── Utils/                AuthPolicies, CookieAuthEvents, PasswordHasher/Policy, filtros, EncryptionSettings, EncryptionHelper (legacy)
 ├── Extensions/           ServiceCollectionExtensions (registro DI)
 ├── Migrations/           Versionado en Git; se aplica al arrancar
 ├── Tests/                Proyecto xUnit anidado dentro del proyecto API (excluido de su build)
-├── conf/                 appsettings*.json, toxinas.json, EncrytionSettings.cs
+├── conf/                 toxinas.json (configuración de dominio)
+├── appsettings.json      Configuración base (logging)
+├── appsettings.*.json    Overrides por entorno, sin secretos
 ├── Scripts/              datamodelDB.sql + scripts bash de datos/healthcheck
 ├── Mocks/                Excel/JSON de prueba
 ├── logs/                 Salida de Serilog (ignorado en Git)
@@ -143,8 +145,6 @@ clinichm-api/
 ├── Dockerfile            Multi-stage
 └── docker-compose.yml    API + MySQL
 ```
-
-> Nota: `conf/EncrytionSettings.cs` está dentro de `conf/` y su nombre tiene un typo (`Encrytion`).
 
 ---
 
@@ -289,29 +289,25 @@ El antiguo `ApiKeyFilter`, el JWT y `AuthenticationMiddleware` fueron eliminados
 
 ## 9. Configuración
 
-La configuración vive en `conf/` y se carga limpiando las fuentes por defecto
-(`Program.cs:46-53`):
-
-```csharp
-builder.Configuration.Sources.Clear();
-builder.Configuration
-    .SetBasePath(Path.Combine(Directory.GetCurrentDirectory(), "conf"))
-    .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile($"appsettings.{env}.json", optional: true, reloadOnChange: true)
-    .AddEnvironmentVariables();
-```
+La API usa la cadena de configuración estándar de ASP.NET Core (`WebApplication.CreateBuilder`):
+`appsettings.json` y `appsettings.{Environment}.json` del content root (raíz del proyecto),
+secretos de usuario en Development (`UserSecretsId` `clinichm-api-dev`, también disponible con
+`dotnet user-secrets`) y variables de entorno (más argumentos de línea de comandos). No se llama a
+`Sources.Clear()` ni se busca `conf/` relativo a `Directory.GetCurrentDirectory()`, así que el
+arranque no depende del directorio de trabajo.
 
 | Archivo | Estado en Git | Contenido |
 |---|---|---|
-| `conf/appsettings.json` | versionado | Solo `Logging` |
-| `conf/appsettings.Development.json` | versionado | `WhatsAppApi`, `DolarApi`, `AllowedOrigins` (orígenes explícitos, sin comodín) |
-| `conf/appsettings.Production.json` | versionado | Overrides de producción sin secretos (`AllowedOrigins` explícitos) |
-| `conf/toxinas.json` | versionado | Valores unitarios de toxinas |
+| `clinichm-api/appsettings.json` | versionado | Solo `Logging` |
+| `clinichm-api/appsettings.Development.json` | versionado | `WhatsAppApi`, `DolarApi`, `AllowedOrigins` (orígenes explícitos, sin comodín) |
+| `clinichm-api/appsettings.Production.json` | versionado | Overrides de producción sin secretos (`AllowedOrigins` explícitos) |
+| `clinichm-api/conf/toxinas.json` | versionado | Configuración de dominio: valores unitarios de toxinas |
 
 Las credenciales (`ConnectionStrings__DefaultConnection`, `WhatsAppApi__AppSecret`,
-`Encryption__Key`/`IV` mientras existan filas AES) se resuelven por variables de entorno.
+`Encryption__Key`/`IV` mientras existan filas AES) se resuelven por variables de entorno o, en
+desarrollo, por secretos de usuario (`dotnet user-secrets set ... --project clinichm-api`).
 
-Variables de entorno relevantes: `ASPNETCORE_ENVIRONMENT`, `TZ`.
+Variables de entorno relevantes: `ASPNETCORE_ENVIRONMENT`, `TZ`, `ConnectionStrings__DefaultConnection`.
 
 > `appsettings.Production.json` está versionado sin secretos; la cadena de conexión llega como
 > `ConnectionStrings__DefaultConnection` desde el entorno o `docker-compose`.
@@ -362,7 +358,7 @@ dotnet build clinichm-api.sln
 
 ```
 dotnet test clinichm-api.sln
-→ Total: 422 · Superadas: 422 · Con error: 0
+→ Total: 425 · Superadas: 425 · Con error: 0
 ```
 
 Los 5 fallos registrados en la auditoría original ya tienen causa corregida:
@@ -399,7 +395,7 @@ imagen no incluye xunit ni Moq.
 ### Base de datos
 
 - `Migrations/` está versionado y `Program.cs` aplica las pendientes al arrancar.
-- `conf/appsettings.Production.json` está versionado sin secretos; la cadena de conexión llega por
+- `clinichm-api/appsettings.Production.json` está versionado sin secretos; la cadena de conexión llega por
   `ConnectionStrings__DefaultConnection`.
 - `docker-compose.yml` levanta `mysql:8.0.40` con `lower_case_table_names=1` y `sql_mode=""`.
 
