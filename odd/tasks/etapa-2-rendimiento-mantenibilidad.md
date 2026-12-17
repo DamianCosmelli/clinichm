@@ -30,7 +30,7 @@ backend y frontend.
 - [x] CORS no usa `*` en ningún entorno; se conserva con orígenes explícitos por entorno y `AllowCredentials` (variante de S5 para consumidores externos; el proxy same-origin no depende de CORS).
 - [x] `GET /api/health` devuelve un objeto JSON, no un string serializado.
 - [x] Swagger permite iniciar sesión y probar un endpoint protegido.
-- [ ] La aplicación arranca desde cualquier `cwd`.
+- [x] La aplicación arranca desde cualquier `cwd`.
 - [ ] `npm run build` no aumenta de tamaño respecto del cierre de la Etapa 1.
 - [ ] Los cinco componentes más grandes delegan su lógica en hooks y quedan por debajo de 400 líneas.
 
@@ -111,7 +111,7 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
 - [x] **T2.4** — Rate limiting en login · S4 · M-BE-13 · `hecho` (cerrado en T0.8; el pendiente opcional es el bloqueo persistente `423`)
 - [x] **T2.5** - CORS acotado o eliminado · S5 · M-BE-14 · `hecho` (2026-12-16; lista explícita con `AllowCredentials` y rechazo de `*` al arrancar; detalle en L11)
 - [x] **T2.6** - Health check y Swagger coherentes · S6 · M-BE-17, M-BE-18 · `hecho` (2026-12-16; health como objeto JSON y esquema `cookieAuth` en Swagger; detalle en L12)
-- [ ] **T2.7** — Configuración estándar · S7 · M-BE-19 · `pendiente`
+- [x] **T2.7** — Configuración estándar · S7 · M-BE-19 · `hecho` (2026-12-17; `bc83179` configuración estándar y `c77cb46` probes del verificador; detalle en L13)
 - [ ] **T2.8** — Cliente HTTP tipado · S8 · M-FE-07 · `pendiente`
 - [ ] **T2.9** — Deduplicar librerías · S9 · M-FE-10 · `pendiente`
 - [ ] **T2.10** — Descomponer componentes monolíticos · S10 · M-FE-11 · `pendiente`
@@ -484,3 +484,10 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
   - Pruebas nuevas: `tests/Integration/HealthSwaggerTests.cs` (3): liveness como objeto sin `checks`, details como objeto con `checks`, Swagger con esquema/requisito/login y `/swagger/index.html` en 200. Se ajustó la prueba unitaria de `HealthCheckControllerTests` para afirmar que el cuerpo es un objeto y contiene el detalle serializado.
   - Verificación propia: `dotnet build -c Release -t:Rebuild -warnaserror` en 0 (corregido `xUnit2012` en la nueva prueba); backend **422/422**. Sin cambios en frontend.
   - Riesgo: ninguno; no requiere verificador independiente. `S6`/`T2.6` cerrados.
+- **L13** - 2026-12-17, T2.7 (configuración estándar), commits `bc83179` y `c77cb46`.
+  - RED observado contra la base `b04f0fc` en una copia temporal: `ConfigurationTests` falló en `Development_IncludesUserSecretsInConfigurationChain` (la API no emitía `UserSecretsId` ni incluía el proveedor de secretos) y `HostSetting_OverridesAppsettingsAllowedOrigin` (`Sources.Clear()` descartaba el ajuste del host); `Production_DoesNotLoadUserSecrets` ya pasaba.
+  - GREEN: `Program.cs` ya no llama a `Sources.Clear()` ni arma una ruta `conf/` desde `Directory.GetCurrentDirectory()`; usa la cadena estándar de ASP.NET Core (appsettings del content root, UserSecrets en Development, variables de entorno). Como el proyecto desactiva `GenerateAssemblyInfo`, se emite `[assembly: UserSecretsId("clinichm-api-dev")]` en `Program.cs` y se mantiene `<UserSecretsId>` en el csproj para la CLI. `appsettings*.json` se movieron a la raíz de `clinichm-api/`; `conf/` conserva solo `toxinas.json` (se sigue copiando a output y publish para `StockRepository`); `EncrytionSettings.cs` salió a `Utils/EncryptionSettings.cs` (el typo de mensajes queda en M-BE-22). El csproj de tests copia solo `conf/**/*.json` y `CorsTests` lee los `appsettings` del directorio de salida.
+  - Pruebas: `ConfigurationTests` (3: proveedor de UserSecrets en Development, ausencia en Production y ajuste del host sobre `AllowedOrigins`) y probes del verificador en `ConfigurationLayoutTests` (3: appsettings en la raíz y no en `conf/`, `conf/` solo con `toxinas.json`, `Program.cs` sin `Sources.Clear()` ni `GetCurrentDirectory()`).
+  - Verificación propia: build `-c Release -t:Rebuild -warnaserror` en 0; backend **428/428**; arranque desde dos `cwd` (raíz del repo y carpeta temporal) con MySQL de desarrollo: `/api/health` 200 `{"status":"Healthy"}` y CORS con `Access-Control-Allow-Origin: http://localhost:5173`; `dotnet publish` contiene `appsettings*.json` en la raíz y `conf/toxinas.json`. Frontend sin cambios.
+  - Verificador independiente (riesgo ítem 5): S1–S6 `met` (sin cambios), **S7 `met`**, sin blockers; probó además secretos de usuario reales con `APPDATA` aislado y el DLL publicado. Advisories sin ronda de corrección: (A1) ejecutar el DLL publicado desde un `cwd` ajeno pierde `appsettings` por el comportamiento estándar del content root (documentado: `dotnet run --project` desde cualquier carpeta; Docker usa `WORKDIR /app`); (A2) documento ODD desactualizado, corregido en este commit; (A3) referencias históricas a `conf/appsettings*.json` en `mejoras.md`/ADR-001 se dejan como evidencia de la auditoría. Scratch del verificador eliminado.
+  - `S7`/`T2.7` cerrados. Siguiente: T2.8 (cliente HTTP tipado).

@@ -138,6 +138,8 @@ en el repositorio:
 En desarrollo, los secretos también pueden guardarse fuera del repositorio con
 `dotnet user-secrets set "Clave" "Valor" --project clinichm-api`. El arranque no depende del
 directorio de trabajo: `dotnet run --project clinichm-api` funciona desde cualquier carpeta.
+El binario publicado usa su directorio de trabajo como content root; la imagen lo ejecuta desde
+`/app`, donde `dotnet publish` deja `appsettings*.json` y `conf/toxinas.json`.
 
 ### Variables de entorno
 
