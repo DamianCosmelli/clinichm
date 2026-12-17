@@ -1,59 +1,36 @@
-import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { Paciente } from '../models/Paciente';
-import { apiService } from '../api/apiService';
+import { request } from '../api/apiService';
 import { ApiError } from '../api/ApiError';
 
-export const crearPacienteNuevoTurno = async (pacienteData: Paciente) => {
-  try {
-    const pacienteCompleto: Paciente = {
-      nombre: pacienteData.nombre || '',
-      apellido: pacienteData.apellido || '',
-      celular: pacienteData.celular || '',
-      email: pacienteData.email || '',
-      direccion: pacienteData.direccion || '',
-      codigoPostal: pacienteData.codigoPostal || '',
-      medioPublicidad: pacienteData.medioPublicidad || '',
-      dni: pacienteData.dni || '',
-      fechaNac: pacienteData.fechaNac || null, // Asegurarse de incluir la fecha de nacimiento
-      soloConsulto: pacienteData.soloConsulto || false, // Asegurar que se envíe el valor booleano
-    };
+export const crearPacienteNuevoTurno = (pacienteData: Paciente): Promise<Paciente> => {
+  const pacienteCompleto: Paciente = {
+    nombre: pacienteData.nombre || '',
+    apellido: pacienteData.apellido || '',
+    celular: pacienteData.celular || '',
+    email: pacienteData.email || '',
+    direccion: pacienteData.direccion || '',
+    codigoPostal: pacienteData.codigoPostal || '',
+    medioPublicidad: pacienteData.medioPublicidad || '',
+    dni: pacienteData.dni || '',
+    fechaNac: pacienteData.fechaNac || null, // Asegurarse de incluir la fecha de nacimiento
+    soloConsulto: pacienteData.soloConsulto || false, // Asegurar que se envíe el valor booleano
+  };
 
-    const response = await apiService(ENDPOINTS.PACIENTES, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(pacienteCompleto),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Error al crear un nuevo paciente: ${errorText}`);
-    }
-
-    const data: Paciente = await response.json();
-    return data;
-  } catch (error) {
-    logError('Error al crear paciente:', error);
-    throw error;
-  }
+  return request<Paciente>(ENDPOINTS.PACIENTES, {
+    method: 'POST',
+    body: pacienteCompleto,
+  });
 };
 
 export const buscarPacientePorDNI = async (dni: string): Promise<Paciente | null> => {
   try {
-    const response = await apiService(ENDPOINTS.PACIENTES_BUSCAR_POR_DNI, {
+    return await request<Paciente>(ENDPOINTS.PACIENTES_BUSCAR_POR_DNI, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ DNI: dni }),
+      body: { DNI: dni },
       // "No existe ese DNI" es parte del flujo de búsqueda, no un error que deba notificarse.
       skipErrorNotification: true,
     });
-
-    const data: Paciente = await response.json();
-    return data;
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       return null;
@@ -63,28 +40,11 @@ export const buscarPacientePorDNI = async (dni: string): Promise<Paciente | null
   }
 };
 
-export const actualizarPaciente = async (id: number, pacienteData: Paciente) => {
-  try {
-    const response = await apiService(`${ENDPOINTS.PACIENTES}/${id}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(pacienteData),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Error al actualizar el paciente: ${errorText}`);
-    }
-
-    const data: Paciente = await response.json();
-    return data;
-  } catch (error) {
-    logError('Error al actualizar paciente:', error);
-    throw error;
-  }
-};
+export const actualizarPaciente = (id: number, pacienteData: Paciente): Promise<Paciente> =>
+  request<Paciente>(`${ENDPOINTS.PACIENTES}/${id}`, {
+    method: 'PUT',
+    body: pacienteData,
+  });
 
 export interface PagedResult<T> {
   items: T[];
@@ -110,32 +70,22 @@ export interface PacientesQuery {
  * menor que el pedido. La búsqueda viaja con la página: si se filtrara en el cliente, solo
  * encontraría coincidencias dentro de la página que se está viendo.
  */
-export const obtenerPacientes = async (query: PacientesQuery = {}): Promise<PagedResult<Paciente>> => {
-  try {
-    const params = new URLSearchParams();
-    if (query.page !== undefined) params.set('page', String(query.page));
-    if (query.pageSize !== undefined) params.set('pageSize', String(query.pageSize));
-    if (query.search) params.set('search', query.search);
+export const obtenerPacientes = async (
+  query: PacientesQuery = {},
+): Promise<PagedResult<Paciente>> => {
+  const data = await request<PagedResult<Paciente>>(ENDPOINTS.PACIENTES, {
+    query: {
+      page: query.page,
+      pageSize: query.pageSize,
+      search: query.search,
+    },
+  });
 
-    const suffix = params.toString() ? `?${params.toString()}` : '';
-    const response = await apiService(`${ENDPOINTS.PACIENTES}${suffix}`);
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Error al obtener pacientes: ${errorText}`);
-    }
-
-    const data: PagedResult<Paciente> = await response.json();
-
-    if (!data || !Array.isArray(data.items)) {
-      throw new Error('El formato de los datos recibidos no es válido.');
-    }
-
-    return data;
-  } catch (error) {
-    logError('Error al obtener pacientes:', error);
-    throw error;
+  if (!data || !Array.isArray(data.items)) {
+    throw new Error('El formato de los datos recibidos no es válido.');
   }
+
+  return data;
 };
 
 /**
@@ -143,90 +93,20 @@ export const obtenerPacientes = async (query: PacientesQuery = {}): Promise<Page
  * en el navegador, que era el motivo por el que el listado no podía paginarse.
  */
 export const obtenerEstadisticasPacientes = async (): Promise<PacienteEstadisticas> => {
-  try {
-    const response = await apiService(ENDPOINTS.PACIENTES_ESTADISTICAS);
+  const data = await request<PacienteEstadisticas>(ENDPOINTS.PACIENTES_ESTADISTICAS);
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Error al obtener las estadísticas de pacientes: ${errorText}`);
-    }
-
-    const data: PacienteEstadisticas = await response.json();
-
-    if (!data || !Array.isArray(data.porEdad) || !Array.isArray(data.porMedioPublicidad)) {
-      throw new Error('El formato de las estadísticas recibidas no es válido.');
-    }
-
-    return data;
-  } catch (error) {
-    logError('Error al obtener las estadísticas de pacientes:', error);
-    throw error;
+  if (!data || !Array.isArray(data.porEdad) || !Array.isArray(data.porMedioPublicidad)) {
+    throw new Error('El formato de las estadísticas recibidas no es válido.');
   }
+
+  return data;
 };
 
-export const obtenerPacientebyId = async (id: number) => {
-  try {
-    const response = await apiService(`${ENDPOINTS.PACIENTES}/${id}`, {
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
+export const obtenerPacientebyId = (id: number): Promise<Paciente> =>
+  request<Paciente>(`${ENDPOINTS.PACIENTES}/${id}`);
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Error al obtener el paciente: ${errorText}`);
-    }
+export const obtenerPacientesSoloConsulto = (): Promise<Paciente[]> =>
+  request<Paciente[]>(ENDPOINTS.PACIENTES_SOLO_CONSULTO);
 
-    const data: Paciente = await response.json();
-    return data;
-  } catch (error) {
-    logError('Error al obtener paciente:', error);
-    throw error;
-  }
-};
-
-export const obtenerPacientesSoloConsulto = async (): Promise<Paciente[]> => {
-  try {
-    const response = await apiService(ENDPOINTS.PACIENTES_SOLO_CONSULTO, {
-      method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Error al obtener pacientes solo consulto: ${errorText}`);
-    }
-
-    const data: Paciente[] = await response.json();
-    return data;
-  } catch (error) {
-    logError('Error al obtener pacientes solo consulto:', error);
-    throw error;
-  }
-};
-
-export const obtenerPacientesSinVisitaEnUltimosMeses = async (meses: number): Promise<Paciente[]> => {
-  try {
-    const response = await apiService(`${ENDPOINTS.PACIENTES_SIN_VISITA_EN_ULTIMOS_MESES}/${meses}`, {
-      method: 'GET',
-      headers: {
-        'Accept': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Error al obtener pacientes sin visita en los últimos meses: ${errorText}`);
-    }
-
-    const data: Paciente[] = await response.json();
-    return data;
-  } catch (error) {
-    logError('Error al obtener pacientes sin visita en los últimos meses:', error);
-    throw error;
-  }
-};
-
-
+export const obtenerPacientesSinVisitaEnUltimosMeses = (meses: number): Promise<Paciente[]> =>
+  request<Paciente[]>(`${ENDPOINTS.PACIENTES_SIN_VISITA_EN_ULTIMOS_MESES}/${meses}`);

@@ -8,6 +8,7 @@ import {
   SessionUser,
 } from "../services/authService";
 import { useNavigate } from 'react-router-dom';
+import { isApiError } from '../api/ApiError';
 
 const toUser = (session: SessionUser): User => ({
   name: session.userName,
@@ -81,15 +82,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = useCallback(async (userName: string, password: string) => {
-    const session = await loginRequest(userName, password);
-    if (!session) {
-      return false;
-    }
+    try {
+      const session = await loginRequest(userName, password);
+      const parsedUser = toUser(session);
+      setUser(parsedUser);
+      navigate(homeFor(parsedUser.role));
+      return true;
+    } catch (error) {
+      // Solo las credenciales inválidas se traducen a "no autenticado"; el resto (429, 500)
+      // lo notifica el cliente HTTP y se propaga para que la vista decida.
+      if (isApiError(error) && error.status === 401) {
+        return false;
+      }
 
-    const parsedUser = toUser(session);
-    setUser(parsedUser);
-    navigate(homeFor(parsedUser.role));
-    return true;
+      throw error;
+    }
   }, [navigate]);
 
   const logout = useCallback(async () => {

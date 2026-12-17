@@ -9,6 +9,7 @@ import React from "react";
 import InfoPass from "./infoPass";
 import ErrorPass from "./errorPass";
 import { changePassword } from "../../services/authService";
+import { logError } from "../../utils/logger";
 import PasswordResetNotification from "./PasswordResetNotification";
 import { useNavigate } from "react-router-dom"; // Importar useNavigate
 import PasswordResetNotificationError from "./PasswordResetNotificationError";
@@ -44,13 +45,11 @@ const PasswordResetForm: React.FC<PasswordResetProps> = ({ onClose }) => {
   };
 
   const handlerChangePass = async () => {
-    const change = await changePassword(passwordActual, password);
-    if (change) {
+    try {
+      await changePassword(passwordActual, password);
       setExitoCambio(true);
-      //onClose(); // Cerrar el modal al cambiar la contraseña
-    } else {
-      //alert('Error al cambiar la contraseña. Por favor, inténtelo de nuevo.');
-      //onClose(); // Cerrar el modal en caso de error
+    } catch (error) {
+      logError('Error al cambiar la contraseña:', error);
       setErrorCambio(true);
     }
   };

@@ -726,7 +726,15 @@ del módulo, con un error opaco en el arranque.
 
 ---
 
-## M-FE-07 — Duplicación del patrón de acceso a datos
+## M-FE-07 - Duplicación del patrón de acceso a datos
+
+**Estado:** `hecho` (T2.8, 2026-12-17) - `request<T>(path, options)` en `src/api/apiService.ts`
+centraliza headers, query string, parseo (`json`/`blob`/`none`), `ApiError`, `AbortSignal` y el
+manejo de 401/403; los 28 servicios que consumen la API quedan como declaraciones de endpoints.
+El contrato de error es único: `login`, `fetchCurrentUser` y `changePassword` propagan `ApiError`
+(`AuthProvider` traduce solo el 401 de login a "credenciales inválidas"; `LoginForm` y
+`PasswordResetForm` capturan el rechazo). `DolarHoyService` sigue con `fetch` propio porque es una
+API externa.
 
 **Evidencia** 82 llamadas a `apiService` repartidas en 28 servicios; el bloque
 `try/catch + if (!res.ok) throw` se repite casi idéntico. `loginUsuario` devuelve `''`,

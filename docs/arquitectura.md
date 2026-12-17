@@ -298,12 +298,13 @@ No hay caché compartida entre pantallas: cada montaje vuelve a pedir catálogos
 ### 6.4 Capa de datos
 
 ```
-services/*.ts  →  apiService(fetch)  →  ENDPOINTS (new URL)  →  API
+services/*.ts  →  request<T>  →  apiService(fetch)  →  ENDPOINTS (new URL)  →  API
 ```
 
-- `apiService` agrega `Content-Type` y `credentials: 'include'`. **No agrega `Authorization` ni API key.**
-- Un `401` emite `auth:unauthorized` y limpia la sesión; sin timeout, reintentos ni cancelación.
-- 82 llamadas repartidas en 29 módulos, con manejo de error repetido y heterogéneo.
+- `apiService` agrega `credentials: 'include'`, `Accept` y `Content-Type` (solo con body). **No agrega `Authorization` ni API key.**
+- `request<T>` centraliza serializado, query string, parseo y `AbortSignal`; los 28 servicios que consumen la API son declaraciones de endpoints.
+- Un `401` emite `auth:unauthorized` y limpia la sesión; un `403` mantiene la sesión y notifica el motivo; sin timeout ni reintentos.
+- Todo rechazo HTTP llega como `ApiError` con `status` (`DolarHoyService` consulta una API externa con `fetch` propio).
 
 ### 6.5 Formularios
 
@@ -528,7 +529,7 @@ flowchart LR
 | Atributo | Evaluación | Evidencia |
 |---|---|---|
 | **Mantenibilidad** | Regular | Capas claras y convenciones consistentes; componentes de 400–700 líneas y 203 `console.*` restan |
-| **Testabilidad** | Mejorando | Backend 428 pruebas; frontend 50 con Vitest |
+| **Testabilidad** | Mejorando | Backend 428 pruebas; frontend 146 con Vitest |
 | **Seguridad** | Débil | Ver §10: autorización inexistente y contraseñas reversibles |
 | **Rendimiento** | Regular | API sin paginación (2 usos de `Skip`/`Take`); frontend con 3,16 MB en un chunk |
 | **Escalabilidad** | Limitada | Monolito con estado por proceso; sin caché distribuida ni paginación |

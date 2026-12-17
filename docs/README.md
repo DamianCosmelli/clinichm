@@ -33,7 +33,7 @@ Las mejoras se ejecutan con ODD, agrupadas por severidad en cuatro etapas:
 | Frontend · tipos | `npm run typecheck` | Correcto |
 | Frontend · lint | `npm run lint` | Correcto |
 | Frontend · build | `npm run build` | Correcto - 47 chunks, ≈147 kB gzip iniciales |
-| Frontend · tests | `npm run test` | 18 archivos / 50 pruebas (Vitest + jsdom + Testing Library) |
+| Frontend · tests | `npm run test` | 19 archivos / 146 pruebas (Vitest + jsdom + Testing Library) |
 | Frontend · React | `npm ls react` | Una sola copia (19.1.0) |
 | CI | `.github/workflows/ci.yml` | Backend (build + test) y frontend (lint + typecheck + test + build) en cada PR |
 

@@ -182,8 +182,14 @@ Puntos observados:
 `src/api/apiService.ts` es el único punto de salida HTTP:
 
 ```ts
-await apiService(input, init) → Response   // solo si la respuesta es 2xx
+request<T>(path, { method, body, query, parse, signal }) → Promise<T>   // declara el endpoint
+apiService(input, init) → Response                                      // transporte crudo
 ```
+
+`apiService` agrega `credentials: 'include'`, `Accept: application/json` y `Content-Type: application/json`
+solo cuando hay body (los GET no lo necesitan). `request<T>` serializa el body, arma el query string
+(omite `undefined`/`null` y repite arrays), parsea `json`/`blob`/`none` (con 204/205 devuelve
+`undefined`) y reenvía `AbortSignal`.
 
 - No agrega `Authorization` ni API key: la sesión viaja en la cookie (`credentials: 'include'`).
 - Emite `auth:unauthorized` ante un `401` para que `AuthProvider` limpie el estado.
@@ -195,8 +201,9 @@ await apiService(input, init) → Response   // solo si la respuesta es 2xx
   `HTTP_<status>` que sintetiza el cliente; el `traceId` del 500 permite correlacionar con el log del
   API aunque `ApiError` todavía no lo exponga.
 - Salvo el `401` (que vuelve al login), publica una notificación de error para que el usuario vea
-  qué pasó. Un llamador que trata el rechazo como parte de su flujo pasa `skipErrorNotification`.
-- No aplica timeout, reintentos ni cancelación.
+  qué pasó. Un `403` mantiene la sesión y notifica el motivo del servidor. Un llamador que trata
+  el rechazo como parte de su flujo pasa `skipErrorNotification`.
+- No aplica timeout ni reintentos; la cancelación viaja con el `signal` del llamador.
 
 ### Endpoints
 
@@ -208,18 +215,20 @@ absoluta en `VITE_API_BASE_URL` solo es necesaria si el API vive en otro origen.
 
 29 módulos (`services/*.ts`), un export por operación. `authService.ts` concentra
 `login`/`logout`/`fetchCurrentUser`/`changePassword` contra `/api/auth/*`.
-El patrón es:
+Cada servicio es una declaración de endpoint sobre `request<T>`:
 
 ```ts
-const res = await apiService(url, init);   // rechaza con ApiError si no es 2xx
-return await res.json();
+export const obtenerPacientebyId = (id: number): Promise<Paciente> =>
+  request<Paciente>(`${ENDPOINTS.PACIENTES}/${id}`);
 ```
 
-Los servicios ya no inspeccionan `response.ok` ni registran por consola: el error viaja como
-`ApiError` hasta la vista, que decide si lo muestra, lo traduce a un valor de su contrato o lo
-vuelve a lanzar. Excepciones al patrón: `login` devuelve `null` si la API rechaza, `changePassword`
-devuelve `boolean`, `buscarPacientePorDNI` devuelve `null` ante un 404 sin mostrar notificación,
-`eliminarService` centraliza borrados.
+Los servicios no inspeccionan `response.ok` ni registran por consola: todo rechazo HTTP llega como
+`ApiError` con su `status` hasta la vista, que decide si lo muestra, lo traduce a un valor de su
+contrato o lo vuelve a lanzar. `login`, `fetchCurrentUser` y `changePassword` siguen ese contrato
+(`AuthProvider` traduce solo el 401 de login a "credenciales inválidas"; `LoginForm` y
+`PasswordResetForm` capturan el rechazo). Excepciones al patrón: `buscarPacientePorDNI` devuelve
+`null` ante un 404 sin mostrar notificación, `eliminarService` centraliza borrados y
+`DolarHoyService` usa `fetch` propio porque consulta una API externa.
 
 ### Carga por lote de auditorías
 
@@ -317,7 +326,7 @@ dist/assets/index-*.css               80,13 kB │ gzip:  15,11 kB
 | Type-check | `npm run typecheck` | **OK**, sin errores |
 | Lint | `npm run lint` | **OK**, sin errores ni warnings |
 | Build producción | `npm run build` | **OK** · 47 chunks · entrada ≈ 147 kB gzip · 0 llamadas a `console` |
-| Pruebas | `npm run test` | **OK** · 18 archivos / 50 pruebas (Vitest + Testing Library) |
+| Pruebas | `npm run test` | **OK** · 19 archivos / 146 pruebas (Vitest + Testing Library) |
 | React único | `npm ls react` | **OK** · 19.1.0 en todo el árbol |
 
 ---

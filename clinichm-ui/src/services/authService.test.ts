@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { changePassword, fetchCurrentUser, login, logout } from './authService';
+import { ApiError, isApiError } from '../api/ApiError';
 
 const jsonResponse = (body: unknown, status = 200) =>
   ({ ok: status < 400, status, json: async () => body }) as Response;
@@ -40,16 +41,28 @@ describe('authService', () => {
     expect(JSON.parse(init.body)).toEqual({ userName: 'ana', password: 'Abcdefgh1234' });
   });
 
-  it('returns null when the credentials are rejected', async () => {
+  it('rejects invalid credentials with the ApiError instead of a null result', async () => {
     stubFetch(jsonResponse({ message: 'invalid' }, 401));
 
-    await expect(login('ana', 'wrong')).resolves.toBeNull();
+    const error = await login('ana', 'wrong').catch((caught: unknown) => caught);
+
+    expect(isApiError(error)).toBe(true);
+    expect((error as ApiError).status).toBe(401);
   });
 
-  it('reads the current session and returns null without one', async () => {
+  it('returns the current session user', async () => {
+    stubFetch(jsonResponse(sessionUser));
+
+    await expect(fetchCurrentUser()).resolves.toMatchObject({ userName: 'ana' });
+  });
+
+  it('rejects without a session instead of returning null', async () => {
     stubFetch(jsonResponse({ message: 'unauthorized' }, 401));
 
-    await expect(fetchCurrentUser()).resolves.toBeNull();
+    const error = await fetchCurrentUser().catch((caught: unknown) => caught);
+
+    expect(isApiError(error)).toBe(true);
+    expect((error as ApiError).status).toBe(401);
   });
 
   it('logs out through the auth endpoint', async () => {
@@ -61,11 +74,13 @@ describe('authService', () => {
     expect(fetchMock.mock.calls[0][1].method).toBe('POST');
   });
 
-  it('reports whether the password change succeeded', async () => {
+  it('resolves on a successful password change and rejects with ApiError on failure', async () => {
     stubFetch(jsonResponse(null, 204));
-    await expect(changePassword('old', 'new')).resolves.toBe(true);
+    await expect(changePassword('old', 'new')).resolves.toBeUndefined();
 
     stubFetch(jsonResponse({ message: 'bad' }, 400));
-    await expect(changePassword('old', 'new')).resolves.toBe(false);
+    const error = await changePassword('old', 'new').catch((caught: unknown) => caught);
+    expect(isApiError(error)).toBe(true);
+    expect((error as ApiError).status).toBe(400);
   });
 });

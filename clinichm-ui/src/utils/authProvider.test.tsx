@@ -1,20 +1,25 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useContext } from 'react';
 import { AuthProvider } from './authProvider';
-import { AuthContext } from './authContext';
+import { AuthContext, AuthContextProps } from './authContext';
+import { ApiError } from '../api/ApiError';
 
 const fetchCurrentUser = vi.fn();
+const loginRequest = vi.fn();
 
 vi.mock('../services/authService', () => ({
   fetchCurrentUser: () => fetchCurrentUser(),
-  login: vi.fn(),
+  login: (userName: string, password: string) => loginRequest(userName, password),
   logout: vi.fn(),
 }));
 
+let contextLogin: AuthContextProps['login'];
+
 const Consumer = () => {
-  const { user } = useContext(AuthContext);
+  const { user, login } = useContext(AuthContext);
+  contextLogin = login;
   return <div>{user ? `session:${user.name}:${user.sucursal}` : 'no session'}</div>;
 };
 
@@ -28,8 +33,12 @@ const renderProvider = () =>
   );
 
 describe('AuthProvider', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('renders with no session when the cookie is absent', async () => {
-    fetchCurrentUser.mockResolvedValue(null);
+    fetchCurrentUser.mockRejectedValue(new ApiError(401, 'HTTP_401', 'Unauthorized'));
 
     renderProvider();
 
@@ -52,5 +61,25 @@ describe('AuthProvider', () => {
     renderProvider();
 
     expect(await screen.findByText('session:ana:Flores')).toBeInTheDocument();
+  });
+
+  it('reports invalid credentials as false instead of throwing', async () => {
+    fetchCurrentUser.mockRejectedValue(new ApiError(401, 'HTTP_401', 'Unauthorized'));
+    loginRequest.mockRejectedValue(new ApiError(401, 'HTTP_401', 'Credenciales inválidas'));
+
+    renderProvider();
+    await screen.findByText('no session');
+
+    await expect(contextLogin('ana', 'wrong')).resolves.toBe(false);
+  });
+
+  it('propagates non-auth login failures so the HTTP client can notify them', async () => {
+    fetchCurrentUser.mockRejectedValue(new ApiError(401, 'HTTP_401', 'Unauthorized'));
+    loginRequest.mockRejectedValue(new ApiError(429, 'HTTP_429', 'Demasiados intentos'));
+
+    renderProvider();
+    await screen.findByText('no session');
+
+    await expect(contextLogin('ana', 'wrong')).rejects.toMatchObject({ status: 429 });
   });
 });

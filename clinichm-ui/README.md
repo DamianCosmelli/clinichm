@@ -55,7 +55,7 @@ Interfaz web para la gestión de turnos, pacientes, caja, stock y operaciones ad
 clinichm-ui/
 ├── src/
 │   ├── api/                    # Configuración de endpoints y fetch wrapper
-│   │   ├── apiService.ts       # fetch con credentials: 'include' (sin headers de auth)
+│   │   ├── apiService.ts       # request<T> + fetch con credentials: 'include' (sin headers de auth)
 │   │   ├── config.ts           # Variables de entorno
 │   │   └── endpoints.ts        # Definición de endpoints
 │   ├── assets/                 # Íconos SVG e imágenes
@@ -209,7 +209,7 @@ Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
 | Tipos | `npm run typecheck` | Correcto |
 | Lint | `npm run lint` | Correcto |
 | Build | `npm run build` | Correcto - 47 chunks, 147 kB gzip iniciales (React + router + layout); gráficos y calendario en chunks aparte, sin llamadas a `console` |
-| Pruebas | `npm run test` | 18 archivos / 50 pruebas en verde (Vitest + jsdom + Testing Library) |
+| Pruebas | `npm run test` | 19 archivos / 146 pruebas en verde (Vitest + jsdom + Testing Library) |
 | CI | `.github/workflows/ci.yml` | lint + typecheck + test + build del frontend y build + test del backend en cada PR |
 
 ---

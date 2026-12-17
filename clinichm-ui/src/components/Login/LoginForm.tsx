@@ -17,12 +17,17 @@ const LoginForm: React.FC = () => {
   const { login } = useContext(AuthContext);
 
   const handleLogin = async () => {
-    // La sesión la crea el servidor con la cookie; la UI solo recibe el resultado.
-    const ok = await login(usuario, password);
+    try {
+      // La sesión la crea el servidor con la cookie; la UI solo recibe el resultado.
+      const ok = await login(usuario, password);
 
-    if (!ok) {
-      setFailLogin(true);
-      logError('Credenciales incorrectas');
+      if (!ok) {
+        setFailLogin(true);
+        logError('Credenciales incorrectas');
+      }
+    } catch (error) {
+      // El cliente HTTP ya publica la notificación (p. ej. 429 por intentos fallidos).
+      logError('Error al iniciar sesión:', error);
     }
   };
 
