@@ -31,7 +31,7 @@ backend y frontend.
 - [x] `GET /api/health` devuelve un objeto JSON, no un string serializado.
 - [x] Swagger permite iniciar sesión y probar un endpoint protegido.
 - [x] La aplicación arranca desde cualquier `cwd`.
-- [ ] `npm run build` no aumenta de tamaño respecto del cierre de la Etapa 1.
+- [x] `npm run build` no aumenta de tamaño respecto del cierre de la Etapa 1.
 - [ ] Los cinco componentes más grandes delegan su lógica en hooks y quedan por debajo de 400 líneas.
 
 ---
@@ -113,7 +113,7 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
 - [x] **T2.6** - Health check y Swagger coherentes · S6 · M-BE-17, M-BE-18 · `hecho` (2026-12-16; health como objeto JSON y esquema `cookieAuth` en Swagger; detalle en L12)
 - [x] **T2.7** — Configuración estándar · S7 · M-BE-19 · `hecho` (2026-12-17; `bc83179` configuración estándar y `c77cb46` probes del verificador; detalle en L13)
 - [x] **T2.8** — Cliente HTTP tipado · S8 · M-FE-07 · `hecho` (2026-12-17; inline; detalle en L14)
-- [ ] **T2.9** — Deduplicar librerías · S9 · M-FE-10 · `pendiente`
+- [x] **T2.9** — Deduplicar librerías · S9 · M-FE-10 · `hecho` (2026-12-18; inline; `b1f8987`; detalle en L15)
 - [ ] **T2.10** — Descomponer componentes monolíticos · S10 · M-FE-11 · `pendiente`
 
 ### T2.1 — Paginación y proyección de listados
@@ -500,3 +500,11 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
   - Documentacion: `docs/frontend.md` (seccion 8 y conteos), `docs/arquitectura.md` (6.4 y testabilidad), `docs/README.md`, `clinichm-ui/README.md`, `docs/mejoras.md` (M-FE-07 `hecho`) y `odd/etapas.md` (M-FE-07 `hecho`).
   - Riesgo: ninguno (item 3 no aplica: los cambios son internos del frontend); sin verificador independiente, solo las comprobaciones propias de la tarea.
   - `S8`/`T2.8` cerrados. Siguiente: T2.9 (deduplicar librerias).
+
+- **L15** - 2026-12-18, T2.9 (deduplicar librerias), commit `b1f8987`.
+  - Evidencia inicial: `npm ls` mostraba `apexcharts@4.7.0` junto a `chart.js@4.5.0` y `date-fns@4.1.0` junto a `dayjs@1.11.13`; `react-date-range` arrastraba `date-fns`. Build previo: `vendor-charts` 733,93 kB (209,69 gzip), `vendor-calendar` 301,74 kB (72,81 gzip), `vendor` 174,53 kB (64,88 gzip), `index.css` 80,13 kB (15,11 gzip), entrada ~147 kB gzip.
+  - GREEN: se conservan `chart.js` + `react-chartjs-2` (+ `chartjs-plugin-datalabels`) y `dayjs`. `Caja.tsx` migra su serie de movimientos de `react-apexcharts` a `Line`; `AgendaCalendar`, `RecepcionCalendar` y `TurnoCalendar` reemplazan `startOfWeek`/`endOfWeek`/`startOfDay`/`endOfDay`/`startOfMonth`/`endOfMonth` de `date-fns` por `dayjs(...).startOf/endOf(...).toDate()`; `TurnosPorPeriodo.tsx` reemplaza el calendario `react-date-range` por dos `<input type="date">` validados con `dayjs`. Se eliminan `apexcharts`, `react-apexcharts`, `date-fns` y `react-date-range` (12 paquetes), `src/charts/*.d.ts`, `src/declarations/react-date-range.d.ts` y sus ramas en `manualChunks`.
+  - Pruebas: sin prueba automatizada nueva; la tarea es deduplicacion de dependencias y migracion mecanica, y el comportamiento se verifico con la suite existente y el build. `npm run test` 19 archivos / 146 pruebas en verde; `npx tsc -b` sin errores; `npm run lint` sin errores; `npm run build` OK.
+  - Bundle resultante: `vendor-charts` 733,93 -> 168,43 kB (209,69 -> 57,81 gzip); `vendor-calendar` 301,74 -> 105,76 kB (72,81 -> 32,42 gzip); `vendor` 174,53 -> 109,19 kB (64,88 -> 41,97 gzip); `index.css` 80,13 -> 54,07 kB (15,11 -> 10,45 gzip); entrada ~124 kB gzip; 101 chunks JS. `npm ls` queda solo con `chart.js`/`react-chartjs-2` y `dayjs`.
+  - Documentacion: `docs/arquitectura.md` (stack, riesgos, fechas y calidad), `docs/frontend.md` (stack, estructura, reportes, build y verificacion), `docs/README.md`, `clinichm-ui/README.md`, `docs/mejoras.md` (M-FE-10 `hecho`) y `odd/etapas.md` (M-FE-10 `hecho`).
+  - Riesgo: ninguno (item 3 no aplica: cambios internos de bundle y UI; `TurnosPorPeriodo` y `Caja` conservan la misma interaccion y datos, aunque el selector de rango pasa de calendario a dos campos de fecha nativos). Sin verificador independiente. `S9`/`T2.9` cerrados. Siguiente: T2.10 (descomponer componentes).
