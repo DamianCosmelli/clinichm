@@ -809,6 +809,14 @@ incremental; medir el impacto en el bundle.
 
 ## M-FE-11 — Componentes monolíticos
 
+**Estado:** `hecho` (T2.10, 2026-12-18) - los cinco componentes quedaron por debajo de 400 líneas:
+`ContenedorDatosCaja.tsx` 191 (+ `ContenedorDatosCajaTratamientos.tsx` 232 y
+`ContenedorDatosCajaPagos.tsx` 279), `FormularioNuevoTurno.tsx` 76
+(+ `FormularioNuevoTurnoCampos.tsx` 355), `TurnosPorEstado.tsx` 309, `Caja.tsx` 351 y
+`FormularioRecepcion.tsx` 290. La lógica pasó a cinco hooks con pruebas
+(`useContenedorDatosCaja`, `useNuevoTurnoFormulario`, `useTurnosPorEstado`, `useCajaPanel`,
+`useFormularioRecepcionDatos`).
+
 **Evidencia** Archivos más grandes: `ContenedorDatosCaja.tsx` 694 líneas,
 `FormularioNuevoTurno.tsx` 700, `TurnosPorEstado.tsx` 566, `Caja.tsx` 543,
 `FormularioRecepcion.tsx` 489. **87** `useEffect` en `src/`.

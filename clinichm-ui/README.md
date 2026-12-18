@@ -206,7 +206,7 @@ Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
 | Tipos | `npm run typecheck` | Correcto |
 | Lint | `npm run lint` | Correcto |
 | Build | `npm run build` | Correcto - 101 chunks JS, ~124 kB gzip iniciales (React + router + layout); gráficos (58 kB gzip) y calendario (32 kB gzip) en chunks aparte, sin llamadas a `console` |
-| Pruebas | `npm run test` | 19 archivos / 146 pruebas en verde (Vitest + jsdom + Testing Library) |
+| Pruebas | `npm run test` | 24 archivos / 210 pruebas en verde (Vitest + jsdom + Testing Library) |
 | CI | `.github/workflows/ci.yml` | lint + typecheck + test + build del frontend y build + test del backend en cada PR |
 
 ---

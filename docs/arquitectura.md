@@ -282,7 +282,7 @@ main.tsx → App.tsx (Router) → AuthProvider (sesión)
 - `App.tsx` declara ~50 rutas agrupadas por rol mediante `<PrivateRoute allowedRoles={...}>`.
 - El rol llega desde `GET /api/auth/me`; el servidor vuelve a decidir con `AuthPolicies`.
 - Fallback `*` → `/login`.
-- No hay carga diferida por ruta: todas las páginas entran en el chunk inicial.
+- Las pantallas se cargan con `React.lazy` + `Suspense` en `App.tsx`; cada una es su propio chunk.
 
 ### 6.3 Estado y sesión
 
@@ -318,6 +318,10 @@ Tailwind 4 con utilidades globales (`index.css`) y primitivas locales en `compon
 (`Card`, `Typography`, `Tooltip`, `Checkbox`), sin dependencia externa de componentes.
 Tablas reutilizables (`TableListados`, `EditableTableListados`), modales (`EliminarRegistro`,
 `PopupNotas`) y calendarios con mappers entidad→evento.
+Los componentes de caja, turnos y recepción separan su lógica en hooks
+(`useCajaPanel`, `useTurnosPorEstado`, `useFormularioRecepcionDatos`, `useNuevoTurnoFormulario`,
+`useContenedorDatosCaja`) y su presentación en subcomponentes; los cinco componentes más grandes
+quedaron por debajo de 400 líneas (T2.10).
 
 ---
 
@@ -528,8 +532,8 @@ flowchart LR
 
 | Atributo | Evaluación | Evidencia |
 |---|---|---|
-| **Mantenibilidad** | Regular | Capas claras y convenciones consistentes; componentes de 400–700 líneas y 203 `console.*` restan |
-| **Testabilidad** | Mejorando | Backend 428 pruebas; frontend 146 con Vitest |
+| **Mantenibilidad** | Regular | Capas claras y convenciones consistentes; los cinco componentes de M-FE-11 quedaron por debajo de 400 líneas (T2.10), restan tres componentes de 400–520 líneas y el logging de UI está centralizado en `logger.ts` |
+| **Testabilidad** | Mejorando | Backend 428 pruebas; frontend 210 con Vitest |
 | **Seguridad** | Débil | Ver §10: autorización inexistente y contraseñas reversibles |
 | **Rendimiento** | Regular | API paginada y acotada; frontend en 101 chunks con entrada ~124 kB gzip y gráficos diferidos |
 | **Escalabilidad** | Limitada | Monolito con estado por proceso; sin caché distribuida ni paginación |

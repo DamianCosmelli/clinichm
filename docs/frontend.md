@@ -12,10 +12,10 @@ Documentación técnica de la aplicación web `clinichm-ui` (React 19 + Vite 6 +
 SPA que consume el API de ClinicHM. Cubre turnos y agenda, recepción, pacientes, caja y cobros,
 stock, usuarios/roles, ajustes de catálogos y reportes gráficos.
 
-- **57 páginas** y **65 componentes** organizados por módulo.
+- **57 páginas** y **75 componentes** organizados por módulo.
 - **29 servicios** de acceso al API y **28 modelos** TypeScript.
-- **18 hooks** de carga de datos y **13 esquemas** Zod de validación.
-- **19 archivos / 146 pruebas** con Vitest + Testing Library.
+- **23 hooks** de carga de datos y lógica de componentes, y **13 esquemas** Zod de validación.
+- **24 archivos / 210 pruebas** con Vitest + Testing Library.
 - Build de producción: **101 chunks JS**; entrada ~124 kB gzip + 10 kB CSS, con gráficos y calendario diferidos.
 
 ---
@@ -103,14 +103,17 @@ clinichm-ui/
 ├── src/
 │   ├── api/                  config.ts, endpoints.ts, apiService.ts
 │   ├── assets/               68 archivos (SVG/PNG)
-│   ├── components/           65 archivos, agrupados por módulo
+│   ├── components/           75 archivos, agrupados por módulo
 │   │   ├── common/           TableListados, EditableTableListados, Dropdown,
 │   │   │                     BotonConIcono, EliminarRegistro, PopupNotas, Selects
 │   │   ├── Layout/           Layout, navbar, menú
 │   │   ├── Login/            LoginForm, PasswordReset*, CodeInput, errorPass, infoPass
 │   │   └── AgendaMedica|Caja|CierreCaja|Empleados|Medicos|Pacientes|
 │   │       Productos|Recepcion|Stock|Sucursales|Tratamientos|Turnos|Usuarios/
-│   ├── hooks/                18 hooks useCargar*/Use*
+│   ├── hooks/                23 hooks: carga de datos (useCargar*/Use*) y lógica de
+│   │                         componentes (useCajaPanel, useContenedorDatosCaja,
+│   │                         useFormularioRecepcionDatos, useNuevoTurnoFormulario,
+│   │                         useTurnosPorEstado)
 │   ├── mappers/              mapTurnoToEvento, mapAgendaToEvento, mapRecepcionToEvento
 │   ├── models/               28 interfaces de entidad
 │   ├── pages/                22 páginas raíz + subcarpetas Ajustes/, Reportes/, stock/, common/
@@ -286,6 +289,11 @@ regla de fortaleza al servidor (M-FE-08 resuelto).
 - Tablas de listado reutilizables: `TableListados`, `EditableTableListados`.
 - Modales/confirmaciones: `EliminarRegistro`, `PopupNotas`.
 - Calendarios: `react-big-calendar` con mappers de entidad→evento.
+- Componentes descompuestos: `Caja`, `TurnosPorEstado`, `FormularioRecepcion`,
+  `FormularioNuevoTurno` y `ContenedorDatosCaja` delegan estado y efectos en hooks
+  (`useCajaPanel`, `useTurnosPorEstado`, `useFormularioRecepcionDatos`,
+  `useNuevoTurnoFormulario`, `useContenedorDatosCaja`) y la presentación en subcomponentes;
+  sus archivos quedan por debajo de 400 líneas.
 - Reportes: Chart.js (`react-chartjs-2`) en caja y reportes; el chunk `vendor-charts` se carga al abrir esas pantallas.
 
 ---
@@ -295,14 +303,14 @@ regla de fortaleza al servidor (M-FE-08 resuelto).
 Medición del build de producción:
 
 ```
-dist/assets/index-*.js                64,52 kB │ gzip:  19,22 kB   ← entrada
+dist/assets/index-*.js                64,53 kB │ gzip:  19,22 kB   ← entrada
 dist/assets/vendor-react-*.js        186,78 kB │ gzip:  58,67 kB
 dist/assets/vendor-*.js              109,19 kB │ gzip:  41,97 kB
 dist/assets/vendor-router-*.js        12,54 kB │ gzip:   4,60 kB
 dist/assets/vendor-forms-*.js         80,46 kB │ gzip:  22,11 kB   ← diferido
 dist/assets/vendor-calendar-*.js     105,76 kB │ gzip:  32,42 kB   ← diferido
 dist/assets/vendor-charts-*.js       168,43 kB │ gzip:  57,81 kB   ← diferido
-dist/assets/index-*.css               54,07 kB │ gzip:  10,45 kB
+dist/assets/index-*.css               54,09 kB │ gzip:  10,45 kB
 ```
 
 - La entrada solo importa de forma estática `vendor-react`, `vendor-router` y `vendor`: el arranque
@@ -327,7 +335,7 @@ dist/assets/index-*.css               54,07 kB │ gzip:  10,45 kB
 | Type-check | `npm run typecheck` | **OK**, sin errores |
 | Lint | `npm run lint` | **OK**, sin errores ni warnings |
 | Build producción | `npm run build` | **OK** · 101 chunks JS · entrada ≈ 124 kB gzip · 0 llamadas a `console` |
-| Pruebas | `npm run test` | **OK** · 19 archivos / 146 pruebas (Vitest + Testing Library) |
+| Pruebas | `npm run test` | **OK** · 24 archivos / 210 pruebas (Vitest + Testing Library) |
 | React único | `npm ls react` | **OK** · 19.1.0 en todo el árbol |
 
 ---

@@ -4,7 +4,7 @@ Mapeo completo de los 38 hallazgos de [`docs/mejoras.md`](../docs/mejoras.md) a 
 por severidad definidas en [`odd/README.md`](./README.md).
 
 > **Cobertura: 38 / 38 hallazgos asignados.** Ninguno queda sin etapa ni tarea.
-> Última actualización: 2026-12-14.
+> Última actualización: 2026-12-18.
 
 ---
 
@@ -60,7 +60,7 @@ Leyenda de estado: `pendiente` · `en curso` · `hecha` · `parcial` · `bloquea
 | M-BE-19 | Medio | Backend | Configuración frágil | 2 | T2.7 | `hecho` |
 | M-FE-07 | Medio | Frontend | Duplicación del patrón `fetch` | 2 | T2.8 | `hecho` |
 | M-FE-10 | Medio | Frontend | Librerías duplicadas | 2 | T2.9 | `hecho` |
-| M-FE-11 | Medio | Frontend | Componentes monolíticos | 2 | T2.10 | `pendiente` |
+| M-FE-11 | Medio | Frontend | Componentes monolíticos | 2 | T2.10 | `hecho` |
 | M-BE-21 | Bajo | Backend | READMEs desactualizados | 3 | T3.1 | `parcial` (READMEs actualizados; falta la verificación en CI) |
 | M-BE-22 | Bajo | Backend | Mensajes y typos inconsistentes | 3 | T3.2 | `pendiente` |
 | M-BE-23 | Bajo | Backend | Puertos y MySQL expuestos | 3 | T3.3 | `pendiente` |
@@ -155,3 +155,4 @@ en paralelo si respeta las superficies de edición.
 |---|---|
 | 2026-12-03 | Creación de la matriz a partir de `docs/mejoras.md`; READMEs de módulo actualizados; ramas de etapa creadas |
 | 2026-12-14 | Sincronización con el estado observado: Etapa 0 `cerrada` (T0.5, T0.6 y T0.7 pasan a `hecho`), Etapa 1 `hecho` salvo T1.4 `parcial`, y M-BE-13 pasa a `hecho` porque lo cerró la suite de aceptación de T0.8 |
+| 2026-12-18 | Etapa 2 cerrada: T2.1–T2.10 `hecho`; M-FE-07, M-FE-10 y M-FE-11 `hecho` |
