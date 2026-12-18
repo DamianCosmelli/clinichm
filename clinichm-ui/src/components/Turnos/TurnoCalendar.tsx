@@ -7,14 +7,6 @@ import dayjs from "dayjs";
 import EventoPersonalizado from "./EventoPersonalizado";
 import Dropdown from "../common/Dropdown";
 import { useCargarDropdownTurnoCalendar } from "../../hooks/useCargarDropdownTurnoCalendar";
-import {
-  startOfWeek,
-  endOfWeek,
-  startOfMonth,
-  endOfMonth,
-  startOfDay,
-  endOfDay,
-} from "date-fns";
 import { ListaTurnoFecha } from "../../services/turnosFechaService";
 import { mapTurnoToEvento } from "../../mappers/mapTurnoToEvento";
 import { EventoCalendar } from "../../models/EventoCalendar";
@@ -399,26 +391,26 @@ const navigate = useNavigate();
 const getStartDateForView = (date: Date, view: View): Date => {
   switch (view) {
     case "week":
-      return startOfWeek(date, { weekStartsOn: 1 });
+      return dayjs(date).startOf("week").toDate();
     case "day":
-      return startOfDay(date);
+      return dayjs(date).startOf("day").toDate();
     case "agenda":
     case "month":
     default:
-      return startOfMonth(date);
+      return dayjs(date).startOf("month").toDate();
   }
 };
 
 const getEndDateForView = (date: Date, view: View): Date => {
   switch (view) {
     case "week":
-      return endOfWeek(date, { weekStartsOn: 1 });
+      return dayjs(date).endOf("week").toDate();
     case "day":
-      return endOfDay(date);
+      return dayjs(date).endOf("day").toDate();
     case "agenda":
     case "month":
     default:
-      return endOfMonth(date);
+      return dayjs(date).endOf("month").toDate();
   }
 };
 const customEventStyleGetter = () => {

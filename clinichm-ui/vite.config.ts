@@ -26,20 +26,14 @@ export default defineConfig(({ command }) => ({
           if (id.includes('react-router')) {
             return 'vendor-router';
           }
-          if (
-            id.includes('apexcharts') ||
-            id.includes('recharts') ||
-            id.includes('chart.js') ||
-            id.includes('react-chartjs-2')
-          ) {
+          if (id.includes('chart.js') || id.includes('react-chartjs-2')) {
             return 'vendor-charts';
           }
           if (
             id.includes('react-big-calendar') ||
             id.includes('@restart') ||
             id.includes('react-overlays') ||
-            id.includes('date-fns') ||
-            id.includes('react-date-range')
+            id.includes('dayjs')
           ) {
             return 'vendor-calendar';
           }

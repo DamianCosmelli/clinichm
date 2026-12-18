@@ -1,7 +1,10 @@
 import { logError } from '../utils/logger';
 import React, { useState, useMemo, useContext, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import ReactApexChart from 'react-apexcharts';
+import { Line } from 'react-chartjs-2';
+import { Chart, CategoryScale, LinearScale, PointElement, LineElement, Tooltip as ChartTooltip } from 'chart.js';
+
+Chart.register(CategoryScale, LinearScale, PointElement, LineElement, ChartTooltip);
 import BotonConIcono from "../components/common/BotonConIcono";
 import TableListados from "../components/common/TableListados";
 import iconoRetiro from '../assets/icon-retiro.svg';
@@ -224,21 +227,39 @@ const Caja: React.FC = () => {
     setPage(nextPage);
   };
 
-  const ApexChart = () => {
-    const state = {
-      series: [{ name: "Movimientos", data: seriesData }],
-      options: {
-        chart: { type: 'line', zoom: { enabled: false }, toolbar: { show: false } },
-        dataLabels: { enabled: false },
-        stroke: { curve: 'straight' },
-        title: { text: 'Movimientos por Fecha', align: 'left' },
-        
-      },
+  const MovimientosChart = () => {
+    const data = {
+      labels: seriesData.map((_, index) => String(index + 1)),
+      datasets: [
+        {
+          label: 'Movimientos',
+          data: seriesData,
+          borderColor: '#D69E41',
+          backgroundColor: '#D69E41',
+          borderWidth: 2,
+          pointRadius: 2,
+          tension: 0,
+        },
+      ],
     };
 
     return (
       <div className="chart-wrapper">
-        <ReactApexChart options={state.options} series={state.series} type="line" height="100%" width="100%" />
+        <Line
+          data={data}
+          options={{
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              title: { display: true, text: 'Movimientos por Fecha', align: 'start' },
+            },
+            scales: {
+              x: { grid: { display: false } },
+              y: { beginAtZero: true },
+            },
+          }}
+        />
       </div>
     );
   };
@@ -400,7 +421,7 @@ const Caja: React.FC = () => {
                 ${ingresosTotales.toFixed(2)}
               </div>
               <div className="chart-body">
-                <ApexChart />
+                <MovimientosChart />
               </div>
             </div>
           </div>

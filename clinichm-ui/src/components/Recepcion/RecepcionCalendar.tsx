@@ -7,14 +7,6 @@ import dayjs from "dayjs";
 import EventoRecepcion from "./EventoRecepcion";
 import Dropdown from "../common/Dropdown";
 import { useCargarDropdownRecepCalendar } from "../../hooks/useCargarDropdownRecepCalendar";
-import {
-  startOfWeek,
-  //endOfWeek,
-  startOfMonth,
-  //endOfMonth,
-  startOfDay,
-  //endOfDay,
-} from "date-fns";
 import { ListaRecepcionFecha } from "../../services/recepcionPacientesService";
 import IconoBuscar from "../../assets/search-rounded.svg";
 //import iconCheckSelected from "../../assets/icon-check.svg";
@@ -488,13 +480,13 @@ if (filters.sucursal === "Todas las Sedes") {
 const getStartDateForView = (date: Date, view: View): Date => {
   switch (view) {
     case "week":
-      return startOfWeek(date, { weekStartsOn: 1 });
+      return dayjs(date).startOf("week").toDate();
     case "day":
-      return startOfDay(date);
+      return dayjs(date).startOf("day").toDate();
     case "agenda":
     case "month":
     default:
-      return startOfMonth(date);
+      return dayjs(date).startOf("month").toDate();
   }
 };
 

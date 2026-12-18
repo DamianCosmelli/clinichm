@@ -24,9 +24,8 @@ Interfaz web para la gestión de turnos, pacientes, caja, stock y operaciones ad
 | Zod | 3.24.2 | Validación de esquemas |
 | @hookform/resolvers | 4.1.3 | Integración hookform + Zod |
 | react-big-calendar | 1.18.0 | Calendario de turnos/agenda |
-| date-fns | 4.1.0 | Utilidades de fecha |
 | dayjs | 1.11.13 | Manipulación de fechas |
-| ApexCharts / Chart.js | 4.5 / 4.5 | Librerías de gráficos y reportes |
+| chart.js / react-chartjs-2 | 4.5 / 5.3 | Gráficos y reportes |
 | @heroicons/react | 1.0.6 | Íconos SVG |
 
 ---
@@ -59,7 +58,6 @@ clinichm-ui/
 │   │   ├── config.ts           # Variables de entorno
 │   │   └── endpoints.ts        # Definición de endpoints
 │   ├── assets/                 # Íconos SVG e imágenes
-│   ├── charts/                 # Type declarations para ApexCharts
 │   ├── components/             # Componentes reutilizables por módulo
 │   │   ├── AgendaMedica/
 │   │   ├── Caja/
@@ -78,7 +76,6 @@ clinichm-ui/
 │   │   ├── Tratamientos/
 │   │   ├── Turnos/
 │   │   └── Usuarios/
-│   ├── declarations/           # Type declarations (react-date-range)
 │   ├── hooks/                  # Custom hooks por funcionalidad
 │   ├── mappers/                # Mapeo de entidades a eventos de calendario
 │   ├── models/                 # Interfaces TypeScript (28 modelos)
@@ -208,7 +205,7 @@ Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
 |---|---|---|
 | Tipos | `npm run typecheck` | Correcto |
 | Lint | `npm run lint` | Correcto |
-| Build | `npm run build` | Correcto - 47 chunks, 147 kB gzip iniciales (React + router + layout); gráficos y calendario en chunks aparte, sin llamadas a `console` |
+| Build | `npm run build` | Correcto - 101 chunks JS, ~124 kB gzip iniciales (React + router + layout); gráficos (58 kB gzip) y calendario (32 kB gzip) en chunks aparte, sin llamadas a `console` |
 | Pruebas | `npm run test` | 19 archivos / 146 pruebas en verde (Vitest + jsdom + Testing Library) |
 | CI | `.github/workflows/ci.yml` | lint + typecheck + test + build del frontend y build + test del backend en cada PR |
 
@@ -219,8 +216,9 @@ Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
 El detalle y el plan de cada una están en [`docs/mejoras.md`](../docs/mejoras.md) y
 [`odd/`](../odd/README.md). Las más visibles hoy:
 
-- Las dependencias de gráficos (ApexCharts y Chart.js) pesan 210 kB gzip y solo se descargan al
-  abrir caja o reportes; el calendario agrega 73 kB gzip al entrar a turnos, agenda o recepción.
+- Las dependencias de gráficos (`chart.js` con `react-chartjs-2`) pesan 58 kB gzip y solo se
+  descargan al abrir caja o reportes; el calendario agrega 32 kB gzip al entrar a turnos, agenda o
+  recepción.
 
 Garantías vigentes:
 

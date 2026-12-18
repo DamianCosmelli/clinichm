@@ -791,6 +791,11 @@ o mantener memoria + refresh token. En cualquier caso, añadir aviso de expiraci
 
 ## M-FE-10 — Librerías redundantes
 
+**Estado:** `hecho` (T2.9, 2026-12-18) - quedó `chart.js` (+ `react-chartjs-2`) como única librería
+de gráficos y `dayjs` como única de fechas; se retiraron `apexcharts`, `react-apexcharts`,
+`date-fns` y `react-date-range` junto con sus declaraciones locales. Build: `vendor-charts`
+209,69 → 57,81 kB gzip, `vendor-calendar` 72,81 → 32,42 kB gzip, entrada 147 → 124 kB gzip.
+
 **Evidencia** `package.json`: `apexcharts` + `chart.js` + `recharts` (gráficos) y `date-fns` + `dayjs` (fechas).
 
 **Impacto** Peso y APIs distintas para el mismo problema; más superficie de actualización.

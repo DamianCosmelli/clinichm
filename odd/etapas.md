@@ -59,7 +59,7 @@ Leyenda de estado: `pendiente` · `en curso` · `hecha` · `parcial` · `bloquea
 | M-BE-18 | Medio | Backend | Swagger sin esquema de sesión | 2 | T2.6 | `hecho` |
 | M-BE-19 | Medio | Backend | Configuración frágil | 2 | T2.7 | `hecho` |
 | M-FE-07 | Medio | Frontend | Duplicación del patrón `fetch` | 2 | T2.8 | `hecho` |
-| M-FE-10 | Medio | Frontend | Librerías duplicadas | 2 | T2.9 | `pendiente` |
+| M-FE-10 | Medio | Frontend | Librerías duplicadas | 2 | T2.9 | `hecho` |
 | M-FE-11 | Medio | Frontend | Componentes monolíticos | 2 | T2.10 | `pendiente` |
 | M-BE-21 | Bajo | Backend | READMEs desactualizados | 3 | T3.1 | `parcial` (READMEs actualizados; falta la verificación en CI) |
 | M-BE-22 | Bajo | Backend | Mensajes y typos inconsistentes | 3 | T3.2 | `pendiente` |

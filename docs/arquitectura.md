@@ -130,8 +130,8 @@ flowchart TB
 | Formularios | `react-hook-form` + `@hookform/resolvers` | 7.54.2 / 4.1.3 | Estado y validación |
 | Esquemas | `zod` | 3.24.2 | Validación declarativa |
 | Calendario | `react-big-calendar` | 1.18.0 | Agenda y turnos |
-| Fechas | `date-fns` + `dayjs` | 4.1.0 / 1.11.13 | Utilidades (duplicadas) |
-| Gráficos | `apexcharts`, `chart.js`, `recharts` | 4.5 / 4.5 / 3.0 | Reportes (triplicados) |
+| Fechas | `dayjs` | 1.11.13 | Formateo y rangos (única librería) |
+| Gráficos | `chart.js` + `react-chartjs-2` | 4.5 / 5.3 | Reportes y caja (única librería) |
 | Iconos | `@heroicons/react` | 1.0.6 (+ 2.2.0 transitiva) | Iconografía |
 | Sesión | cookie `HttpOnly` emitida por el API | - | JS no la lee; el navegador la reenvía |
 | Calidad | ESLint 9 flat config + typescript-eslint | 9.19 / 8.22 | Lint |
@@ -149,8 +149,8 @@ flowchart TB
 
 | Riesgo | Evidencia | Consecuencia |
 |---|---|---|
-| Triple librería de gráficos | `package.json` | Bundle inflado, tres APIs de mantenimiento (resuelto en T1.6: queda ApexCharts + Chart.js) |
-| Doble librería de fechas | `date-fns` + `dayjs` | Idem |
+| Triple librería de gráficos | `package.json` | Bundle inflado, tres APIs de mantenimiento (resuelto: quedó `chart.js` con `react-chartjs-2`) |
+| Doble librería de fechas | `date-fns` + `dayjs` | Resuelto en T2.9: quedó `dayjs` |
 | Node 18 en la imagen de build | `Dockerfile` `node:18-alpine` | Fin de soporte comunitario; Vite 6 requiere Node ≥18, conviene 20/22 |
 | Paquetes de test en el proyecto API | `clinichm-api.csproj` | `xunit`/`Moq` en artefacto de producción |
 
@@ -332,7 +332,7 @@ Tablas reutilizables (`TableListados`, `EditableTableListados`), modales (`Elimi
 | Decimales | `DecimalJsonConverter` redondea **todo** `decimal` a 2 posiciones al serializar |
 | Errores | `{ message, error }` en 401/500; los filtros normalizan 400/404 |
 | Formatos | Binarios Excel (`FileContentResult`) para plantillas y exportaciones |
-| Fechas | ISO desde la API; formateo en cliente con `date-fns`/`dayjs` |
+| Fechas | ISO desde la API; formateo en cliente con `dayjs` |
 
 Consecuencias: el contrato no está versionado ni tipado de forma compartida; los modelos TypeScript
 se mantienen a mano y pueden divergir de los DTOs.
@@ -531,7 +531,7 @@ flowchart LR
 | **Mantenibilidad** | Regular | Capas claras y convenciones consistentes; componentes de 400–700 líneas y 203 `console.*` restan |
 | **Testabilidad** | Mejorando | Backend 428 pruebas; frontend 146 con Vitest |
 | **Seguridad** | Débil | Ver §10: autorización inexistente y contraseñas reversibles |
-| **Rendimiento** | Regular | API sin paginación (2 usos de `Skip`/`Take`); frontend con 3,16 MB en un chunk |
+| **Rendimiento** | Regular | API paginada y acotada; frontend en 101 chunks con entrada ~124 kB gzip y gráficos diferidos |
 | **Escalabilidad** | Limitada | Monolito con estado por proceso; sin caché distribuida ni paginación |
 | **Observabilidad** | Buena (backend) / Nula (frontend) | Serilog + health checks; el cliente solo registra en consola |
 | **Portabilidad** | Regular | Docker en ambos módulos; configuración y migraciones no reproducibles desde el repo |

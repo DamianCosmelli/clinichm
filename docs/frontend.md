@@ -15,8 +15,8 @@ stock, usuarios/roles, ajustes de catálogos y reportes gráficos.
 - **57 páginas** y **65 componentes** organizados por módulo.
 - **29 servicios** de acceso al API y **28 modelos** TypeScript.
 - **18 hooks** de carga de datos y **13 esquemas** Zod de validación.
-- **Sin pruebas automatizadas** (no hay Vitest/Jest ni script `test`).
-- Build de producción: **3,16 MB** en un único chunk JS (786 KB gzip).
+- **19 archivos / 146 pruebas** con Vitest + Testing Library.
+- Build de producción: **101 chunks JS**; entrada ~124 kB gzip + 10 kB CSS, con gráficos y calendario diferidos.
 
 ---
 
@@ -33,8 +33,8 @@ stock, usuarios/roles, ajustes de catálogos y reportes gráficos.
 | Formularios | `react-hook-form` + `@hookform/resolvers` | 7.54.2 / 4.1.3 |
 | Validación | `zod` | 3.24.2 |
 | Calendario | `react-big-calendar` | 1.18.0 |
-| Fechas | `date-fns` + `dayjs` | 4.1.0 / 1.11.13 |
-| Gráficos | `apexcharts`, `chart.js` | 4.5 / 4.5 |
+| Fechas | `dayjs` | 1.11.13 |
+| Gráficos | `chart.js` + `react-chartjs-2` | 4.5 / 5.3 |
 | Iconos | `@heroicons/react` | 1.0.6 |
 | Auth | cookie `HttpOnly` del API (sin librería en el cliente) | - |
 | Tooling | ESLint 9 (flat config) + typescript-eslint | 9.19 / 8.22 |
@@ -88,7 +88,7 @@ main.tsx
 | Presentación | `pages/`, `components/` | Pantallas y componentes por dominio |
 | Estado/derivación | `hooks/`, `mappers/` | Carga de datos y adaptación a eventos de calendario |
 | Acceso a datos | `services/`, `api/` | Llamadas `fetch` por entidad |
-| Contratos | `models/`, `types/`, `declarations/`, `charts/` | Interfaces TS y augmentations de tipos |
+| Contratos | `models/`, `types/` | Interfaces TS y augmentations de tipos |
 | Validación | `schema/` | `react-hook-form` + Zod |
 
 No hay librería de estado global (Redux, Zustand) ni de data-fetching (React Query, SWR):
@@ -103,7 +103,6 @@ clinichm-ui/
 ├── src/
 │   ├── api/                  config.ts, endpoints.ts, apiService.ts
 │   ├── assets/               68 archivos (SVG/PNG)
-│   ├── charts/               augmentations de ApexCharts
 │   ├── components/           65 archivos, agrupados por módulo
 │   │   ├── common/           TableListados, EditableTableListados, Dropdown,
 │   │   │                     BotonConIcono, EliminarRegistro, PopupNotas, Selects
@@ -111,7 +110,6 @@ clinichm-ui/
 │   │   ├── Login/            LoginForm, PasswordReset*, CodeInput, errorPass, infoPass
 │   │   └── AgendaMedica|Caja|CierreCaja|Empleados|Medicos|Pacientes|
 │   │       Productos|Recepcion|Stock|Sucursales|Tratamientos|Turnos|Usuarios/
-│   ├── declarations/         react-date-range.d.ts
 │   ├── hooks/                18 hooks useCargar*/Use*
 │   ├── mappers/              mapTurnoToEvento, mapAgendaToEvento, mapRecepcionToEvento
 │   ├── models/               28 interfaces de entidad
@@ -288,7 +286,7 @@ regla de fortaleza al servidor (M-FE-08 resuelto).
 - Tablas de listado reutilizables: `TableListados`, `EditableTableListados`.
 - Modales/confirmaciones: `EliminarRegistro`, `PopupNotas`.
 - Calendarios: `react-big-calendar` con mappers de entidad→evento.
-- Reportes: ApexCharts (caja) y Chart.js (reportes), cada uno en su chunk.
+- Reportes: Chart.js (`react-chartjs-2`) en caja y reportes; el chunk `vendor-charts` se carga al abrir esas pantallas.
 
 ---
 
@@ -297,18 +295,21 @@ regla de fortaleza al servidor (M-FE-08 resuelto).
 Medición del build de producción:
 
 ```
-dist/assets/index-*.js                63,86 kB │ gzip:  18,88 kB   ← entrada
-dist/assets/vendor-react-*.js        186,80 kB │ gzip:  58,68 kB
-dist/assets/vendor-*.js              174,53 kB │ gzip:  64,88 kB
-dist/assets/vendor-router-*.js        12,54 kB │ gzip:   4,59 kB
+dist/assets/index-*.js                64,52 kB │ gzip:  19,22 kB   ← entrada
+dist/assets/vendor-react-*.js        186,78 kB │ gzip:  58,67 kB
+dist/assets/vendor-*.js              109,19 kB │ gzip:  41,97 kB
+dist/assets/vendor-router-*.js        12,54 kB │ gzip:   4,60 kB
 dist/assets/vendor-forms-*.js         80,46 kB │ gzip:  22,11 kB   ← diferido
-dist/assets/vendor-calendar-*.js     301,74 kB │ gzip:  72,81 kB   ← diferido
-dist/assets/vendor-charts-*.js       733,93 kB │ gzip: 209,69 kB   ← diferido
-dist/assets/index-*.css               80,13 kB │ gzip:  15,11 kB
+dist/assets/vendor-calendar-*.js     105,76 kB │ gzip:  32,42 kB   ← diferido
+dist/assets/vendor-charts-*.js       168,43 kB │ gzip:  57,81 kB   ← diferido
+dist/assets/index-*.css               54,07 kB │ gzip:  10,45 kB
 ```
 
 - La entrada solo importa de forma estática `vendor-react`, `vendor-router` y `vendor`: el arranque
-  pesa **~147 kB gzip** más 15 kB de CSS.
+  pesa **~124 kB gzip** más 10 kB de CSS.
+- `npm ls` muestra una sola librería de gráficos (`chart.js` 4.5.0 con `react-chartjs-2` 5.3.0) y
+  una sola de fechas (`dayjs` 1.11.13); en T2.9 se retiraron `apexcharts`, `react-apexcharts`,
+  `date-fns` y `react-date-range`.
 - `React.lazy` + `Suspense` en `App.tsx`: cada pantalla es su propio chunk; `Login` y las guardas
   quedan estáticas.
 - `manualChunks` en `vite.config.ts` separa `vendor-react`, `vendor-router`, `vendor-charts`,
@@ -325,7 +326,7 @@ dist/assets/index-*.css               80,13 kB │ gzip:  15,11 kB
 |---|---|---|
 | Type-check | `npm run typecheck` | **OK**, sin errores |
 | Lint | `npm run lint` | **OK**, sin errores ni warnings |
-| Build producción | `npm run build` | **OK** · 47 chunks · entrada ≈ 147 kB gzip · 0 llamadas a `console` |
+| Build producción | `npm run build` | **OK** · 101 chunks JS · entrada ≈ 124 kB gzip · 0 llamadas a `console` |
 | Pruebas | `npm run test` | **OK** · 19 archivos / 146 pruebas (Vitest + Testing Library) |
 | React único | `npm ls react` | **OK** · 19.1.0 en todo el árbol |
 
