@@ -25,8 +25,8 @@ relevante.
 
 - [x] El inventario de controladores, endpoints y pruebas de cada README coincide con el código.
 - [x] CI falla si cambia el inventario de controladores sin actualizar la tabla del README.
-- [ ] `grep -rn "usario\|EncrytionSettings" clinichm-api` → 0 coincidencias.
-- [ ] Los mensajes de error de usuario están en español neutro y son consistentes.
+- [x] `grep -rn "usario\|EncrytionSettings" clinichm-api` → 0 coincidencias.
+- [x] Los mensajes de error de usuario están en español neutro y son consistentes.
 - [ ] MySQL no publica `3306` fuera de la red de compose; no se desactiva `sql_mode`.
 - [ ] `grep -rn "ClearCachedData" clinichm-api` → 0 coincidencias.
 - [ ] `logo-chm.png` servido en WebP/AVIF y por debajo de 100 kB.
@@ -77,7 +77,7 @@ Carga, vacío y error usan componentes comunes; ningún hook inventa su propio i
 ## Tasks
 
 - [x] **T3.1** — READMEs verificados y control de inventario en CI · S1 · M-BE-21 · inline · `hecho` (`136ff40`)
-- [ ] **T3.2** — Nombres y mensajes consistentes · S2 · M-BE-22 · inline · `pendiente`
+- [x] **T3.2** — Nombres y mensajes consistentes · S2 · M-BE-22 · inline · `hecho` (`5bd4c17`)
 - [ ] **T3.3** — Superficie de infraestructura mínima · S3 · M-BE-23 · inline · `pendiente`
 - [ ] **T3.4** — Zona horaria sin estado global · S4 · M-BE-24 · inline · `pendiente`
 - [ ] **T3.5** — Assets optimizados · S5 · M-FE-13 · inline · `pendiente`
@@ -207,3 +207,13 @@ Carga, vacío y error usan componentes comunes; ningún hook inventa su propio i
     fallar el script correspondiente (exit 1).
   - CI: pasos `Verify README inventory` en los jobs backend y frontend; el frontend genera
     `vitest-report.json` y el script lo consume.
+
+- **L5** — 2026-12-23: T3.2 `hecho` (`5bd4c17`).
+  - RED: `CierreCajaControllerTests.GetReporteCierreCentral_ConFechaDefault_DeberiaDevolverBadRequest`
+    falló con `Actual: La fecha del cierre es obligatorias.`
+  - GREEN: seis mensajes corregidos (`UsuarioServices`, `UsuarioAuditRepository`,
+    `CierreCajaController`, `MedicoTratamientoService`, `DolarService`, `UsuarioAuditServices`);
+    prueba dirigida 1/1; `dotnet build -c Release -warnaserror` con 0 advertencias y 0 errores;
+    `dotnet test` 429/429; `git grep -E "usario|usurio|esoecialidad|EncrytionSettings|delk|cotizacion dolar" -- clinichm-api` → 0.
+  - Conteos actualizados a 429 casos en README, `docs/README.md`, `docs/arquitectura.md` y
+    `docs/backend.md`; script de inventario backend en verde (`71 test files / 429 cases`).
