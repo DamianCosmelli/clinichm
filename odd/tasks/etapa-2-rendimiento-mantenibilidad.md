@@ -7,7 +7,7 @@
 | Severidad | Medio |
 | Documentos fuente | [`docs/mejoras.md`](../../docs/mejoras.md) · [`ADR-001`](../../docs/adr/ADR-001-autenticacion-y-autorizacion.md) |
 | Depende de | Etapas 0 y 1 |
-| Estado | `en curso` |
+| Estado | `cerrada` |
 
 ---
 
@@ -32,7 +32,7 @@ backend y frontend.
 - [x] Swagger permite iniciar sesión y probar un endpoint protegido.
 - [x] La aplicación arranca desde cualquier `cwd`.
 - [x] `npm run build` no aumenta de tamaño respecto del cierre de la Etapa 1.
-- [ ] Los cinco componentes más grandes delegan su lógica en hooks y quedan por debajo de 400 líneas.
+- [x] Los cinco componentes más grandes delegan su lógica en hooks y quedan por debajo de 400 líneas.
 
 ---
 
@@ -114,7 +114,7 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
 - [x] **T2.7** — Configuración estándar · S7 · M-BE-19 · `hecho` (2026-12-17; `bc83179` configuración estándar y `c77cb46` probes del verificador; detalle en L13)
 - [x] **T2.8** — Cliente HTTP tipado · S8 · M-FE-07 · `hecho` (2026-12-17; inline; detalle en L14)
 - [x] **T2.9** — Deduplicar librerías · S9 · M-FE-10 · `hecho` (2026-12-18; inline; `b1f8987`; detalle en L15)
-- [ ] **T2.10** — Descomponer componentes monolíticos · S10 · M-FE-11 · `pendiente`
+- [x] **T2.10** — Descomponer componentes monolíticos · S10 · M-FE-11 · `hecho` (2026-12-18; delegado en paralelo; `e09dc45`; detalle en L16)
 
 ### T2.1 — Paginación y proyección de listados
 
@@ -243,7 +243,7 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
 ### T2.10 — Descomponer componentes monolíticos
 
 - **Spec:** S10 · **Hallazgo:** M-FE-11 · **Riesgo:** ninguno
-- **Superficie:** `clinichm-ui/src/components/Caja/ContenedorDatosCaja.tsx`, `clinichm-ui/src/components/Turnos/FormularioNuevoTurno.tsx`, `clinichm-ui/src/components/Turnos/TurnosPorEstado.tsx`, `clinichm-ui/src/pages/Caja.tsx`, `clinichm-ui/src/components/Recepcion/FormularioRecepcion.tsx`
+- **Superficie:** `clinichm-ui/src/components/Caja/ContenedorDatosCaja.tsx`, `clinichm-ui/src/components/Turnos/FormularioNuevoTurno.tsx`, `clinichm-ui/src/pages/Reportes/Turnos/TurnosPorEstado.tsx`, `clinichm-ui/src/pages/Caja.tsx`, `clinichm-ui/src/components/Recepcion/FormularioRecepcion.tsx`
 - **Pasos:** extraer lógica a hooks (`useCaja`, `useFormularioTurno`); separar contenedor de presentación; reducir `useEffect` encadenados; cubrir el comportamiento extraído con pruebas antes de mover.
 - **RED:** una prueba del hook extraído que falla antes de la extracción.
 - **Verificación:** `npm run test` · `npx tsc -b` · `npm run lint`
@@ -508,3 +508,11 @@ Los componentes de 400–700 líneas extraen su lógica a hooks y separan conten
   - Bundle resultante: `vendor-charts` 733,93 -> 168,43 kB (209,69 -> 57,81 gzip); `vendor-calendar` 301,74 -> 105,76 kB (72,81 -> 32,42 gzip); `vendor` 174,53 -> 109,19 kB (64,88 -> 41,97 gzip); `index.css` 80,13 -> 54,07 kB (15,11 -> 10,45 gzip); entrada ~124 kB gzip; 101 chunks JS. `npm ls` queda solo con `chart.js`/`react-chartjs-2` y `dayjs`.
   - Documentacion: `docs/arquitectura.md` (stack, riesgos, fechas y calidad), `docs/frontend.md` (stack, estructura, reportes, build y verificacion), `docs/README.md`, `clinichm-ui/README.md`, `docs/mejoras.md` (M-FE-10 `hecho`) y `odd/etapas.md` (M-FE-10 `hecho`).
   - Riesgo: ninguno (item 3 no aplica: cambios internos de bundle y UI; `TurnosPorPeriodo` y `Caja` conservan la misma interaccion y datos, aunque el selector de rango pasa de calendario a dos campos de fecha nativos). Sin verificador independiente. `S9`/`T2.9` cerrados. Siguiente: T2.10 (descomponer componentes).
+
+- **L16** - 2026-12-18, T2.10 (descomponer componentes monolíticos), commit `e09dc45`.
+  - Alcance: los cinco componentes más grandes quedaron por debajo de 400 líneas, con la lógica en hooks y la presentación en subcomponentes. `ContenedorDatosCaja.tsx` 694 → 191 (`ContenedorDatosCajaTratamientos.tsx` 232, `ContenedorDatosCajaPagos.tsx` 279, `useContenedorDatosCaja.ts` 300); `FormularioNuevoTurno.tsx` 701 → 76 (`FormularioNuevoTurnoCampos.tsx` 355, `useNuevoTurnoFormulario.ts` 399); `TurnosPorEstado.tsx` 567 → 309 (`useTurnosPorEstado.ts` 225); `Caja.tsx` 553 → 351 (`useCajaPanel.ts` 362); `FormularioRecepcion.tsx` 490 → 290 (`useFormularioRecepcionDatos.ts` 250). El commit tocó 24 archivos (+5097/−2069).
+  - Pruebas: 64 pruebas nuevas, una suite por hook (14 `useFormularioRecepcionDatos`, 11 `useTurnosPorEstado`, 18 `useCajaPanel`, 10 `useContenedorDatosCaja`, 11 `useNuevoTurnoFormulario`). En `useFormularioRecepcionDatos.test.tsx` el RED observado fue el import sin resolver antes de crear el hook; tras la extracción, todos los hooks y la suite completa quedaron en verde (24 archivos / 210 pruebas).
+  - Paridad: la extracción no cambia props, retornos, llamadas a servicios ni UI; los subcomponentes replican el JSX original (tablas, barra de progreso, cotización de dólar, voucher, factura y notas). El efecto de "Sin Cargo" pasó a depender de `totalConDescuento` en lugar de una función recreada por render y solo escribe `pagos` si el monto difiere; el comportamiento observable es equivalente. `useNuevoTurnoFormulario.ts` se condensó de 407 a 399 líneas sin cambio semántico.
+  - Verificación final: `npm run test` 24/24 archivos, 210/210 pruebas; `npx tsc -b` exit 0; `npm run lint` exit 0; `npm run build` exit 0 (950 módulos, 101 chunks JS; entrada `index-*.js` 64,53 kB / 19,22 gzip, CSS 54,09 kB / 10,45 gzip, `vendor-charts` 168,43 kB / 57,81 gzip, `vendor-calendar` 105,76 kB / 32,42 gzip). El primer pase completo de tests tuvo un fallo intermitente preexistente en `useCargarDatosUsuarios.test.tsx` bajo carga (timeout; pasó aislado y en el segundo pase completo).
+  - Documentación actualizada en el mismo commit: `docs/frontend.md`, `docs/arquitectura.md`, `docs/README.md`, `clinichm-ui/README.md`, `docs/mejoras.md` (M-FE-11 `hecho`), `odd/etapas.md` (M-FE-11 `hecho`, fecha e historial). Se corrigió la ruta de `TurnosPorEstado.tsx` en la superficie de esta tarea.
+  - Riesgo: ninguno (ítem 3 no aplica: refactor interno de UI sin comportamiento observable nuevo; se conservan los mismos props, llamadas y salidas). Sin verificador independiente. Native review inoperante en este runtime (`review assess` → `risk: high`, `unassessable`): no se infiere `review_due` ni se emite recibo. `S10`/`T2.10` cerrados; **Etapa 2 cerrada**.
