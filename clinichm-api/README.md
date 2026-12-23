@@ -88,15 +88,14 @@ clinichm-api/
 │   └── Implements/          # 27 implementaciones concretas
 ├── Repositories/            # Capa de acceso a datos (9 interfaces, 9 implementaciones)
 ├── Models/                  # 30 modelos de persistencia (28 DbSet)
-├── DTOs/                    # 26 archivos de DTOs
+├── DTOs/                    # 28 archivos de DTOs
 ├── Data/                    # DbContext, SeedData, constraints
 ├── Middleware/               # ExceptionMiddleware
 ├── Utils/                   # AuthPolicies, CookieAuthEvents, PasswordHasher/Policy, filtros globales, EncryptionSettings
 ├── Extensions/              # DI registration (ServiceCollectionExtensions)
 ├── Migrations/              # Migraciones versionadas; se aplican al arrancar
-├── Tests/                   # 71 archivos / 428 casos (xUnit + Moq + Mvc.Testing) - anidado en el proyecto API
 ├── Properties/              # launchSettings.json
-├── Scripts/                 # Scripts de utilidad (SQL, bash)
+├── Scripts/                 # check-secrets.ps1, verify-readme-inventory.ps1 y utilidades SQL/bash
 ├── Mocks/                   # Datos de prueba (Excel, JSON)
 ├── conf/                    # Configuración de dominio
 │   └── toxinas.json
@@ -109,6 +108,9 @@ clinichm-api/
 ├── clinichm-api.csproj      # net8.0
 └── clinichm-api.sln         # Solución VS 2022 (API + Tests)
 ```
+
+El proyecto de pruebas `clinichm-api.Tests/` es hermano de `clinichm-api/` (vive fuera del proyecto
+API) y reúne 71 archivos / 428 casos (xUnit + Moq + Mvc.Testing).
 
 ---
 
@@ -366,7 +368,6 @@ calculada con `WhatsAppApi:AppSecret`.
 | GET/POST/PUT/DELETE | `/api/CierreCaja` | Cierre de caja |
 | GET/POST/PUT/DELETE | `/api/MovimientoCaja` | Movimientos de caja |
 | GET/POST/PUT/DELETE | `/api/MedioDePago` | Medios de pago |
-| GET/POST/PUT/DELETE | `/api/Cobros` | Cobros |
 | GET/POST/PUT/DELETE | `/api/PagoDeComisiones` | Pago de comisiones |
 | GET/POST/PUT/DELETE | `/api/RoleComision` | Roles de comisión |
 | GET/POST/PUT/DELETE | `/api/AgendaMedica` | Agenda médica |
@@ -464,7 +465,8 @@ Framework: **xUnit** + **Moq** + **EF Core InMemory** + **Microsoft.AspNetCore.M
 |---|---|---|
 | Build | `dotnet build clinichm-api.sln` | 0 advertencias, 0 errores |
 | Pruebas | `dotnet test clinichm-api.sln` | 428 total (428 pasan, 0 fallan) |
-| Integración | `dotnet test clinichm-api.sln --filter FullyQualifiedName~Integration` | 33/33 en verde |
+| Integración | `dotnet test clinichm-api.sln --filter FullyQualifiedName~Integration` | 53/53 en verde |
+| Inventario README | `pwsh -File Scripts/verify-readme-inventory.ps1` | 0 desviaciones (controladores, endpoints, servicios, repositorios, modelos, DTOs y pruebas) |
 
 El proyecto de pruebas ya no forma parte del artefacto de producción: `dotnet publish` no incluye
 `xunit`, `Moq` ni los fixtures de `Mocks/`.

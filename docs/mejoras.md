@@ -856,9 +856,10 @@ Mientras tanto, `overrides` en `package.json` para forzar una sola copia de Reac
 
 ## M-BE-21 - READMEs desactualizados
 
-**Estado:** `parcial` (T0.6/T0.7, 2026-12-07) — ambos README se actualizaron para la sesión por
-cookie, las políticas, el conteo de pruebas y las variables de entorno. Falta la verificación
-automática del inventario de controladores.
+**Estado:** `hecho` (T3.1, 2026-12-23) — ambos README se actualizaron para la sesión por cookie,
+las políticas, el conteo de pruebas y las variables de entorno, y CI verifica el inventario con
+`Scripts/verify-readme-inventory.ps1` en cada proyecto (controladores y endpoints, servicios,
+repositorios, modelos, DTOs y pruebas).
 
 `clinichm-api/README.md` describe `Services/Implements/` como si estuviera vacío, lista 62 tests
 (hay 320) y menciona 28 DbSets con nombres que no coinciden uno a uno. `clinichm-ui/README.md`

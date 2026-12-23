@@ -30,6 +30,10 @@ jobs:
         working-directory: clinichm-api
         run: dotnet test clinichm-api.sln -c Release --nologo
 
+      - name: Verify README inventory
+        working-directory: clinichm-api
+        run: pwsh -NoProfile -File Scripts/verify-readme-inventory.ps1
+
   frontend:
     name: Frontend (lint + typecheck + tests + build)
     runs-on: ubuntu-latest
@@ -56,7 +60,11 @@ jobs:
 
       - name: Test
         working-directory: clinichm-ui
-        run: npm run test
+        run: npm run test -- --reporter=default --reporter=json --outputFile.json=vitest-report.json
+
+      - name: Verify README inventory
+        working-directory: clinichm-ui
+        run: pwsh -NoProfile -File Scripts/verify-readme-inventory.ps1 -VitestReport vitest-report.json
 
       - name: Build
         working-directory: clinichm-ui

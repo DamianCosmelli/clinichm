@@ -91,6 +91,7 @@ clinichm-ui/
 │   ├── utils/                  # Auth context, roles, utilidades de fecha
 │   ├── App.tsx                 # Componente raíz con routing basado en roles y páginas diferidas
 │   └── main.tsx                # Punto de entrada
+├── Scripts/                    # Verificación del inventario del README (verify-readme-inventory.ps1)
 ├── public/                     # Archivos estáticos
 ├── Dockerfile                  # Build multi-stage (node → nginx)
 ├── docker-compose.yml          # Orquestación producción
@@ -101,6 +102,21 @@ clinichm-ui/
 ├── tsconfig.json               # TypeScript project references
 └── eslint.config.js            # ESLint flat config
 ```
+
+---
+
+## Inventario
+
+| Elemento | Cantidad | Origen |
+|---|---|---|
+| Páginas | 57 | `src/pages/**/*.tsx` (sin pruebas) |
+| Componentes | 75 | `src/components/**/*.tsx` (sin pruebas) |
+| Hooks | 23 | `src/hooks/*.ts(x)` (sin pruebas) |
+| Modelos | 28 | `src/models/*.ts` |
+| Archivos de prueba | 24 | `src/**/*.test.ts(x)` |
+| Pruebas | 210 | `npm run test` (Vitest) |
+
+`Scripts/verify-readme-inventory.ps1` compara esta tabla con el código en CI (con el reporte JSON de Vitest).
 
 ---
 
@@ -207,7 +223,7 @@ Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
 | Lint | `npm run lint` | Correcto |
 | Build | `npm run build` | Correcto - 101 chunks JS, ~124 kB gzip iniciales (React + router + layout); gráficos (58 kB gzip) y calendario (32 kB gzip) en chunks aparte, sin llamadas a `console` |
 | Pruebas | `npm run test` | 24 archivos / 210 pruebas en verde (Vitest + jsdom + Testing Library) |
-| CI | `.github/workflows/ci.yml` | lint + typecheck + test + build del frontend y build + test del backend en cada PR |
+| CI | `.github/workflows/ci.yml` | lint + typecheck + test + build + inventario del README del frontend y build + test + inventario del backend en cada PR |
 
 ---
 

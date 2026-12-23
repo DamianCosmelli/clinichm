@@ -4,7 +4,7 @@ Mapeo completo de los 38 hallazgos de [`docs/mejoras.md`](../docs/mejoras.md) a 
 por severidad definidas en [`odd/README.md`](./README.md).
 
 > **Cobertura: 38 / 38 hallazgos asignados.** Ninguno queda sin etapa ni tarea.
-> Última actualización: 2026-12-18.
+> Última actualización: 2026-12-23.
 
 ---
 
@@ -61,7 +61,7 @@ Leyenda de estado: `pendiente` · `en curso` · `hecha` · `parcial` · `bloquea
 | M-FE-07 | Medio | Frontend | Duplicación del patrón `fetch` | 2 | T2.8 | `hecho` |
 | M-FE-10 | Medio | Frontend | Librerías duplicadas | 2 | T2.9 | `hecho` |
 | M-FE-11 | Medio | Frontend | Componentes monolíticos | 2 | T2.10 | `hecho` |
-| M-BE-21 | Bajo | Backend | READMEs desactualizados | 3 | T3.1 | `parcial` (READMEs actualizados; falta la verificación en CI) |
+| M-BE-21 | Bajo | Backend | READMEs desactualizados | 3 | T3.1 | `hecho` (scripts de inventario en CI) |
 | M-BE-22 | Bajo | Backend | Mensajes y typos inconsistentes | 3 | T3.2 | `pendiente` |
 | M-BE-23 | Bajo | Backend | Puertos y MySQL expuestos | 3 | T3.3 | `pendiente` |
 | M-BE-24 | Bajo | Backend | `ClearCachedData()` global | 3 | T3.4 | `pendiente` |
