@@ -23,7 +23,7 @@ API RESTful para la gestión integral de una clínica médica: turnos, pacientes
 | Swashbuckle (Swagger) | 6.6.2 | Documentación interactiva |
 | ClosedXML | 0.104.2 | Generación de reportes Excel |
 | Health Checks | 8.0.3 / 8.0.1 | Health checks de app y BD |
-| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 428 pruebas (unitarias + integración), en `clinichm-api.Tests` |
+| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 429 pruebas (unitarias + integración), en `clinichm-api.Tests` |
 
 ---
 
@@ -110,7 +110,7 @@ clinichm-api/
 ```
 
 El proyecto de pruebas `clinichm-api.Tests/` es hermano de `clinichm-api/` (vive fuera del proyecto
-API) y reúne 71 archivos / 428 casos (xUnit + Moq + Mvc.Testing).
+API) y reúne 71 archivos / 429 casos (xUnit + Moq + Mvc.Testing).
 
 ---
 
@@ -457,14 +457,14 @@ El proyecto de pruebas vive en `clinichm-api.Tests/`, hermano del proyecto API, 
 
 Framework: **xUnit** + **Moq** + **EF Core InMemory** + **Microsoft.AspNetCore.Mvc.Testing**.
 
-**428 casos** entre servicios, controladores e integración de sesión.
+**429 casos** entre servicios, controladores e integración de sesión.
 
 ### Estado de verificación
 
 | Comprobación | Comando | Resultado |
 |---|---|---|
 | Build | `dotnet build clinichm-api.sln` | 0 advertencias, 0 errores |
-| Pruebas | `dotnet test clinichm-api.sln` | 428 total (428 pasan, 0 fallan) |
+| Pruebas | `dotnet test clinichm-api.sln` | 429 total (429 pasan, 0 fallan) |
 | Integración | `dotnet test clinichm-api.sln --filter FullyQualifiedName~Integration` | 53/53 en verde |
 | Inventario README | `pwsh -File Scripts/verify-readme-inventory.ps1` | 0 desviaciones (controladores, endpoints, servicios, repositorios, modelos, DTOs y pruebas) |
 

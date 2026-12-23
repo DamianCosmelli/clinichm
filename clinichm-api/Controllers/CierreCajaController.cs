@@ -82,7 +82,7 @@ namespace clinichm_api.Controllers
         {
             if (fecha == default)
             {
-                return BadRequest("La fecha del cierre es obligatorias.");
+                return BadRequest("La fecha del cierre es obligatoria.");
             }
 
             var listadoCierres = await _service.GetCierreXFechaAsync(fecha);

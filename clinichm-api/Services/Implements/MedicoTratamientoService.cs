@@ -56,7 +56,7 @@ namespace clinichm_api.Services.Implements
             catch (Exception ex)
             {
                 // Manejo de la excepción
-                throw new Exception("Error al obtener relacion de medico y esoecialidad", ex);
+                throw new Exception("Error al obtener la relacion de medico y especialidad", ex);
             }
         }
 

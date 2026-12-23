@@ -872,6 +872,10 @@ que falle si cambia el inventario de controladores sin actualizar la tabla.
 
 ## M-BE-22 — Mensajes y typos inconsistentes
 
+**Estado:** `hecho` (T3.2, 2026-12-23) — corregidos seis mensajes con typos o concordancia errónea
+(`usario`, `usurio`, `delk`, `esoecialidad`, `obligatorias.`, `cotizacion dolar`); prueba de
+regresión para el mensaje visible de `GetReporteCierreCentral`.
+
 `"Error al agregar un usario"` (`UsuarioServices.cs`), mezcla de español e inglés en identificadores y
 mensajes (`GetAll`, `AddAsync` + "Error al..."). El typo `EncrytionSettings` ya se corrigió al mover la
 clase a `Utils/EncryptionSettings.cs` en T2.7; quedan los mensajes para T3.2.

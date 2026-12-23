@@ -419,4 +419,17 @@ public class CierreCajaControllerTests
         Assert.Equal(2700, returnValue.Resumen!.TotalEfectivo);
         Assert.Equal(2400, returnValue.Resumen!.TotalCuentaClinichm);
     }
+
+    [Fact]
+    public async Task GetReporteCierreCentral_ConFechaDefault_DeberiaDevolverBadRequest()
+    {
+        using var context = CreateNewContext();
+        var service = new CierreCajaService(new Repository<CierreCaja>(context), new CierreCajaRepository(context));
+        var controller = new CierreCajaController(service, Mock.Of<IExcelService>());
+
+        var result = await controller.GetReporteCierreCentral(default);
+
+        var badRequest = Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Equal("La fecha del cierre es obligatoria.", badRequest.Value);
+    }
 }

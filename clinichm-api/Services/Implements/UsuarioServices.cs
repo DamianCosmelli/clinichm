@@ -54,7 +54,7 @@ namespace clinichm_api.Services
             catch (Exception ex)
             {
                 // Manejo de la excepción
-                throw new Exception("Error al agregar un usario", ex);
+                throw new Exception("Error al agregar un usuario", ex);
             }
         }
 

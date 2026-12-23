@@ -62,7 +62,7 @@ Leyenda de estado: `pendiente` · `en curso` · `hecha` · `parcial` · `bloquea
 | M-FE-10 | Medio | Frontend | Librerías duplicadas | 2 | T2.9 | `hecho` |
 | M-FE-11 | Medio | Frontend | Componentes monolíticos | 2 | T2.10 | `hecho` |
 | M-BE-21 | Bajo | Backend | READMEs desactualizados | 3 | T3.1 | `hecho` (scripts de inventario en CI) |
-| M-BE-22 | Bajo | Backend | Mensajes y typos inconsistentes | 3 | T3.2 | `pendiente` |
+| M-BE-22 | Bajo | Backend | Mensajes y typos inconsistentes | 3 | T3.2 | `hecho` |
 | M-BE-23 | Bajo | Backend | Puertos y MySQL expuestos | 3 | T3.3 | `pendiente` |
 | M-BE-24 | Bajo | Backend | `ClearCachedData()` global | 3 | T3.4 | `pendiente` |
 | M-FE-13 | Bajo | Frontend | Assets sin optimizar | 3 | T3.5 | `pendiente` |

@@ -49,7 +49,7 @@ public class UsuarioAuditRepository : Repository<UsuarioAudit>, IUsuarioAuditRep
         }
         catch (Exception ex)
         {
-            throw new Exception("Error al obtener la auditoria del usurio", ex);
+            throw new Exception("Error al obtener la auditoria del usuario", ex);
         }
     }
 

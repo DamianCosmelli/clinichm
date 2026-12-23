@@ -47,7 +47,7 @@ namespace clinichm_api.Services.Implements
             }
             catch (Exception ex)
             {
-                throw new Exception("Error al obtener todas las cotizacion dolar", ex);
+                throw new Exception("Error al obtener todas las cotizaciones del dolar", ex);
             }
         }
     }

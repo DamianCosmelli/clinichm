@@ -188,7 +188,7 @@ namespace clinichm_api.Services
             catch (Exception ex)
             {
                 // Manejo de la excepción
-                throw new Exception("Error al obtener auditorias delk usuario", ex);
+                throw new Exception("Error al obtener auditorias del usuario", ex);
             }
         }
 
