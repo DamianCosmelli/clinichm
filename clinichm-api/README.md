@@ -210,7 +210,10 @@ Un clon limpio no necesita crear `.env`: el compose define credenciales locales 
 marcador (`CHANGE_ME_LOCAL_*`) y la cadena de conexión por defecto, y la API aplica las
 migraciones al arrancar. Para usar otras credenciales, crear `.env` a partir de `.env.example`.
 
-La API queda disponible en `http://localhost:8080` y MySQL en `localhost:3306`.
+La API queda disponible en `http://localhost:8080`. MySQL no se publica en el host: queda accesible
+solo dentro de la red de compose como `database:3306` (desde el host, `docker compose exec database
+mysql ...` o un override local no versionado). Se mantienen los valores por defecto de MySQL 8
+(`sql_mode` completo y `caching_sha2_password`).
 
 ---
 
@@ -485,9 +488,12 @@ docker-compose up -d
 ```
 
 - **API:** `clinichm-api:80` (mapeado a `localhost:8080`)
-- **MySQL:** `database:3306` (mapeado a `localhost:3306`)
+- **MySQL:** `database:3306`, solo en la red de compose (sin puerto publicado en el host; usar
+  `docker compose exec database mysql ...` o un override local no versionado)
 - **Volumen:** `./../data/mysql` para persistencia
-- **Red:** bridge por defecto
+- **Red:** bridge por defecto (`clinichm-net`)
+- **MySQL 8:** `--lower_case_table_names=1`; sin desactivar `sql_mode` ni cambiar el plugin de
+  autenticación por defecto (`caching_sha2_password`)
 - **Arranque:** el API espera a que MySQL pase su healthcheck y luego aplica las migraciones
   pendientes. El esquema queda creado en el primer arranque.
 - **Health:** `GET http://localhost:8080/api/health` es anónimo y devuelve `200` con

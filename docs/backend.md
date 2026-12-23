@@ -73,7 +73,10 @@ cd clinichm-api
 docker-compose up -d
 ```
 
-API en `http://localhost:8080`, MySQL en `localhost:3306`.
+API en `http://localhost:8080`. MySQL no publica puerto en el host: queda accesible solo en la red
+de compose como `database:3306` (desde el host, `docker compose exec database mysql ...` o un
+override local no versionado). Se conservan los valores por defecto de MySQL 8: `sql_mode` completo
+y `caching_sha2_password`.
 
 ---
 
@@ -397,7 +400,9 @@ imagen no incluye xunit ni Moq.
 - `Migrations/` está versionado y `Program.cs` aplica las pendientes al arrancar.
 - `clinichm-api/appsettings.Production.json` está versionado sin secretos; la cadena de conexión llega por
   `ConnectionStrings__DefaultConnection`.
-- `docker-compose.yml` levanta `mysql:8.0.40` con `lower_case_table_names=1` y `sql_mode=""`.
+- `docker-compose.yml` levanta `mysql:8.0.40` con `lower_case_table_names=1`, sin publicar `3306`
+  fuera de la red de compose y sin desactivar `sql_mode` ni fijar `mysql_native_password` (se usan
+  los valores por defecto de MySQL 8).
 
 ---
 

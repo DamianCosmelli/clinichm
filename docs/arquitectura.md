@@ -486,8 +486,10 @@ flowchart LR
   APIP -->|":3306"| DBP[("MySQL<br/>volumen ./../data/mysql")]
 ```
 
-- `clinichm-api/docker-compose.yml`: API `8080:80` + MySQL `3306:3306`, contraseñas en el archivo,
-  `ASPNETCORE_ENVIRONMENT=Production`.
+- `clinichm-api/docker-compose.yml`: API `8080:80` + MySQL `database:3306` solo en la red de
+  compose (sin puerto publicado en el host), credenciales por defecto o `.env`,
+  `ASPNETCORE_ENVIRONMENT=Production`; MySQL 8 con valores por defecto de `sql_mode` y
+  autenticación.
 - `clinichm-ui/docker-compose.yml`: nginx `80:80`, `env_file: .env`.
 - `nginx.conf`: solo `location /` con `try_files` (sin proxy a `/api`).
 
@@ -500,7 +502,6 @@ flowchart LR
 | Sin proxy `/api` en nginx | Obliga a CORS y a exponer el API en otra URL/puerto | Configuración más frágil; CORS debe estar bien acotado |
 | Migraciones no versionadas | `Migrations/` en `.gitignore` y `.dockerignore` | Un clon limpio no puede crear el esquema |
 | `appsettings.Production.json` no versionado | Compose no inyecta connection string | El contenedor falla al arrancar sin el archivo manual |
-| MySQL publicado | `3306:3306` con contraseña en claro | Superficie innecesaria |
 | Sin TLS propio | nginx y API en HTTP | Requiere terminación TLS externa no documentada |
 
 ---
