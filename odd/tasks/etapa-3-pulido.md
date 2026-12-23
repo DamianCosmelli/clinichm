@@ -3,11 +3,13 @@
 | Campo | Valor |
 |---|---|
 | Rama | `improve/etapa-3-bajo` |
-| Base | rama que contiene `odd/` |
+| Base | `improve/etapa-2-medio` (`22be18e`) |
 | Severidad | Bajo |
 | Documentos fuente | [`docs/mejoras.md`](../../docs/mejoras.md) |
-| Depende de | Etapas 0, 1 y 2 |
-| Estado | `planificado` |
+| Depende de | Etapas 0, 1 y 2 (cerradas) |
+| Estrategia de entrega | `ask-on-risk` (por defecto; previsión ~1.200 líneas autoradas) |
+| Verificación | Backend: `dotnet build clinichm-api.sln -c Release --nologo -warnaserror` · `dotnet test clinichm-api.sln -c Release --nologo` · Frontend: `npm run lint` · `npm run typecheck` · `npm run test` · `npm run build` |
+| Estado | `en curso` |
 
 ---
 
@@ -21,8 +23,8 @@ relevante.
 
 ## Criterio de salida
 
-- [ ] El inventario de controladores, endpoints y pruebas de cada README coincide con el código.
-- [ ] CI falla si cambia el inventario de controladores sin actualizar la tabla del README.
+- [x] El inventario de controladores, endpoints y pruebas de cada README coincide con el código.
+- [x] CI falla si cambia el inventario de controladores sin actualizar la tabla del README.
 - [ ] `grep -rn "usario\|EncrytionSettings" clinichm-api` → 0 coincidencias.
 - [ ] Los mensajes de error de usuario están en español neutro y son consistentes.
 - [ ] MySQL no publica `3306` fuera de la red de compose; no se desactiva `sql_mode`.
@@ -74,65 +76,102 @@ Carga, vacío y error usan componentes comunes; ningún hook inventa su propio i
 
 ## Tasks
 
-- [ ] **T3.1** — READMEs verificados y control de inventario en CI · S1 · M-BE-21 · `parcial`
-- [ ] **T3.2** — Nombres y mensajes consistentes · S2 · M-BE-22 · `pendiente`
-- [ ] **T3.3** — Superficie de infraestructura mínima · S3 · M-BE-23 · `pendiente`
-- [ ] **T3.4** — Zona horaria sin estado global · S4 · M-BE-24 · `pendiente`
-- [ ] **T3.5** — Assets optimizados · S5 · M-FE-13 · `pendiente`
-- [ ] **T3.6** — Estados de carga, vacío y error · S6 · M-FE-14 · `pendiente`
+- [x] **T3.1** — READMEs verificados y control de inventario en CI · S1 · M-BE-21 · inline · `hecho` (`136ff40`)
+- [ ] **T3.2** — Nombres y mensajes consistentes · S2 · M-BE-22 · inline · `pendiente`
+- [ ] **T3.3** — Superficie de infraestructura mínima · S3 · M-BE-23 · inline · `pendiente`
+- [ ] **T3.4** — Zona horaria sin estado global · S4 · M-BE-24 · inline · `pendiente`
+- [ ] **T3.5** — Assets optimizados · S5 · M-FE-13 · inline · `pendiente`
+- [ ] **T3.6** — Estados de carga, vacío y error · S6 · M-FE-14 · inline · `pendiente`
 
 ### T3.1 — READMEs verificados y control de inventario en CI
 
-- **Spec:** S1 · **Hallazgo:** M-BE-21 · **Riesgo:** ítem 5 (entrega)
-- **Superficie:** `clinichm-api/README.md`, `clinichm-ui/README.md`, `README.md`, `docs/README.md`, `.github/workflows/ci.yml`, `clinichm-api/Scripts/**`
-- **Pasos:** los README ya se actualizaron el 2026-12-03; el residual es agregar un script que compare `Controllers/*.cs` con la tabla de endpoints y falle en CI si difieren. Repetir para el inventario de páginas del frontend.
-- **RED:** el script falla al agregar un controlador sin documentarlo.
-- **Verificación:** ejecutar el script en verde · CI.
+- **Spec:** S1 · **Hallazgo:** M-BE-21 · **Ruta:** inline · **Riesgo:** ítem 5 (CI)
+- **Superficie:** `clinichm-api/README.md`, `clinichm-ui/README.md`, `README.md`, `docs/README.md`,
+  `clinichm-api/Scripts/**`, `clinichm-ui/Scripts/**`, `.github/workflows/ci.yml`, `odd/etapas.md`,
+  `docs/mejoras.md`
+- **Pasos:** agregar un script de verificación de inventario en cada proyecto (`clinichm-api`:
+  controladores, rutas de la tabla de endpoints, servicios, repositorios, modelos, DTOs, archivos y
+  casos de prueba; `clinichm-ui`: páginas, componentes, hooks, modelos, archivos y casos de prueba)
+  y ejecutarlo en CI. Corregir el drift detectado en los README (DTOs, tabla de endpoints, conteo de
+  pruebas de integración, ubicación del proyecto de pruebas).
+- **RED:** el script falla ante la documentación actual desactualizada (fila de endpoint sin
+  controlador, conteos distintos) y ante un controlador nuevo sin documentar.
+- **Verificación:** ejecutar ambos scripts en verde · CI.
 - **Hecho cuando:** la documentación no puede quedar desactualizada sin que CI lo detecte.
 
 ### T3.2 — Nombres y mensajes consistentes
 
-- **Spec:** S2 · **Hallazgo:** M-BE-22 · **Riesgo:** ninguno
-- **Superficie:** `clinichm-api/conf/EncrytionSettings.cs`, `clinichm-api/Services/Implements/UsuarioServices.cs`, `clinichm-api/Controllers/**`
-- **Pasos:** renombrar `EncrytionSettings` a `EncryptionSettings` y actualizar referencias; corregir `"Error al agregar un usario"` y mensajes equivalentes; unificar el registro de mensajes de usuario en español neutro.
-- **RED:** `grep -rn "usario\|EncrytionSettings"` → 0.
+- **Spec:** S2 · **Hallazgo:** M-BE-22 · **Ruta:** inline · **Riesgo:** ninguno
+- **Superficie:** `clinichm-api/Services/Implements/UsuarioServices.cs`,
+  `clinichm-api/Repositories/UsuarioAuditRepository.cs`, `clinichm-api/Controllers/**`,
+  `clinichm-api/Services/Implements/**`, `docs/backend.md`
+- **Pasos:** corregir `"Error al agregar un usario"` y mensajes equivalentes (`usurio`,
+  `esoecialidad`, concordancia de `"La fecha del cierre es obligatorias."`, etc.); unificar el
+  registro de mensajes de usuario en español neutro y actualizar las pruebas que fijen mensajes.
+- **RED:** `grep -rn "usario\|EncrytionSettings\|usurio\|esoecialidad"` → 0 y pruebas de mensajes
+  visibles en verde.
 - **Verificación:** `dotnet test clinichm-api.sln` · los `grep` del criterio de salida.
 - **Hecho cuando:** no quedan typos en nombres ni en mensajes visibles.
 
 ### T3.3 — Superficie de infraestructura mínima
 
-- **Spec:** S3 · **Hallazgo:** M-BE-23 · **Riesgo:** ítem 5 (entorno) e ítem 2 (seguridad)
-- **Superficie:** `clinichm-api/docker-compose.yml`, `.devcontainer/docker-compose.yml`, `clinichm-api/README.md`
-- **Pasos:** dejar de publicar `3306:3306`; usar secretos para las contraseñas; quitar `--sql-mode=""` y `mysql_native_password`; documentar el acceso por la red interna.
-- **RED:** `docker compose config` no expone el puerto de base de datos.
-- **Verificación:** `docker compose up` y comprobar conectividad interna y no externa.
+- **Spec:** S3 · **Hallazgo:** M-BE-23 · **Ruta:** inline · **Riesgo:** ítems 5 (entorno) y 2 (seguridad)
+- **Superficie:** `clinichm-api/docker-compose.yml`, `.devcontainer/docker-compose.yml`,
+  `clinichm-api/README.md`, `docs/backend.md`, `docs/arquitectura.md`, `docs/README.md`
+- **Pasos:** dejar de publicar `3306:3306`; quitar `--sql_mode=""` y
+  `--default-authentication-plugin=mysql_native_password` del `command`; documentar el acceso por la
+  red interna de compose (los clientes del host usan `docker compose exec` o un override local no
+  versionado) y que `sql_mode` queda en el valor por defecto de MySQL 8.
+- **RED:** `docker compose config` no publica el puerto de base de datos y el `command` no desactiva
+  `sql_mode` ni fija un plugin de autenticación.
+- **Verificación:** `docker compose config` · si hay imagen disponible, `docker compose up` y
+  comprobar conectividad interna y no externa.
 - **Hecho cuando:** la base de datos no es alcanzable desde fuera de compose.
 
 ### T3.4 — Zona horaria sin estado global
 
-- **Spec:** S4 · **Hallazgo:** M-BE-24 · **Riesgo:** ítem 1 (los timestamps persistidos dependen de la zona; el cambio debe ser observablemente neutro)
-- **Superficie:** `clinichm-api/Program.cs`, `clinichm-api/Services/Implements/**`, `clinichm-api/DTOs/UsuarioAuditDTO.cs`
-- **Pasos:** eliminar `TimeZoneInfo.ClearCachedData()`; usar `TimeProvider` inyectable o `DateTimeOffset` con la zona explícita; reemplazar `DateTime.Now` por `DateTime.UtcNow` en persistencia y comparaciones.
-- **RED:** una prueba con `TimeProvider` fijo produce el mismo resultado que antes del cambio.
+- **Spec:** S4 · **Hallazgo:** M-BE-24 · **Ruta:** inline · **Riesgo:** ítem 1 (los timestamps
+  persistidos dependen de la zona; el cambio debe ser observablemente neutro)
+- **Superficie:** `clinichm-api/Program.cs`, `clinichm-api/Utils/ArgentinaTime.cs`,
+  `clinichm-api/Repositories/**`, `clinichm-api/Services/Implements/**`,
+  `clinichm-api/DTOs/UsuarioAuditDTO.cs`, `clinichm-api.Tests/**`, `docs/backend.md`,
+  `docs/arquitectura.md`
+- **Pasos:** eliminar `TimeZoneInfo.ClearCachedData()` y la resolución implícita de zona del
+  proceso; registrar `TimeProvider.System` en DI; usar `TimeProvider` con la zona Argentina
+  explícita para "hoy"/"ahora" de negocio y preservar los valores persistidos
+  (`FechaDePago`, `HoraIngreso`, etc.) sin cambios; dejar `DateTime.UtcNow` donde ya se usa UTC
+  (auditoría).
+- **RED:** una prueba con `TimeProvider` fijo produce el mismo resultado que antes del cambio
+  (incluido el cruce de medianoche UTC vs. Argentina).
 - **Verificación:** `dotnet test clinichm-api.sln` + comparación de valores persistidos antes/después.
 - **Hecho cuando:** no se modifica estado global del proceso y los valores persistidos no cambian.
 
 ### T3.5 — Assets optimizados
 
-- **Spec:** S5 · **Hallazgo:** M-FE-13 · **Riesgo:** ninguno
-- **Superficie:** `clinichm-ui/src/assets/logo-chm.png`, `clinichm-ui/src/assets/**`, `clinichm-ui/public/**`
-- **Pasos:** convertir el logo de 626 kB a WebP/AVIF por debajo de 100 kB; generar `srcset`; mover imágenes que no requieren import a `public/`.
-- **RED:** la suma de assets del bundle baja y ninguna imagen supera el umbral acordado.
-- **Verificación:** `npm run build` (tamaño) · revisión visual.
+- **Spec:** S5 · **Hallazgo:** M-FE-13 · **Ruta:** inline · **Riesgo:** ninguno
+- **Superficie:** `clinichm-ui/src/assets/logo-chm.png`, `clinichm-ui/src/assets/**`,
+  `clinichm-ui/public/**`, `clinichm-ui/index.html`, `clinichm-ui/src/**/*.test.ts`,
+  `clinichm-ui/README.md`, `docs/frontend.md`
+- **Pasos:** convertir el logo de 626 kB a WebP por debajo de 100 kB en `public/logo-chm.webp`;
+  corregir `index.html` (`rel="icon"`, `type="image/webp"`, ruta `/logo-chm.webp`); eliminar el PNG
+  obsoleto de `src/assets/`; añadir prueba que fije formato, tamaño y referencia; revisar el resto
+  de assets grandes.
+- **RED:** una prueba verifica que el favicon servido es WebP, pesa menos de 100 kB y el PNG de
+  626 kB ya no existe.
+- **Verificación:** `npm run build` (tamaño) · revisión visual del favicon.
 - **Hecho cuando:** el logo pesa menos de 100 kB y se ve correctamente en las pantallas que lo usan.
 
 ### T3.6 — Estados de carga, vacío y error
 
-- **Spec:** S6 · **Hallazgo:** M-FE-14 · **Riesgo:** ninguno
-- **Superficie:** `clinichm-ui/src/components/common/**`, `clinichm-ui/src/hooks/**`, `clinichm-ui/src/pages/**`
-- **Pasos:** crear `LoadingState`, `EmptyState` y `ErrorState`; adoptar un hook `useAsync` común (o React Query si se decide) para `loading`/`error`/`retry`; migrar los módulos principales.
-- **RED:** una prueba del hook común que verifica los tres estados.
-- **Verificación:** `npm run test` · `npm run build`
+- **Spec:** S6 · **Hallazgo:** M-FE-14 · **Ruta:** inline · **Riesgo:** ninguno
+- **Superficie:** `clinichm-ui/src/components/common/**`, `clinichm-ui/src/hooks/**`,
+  `clinichm-ui/src/pages/**`, `clinichm-ui/README.md`, `docs/frontend.md`
+- **Pasos:** crear `LoadingState`, `EmptyState` y `ErrorState` comunes; crear el hook `useAsync`
+  con `loading`/`error`/`retry`; migrar los módulos principales (`Usuarios`, `Empleados`,
+  `EditarUsuario`, `EditarPaciente` y `Loading` de página) y sus hooks para que ningún hook
+  mantenga un indicador propio.
+- **RED:** pruebas de los tres componentes y de `useAsync` (carga, éxito, error, reintento).
+- **Verificación:** `npm run test` · `npm run build`.
 - **Hecho cuando:** los módulos principales comparten los mismos componentes de estado.
 
 ---
@@ -148,3 +187,23 @@ Carga, vacío y error usan componentes comunes; ningún hook inventa su propio i
 
 - **L2** — 2026-12-03: T3.1 queda `parcial` porque los README se actualizaron en la misma sesión que
   creó este plan; el residual es la verificación automática en CI.
+
+- **L3** — 2026-12-23, petición del usuario, verbatim:
+
+  > ejecuta la etapa 3
+
+  La rama `improve/etapa-3-bajo` se alineó con `improve/etapa-2-medio` (`22be18e`) y el documento
+  pasa a `en curso`. Previsión de entrega: ~1.200 líneas autoradas; estrategia `ask-on-risk`.
+
+- **L4** — 2026-12-23: T3.1 `hecho` (`136ff40`).
+  - RED: ambos scripts fallaron contra la documentación previa (DTOs 26 vs 28; integración
+    33/33 vs 53/53; `Tests/` descrito como anidado; fila fantasma `/api/Cobros`; inventario UI
+    ausente).
+  - GREEN: `clinichm-api/Scripts/verify-readme-inventory.ps1` → `26 controllers, 27 services,
+    9 repositories, 30 models, 28 DbSets, 28 DTOs, 71 test files / 428 cases (53 integration)`;
+    `clinichm-ui/Scripts/verify-readme-inventory.ps1 -VitestReport` → `57 pages, 75 components,
+    23 hooks, 28 models, 24 test files / 210 cases`.
+  - Deriva: en copia temporal, un `CobrosController` sin documentar y una página extra hacen
+    fallar el script correspondiente (exit 1).
+  - CI: pasos `Verify README inventory` en los jobs backend y frontend; el frontend genera
+    `vitest-report.json` y el script lo consume.
