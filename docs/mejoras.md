@@ -884,7 +884,13 @@ clase a `Utils/EncryptionSettings.cs` en T2.7; quedan los mensajes para T3.2.
 
 ---
 
-## M-BE-23 — Puertos y base de datos expuestos
+## M-BE-23 - Puertos y base de datos expuestos
+
+**Estado:** `hecho` (T3.3, 2026-12-23) — ambos compose dejan de publicar MySQL en el host
+(`database:3306` / `mysql:3306` solo en la red de compose) y el `command` queda en
+`--lower_case_table_names=1`, conservando `sql_mode` y `caching_sha2_password` por defecto;
+prueba de regresión en `ComposeInfrastructureTests`. El acceso desde el host usa
+`docker compose exec` o un override local no versionado.
 
 `clinichm-api/docker-compose.yml` publica MySQL en `3306:3306` con contraseña en claro y la API en
 `8080:80` sin TLS. `command` desactiva `sql_mode` y usa `mysql_native_password`.

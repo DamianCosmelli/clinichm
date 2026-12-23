@@ -16,7 +16,7 @@ usuarios/roles, auditoría, reportes Excel, integración WhatsApp y cotización 
 - **140 endpoints** distribuidos en **26 controladores**.
 - **28 entidades** EF Core (Code-First) en **un único `DbContext`**.
 - **27 servicios** de aplicación y **9 repositorios** (1 genérico + 8 específicos).
-- **429 pruebas** xUnit (429 pasan).
+- **437 pruebas** xUnit (437 pasan).
 - Organización en capas lógicas dentro de **un solo proyecto** (no hay proyectos separados de dominio/infraestructura).
 
 ---
@@ -343,8 +343,10 @@ Variables de entorno relevantes: `ASPNETCORE_ENVIRONMENT`, `TZ`, `ConnectionStri
   proveedor queda en el log. `POST /api/import/import/{modelo}` responde `200` con el resumen y sigue
   siendo el único endpoint que devuelve las filas rechazadas.
 - **Logging**: Serilog a consola + `logs/log-.log` diario, retención 5 archivos / 10 MB.
-- **Zona horaria**: se obtiene `America/Argentina/Buenos_Aires` al arrancar y se limpia la caché
-  de zonas horarias (efecto global en el proceso).
+- **Zona horaria**: la zona de negocio es `America/Argentina/Buenos_Aires` y se resuelve con
+  `Utils/ArgentinaTime.cs` sobre un `TimeProvider` inyectado (`TimeProvider.System` registrado en
+  DI); no se limpia la caché global de `TimeZoneInfo`. `FechaDePago`, reportes y el "hoy" de negocio
+  usan la hora argentina; la auditoría mantiene `DateTime.UtcNow`.
 
 ---
 
@@ -361,7 +363,7 @@ dotnet build clinichm-api.sln
 
 ```
 dotnet test clinichm-api.sln
-→ Total: 429 · Superadas: 429 · Con error: 0
+→ Total: 437 · Superadas: 437 · Con error: 0
 ```
 
 Los 5 fallos registrados en la auditoría original ya tienen causa corregida:

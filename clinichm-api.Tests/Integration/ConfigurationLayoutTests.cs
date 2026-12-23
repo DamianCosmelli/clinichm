@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace clinichm_api.Tests.Integration;
@@ -53,5 +54,20 @@ public class ConfigurationLayoutTests
         Assert.DoesNotContain("Sources.Clear()", source);
         Assert.DoesNotContain("Directory.GetCurrentDirectory()", source);
         Assert.Contains("clinichm-api-dev", source);
+    }
+
+    [Fact]
+    public void Program_DoesNotClearGlobalTimeZoneCache_AndRegistersSystemTimeProvider()
+    {
+        var source = File.ReadAllText(Path.Combine(ApiProjectDir(), "Program.cs"));
+        Assert.DoesNotContain("ClearCachedData()", source);
+        Assert.Contains("AddSingleton(TimeProvider.System)", source);
+    }
+
+    [Fact]
+    public void Program_RegistersSystemTimeProviderInDependencyInjection()
+    {
+        using var factory = new ApiFactory();
+        Assert.Same(TimeProvider.System, factory.Services.GetRequiredService<TimeProvider>());
     }
 }

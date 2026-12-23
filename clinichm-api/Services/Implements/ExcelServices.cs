@@ -9,6 +9,7 @@ using Serilog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Http;
 using clinichm_api.DTOs;
+using clinichm_api.Utils;
 
 namespace clinichm_api.Services
 {
@@ -16,11 +17,13 @@ namespace clinichm_api.Services
     {
         private readonly AppDbContext _context;
         private readonly ILogger<ExcelServices> _logger;
+        private readonly TimeProvider _timeProvider;
 
-        public ExcelServices(AppDbContext context, ILogger<ExcelServices> logger)
+        public ExcelServices(AppDbContext context, ILogger<ExcelServices> logger, TimeProvider? timeProvider = null)
         {
             _context = context;
             _logger = logger;
+            _timeProvider = timeProvider ?? TimeProvider.System;
         }
         public FileContentResult GenerarExcelModelo(string modelo)
         {
@@ -730,7 +733,7 @@ namespace clinichm_api.Services
                 resumenSheet.Cell(2, 1).Style.Font.FontSize = 16; // tamaño de fuente 16
 
                 resumenSheet.Cell(3, 1).Value = "Fecha";
-                resumenSheet.Cell(3, 3).Value = DateTime.Now.ToString("dd-MM-yyyy");
+                resumenSheet.Cell(3, 3).Value = ArgentinaTime.Now(_timeProvider).ToString("dd-MM-yyyy");
                 resumenSheet.Range("A3:D3").Style.Font.Italic = true; // en italicas
                 resumenSheet.Cell(3, 3).Style.DateFormat.Format = "dd-mm-yyyy";
 
@@ -774,7 +777,7 @@ namespace clinichm_api.Services
                     depositoSheet.Cell(2, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left; // tamaño de fuente 16
 
                     depositoSheet.Cell(3, 1).Value = "Fecha";
-                    depositoSheet.Cell(3, 3).Value = DateTime.Now.ToString("dd-MM-yyyy");
+                    depositoSheet.Cell(3, 3).Value = ArgentinaTime.Now(_timeProvider).ToString("dd-MM-yyyy");
                     depositoSheet.Range("A3:B3").Style.Font.Italic = true; // en italicas
                     depositoSheet.Cell(3, 3).Style.DateFormat.Format = "dd-mm-yyyy";
 
@@ -824,7 +827,7 @@ namespace clinichm_api.Services
                 detalleSheet.Cell(2, 1).Style.Font.FontSize = 16; // tamaño de fuente 16
                 detalleSheet.Cell(2, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
                 detalleSheet.Cell(3, 1).Value = "Fecha";
-                detalleSheet.Cell(3, 2).Value = DateTime.Now.ToString("dd-MM-yyyy");
+                detalleSheet.Cell(3, 2).Value = ArgentinaTime.Now(_timeProvider).ToString("dd-MM-yyyy");
                 detalleSheet.Range("A3:B3").Style.Font.Italic = true; // en italicas
                 detalleSheet.Cell(3, 2).Style.DateFormat.Format = "dd-mm-yyyy";
                 
@@ -871,7 +874,7 @@ namespace clinichm_api.Services
                 workbook.SaveAs(stream);
                 stream.Seek(0, SeekOrigin.Begin);
 
-                var fechaStr = DateTime.Now.ToString("yyyyMMdd");
+                var fechaStr = ArgentinaTime.Now(_timeProvider).ToString("yyyyMMdd");
                 var nombreArchivo = $"ReporteStock_{fechaStr}.xlsx";
 
                 return new FileContentResult(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
@@ -1007,7 +1010,7 @@ namespace clinichm_api.Services
                 workbook.SaveAs(stream);
                 stream.Seek(0, SeekOrigin.Begin);
 
-                var fechaStr = DateTime.Now.ToString("yyyyMMdd");
+                var fechaStr = ArgentinaTime.Now(_timeProvider).ToString("yyyyMMdd");
                 var nombreArchivo = $"MovimientosYComisiones_{fechaStr}.xlsx";
 
                 return new FileContentResult(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

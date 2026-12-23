@@ -115,7 +115,7 @@ flowchart TB
 | Excel | ClosedXML | 0.104.2 | Importación/exportación |
 | Salud | HealthChecks + MySQL | 8.0.3 / 8.0.1 | `/api/health` |
 | Cliente HTTP | `IHttpClientFactory` (`HttpClient` inyectado) | — | WhatsApp y Dólar |
-| Pruebas | xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 429 pruebas (unitarias + integración) |
+| Pruebas | xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 437 pruebas (unitarias + integración) |
 
 ### 4.2 Frontend
 
@@ -255,8 +255,12 @@ assembly.GetTypes()
 
 ### 5.7 Zona horaria
 
-`Program.cs:39-41` obtiene `America/Argentina/Buenos_Aires` y ejecuta `TimeZoneInfo.ClearCachedData()`
-(estado global del proceso). Desde T0.6 la auditoría de usuarios usa `DateTime.UtcNow`.
+La zona de negocio es `America/Argentina/Buenos_Aires` y se resuelve de forma explícita en
+`Utils/ArgentinaTime.cs` (`Now`/`Today` sobre un `TimeProvider`), sin tocar la caché global de
+`TimeZoneInfo`. `Program.cs` registra `TimeProvider.System` en DI y los repositorios/servicios de
+negocio reciben `TimeProvider` (opcional en pruebas, por defecto el del sistema). Los valores
+persistidos (`FechaDePago`, `HoraIngreso`, etc.) conservan el reloj local argentino; la auditoría
+de usuarios mantiene `DateTime.UtcNow` (T0.6).
 
 ---
 
@@ -534,7 +538,7 @@ flowchart LR
 | Atributo | Evaluación | Evidencia |
 |---|---|---|
 | **Mantenibilidad** | Regular | Capas claras y convenciones consistentes; los cinco componentes de M-FE-11 quedaron por debajo de 400 líneas (T2.10), restan tres componentes de 400–520 líneas y el logging de UI está centralizado en `logger.ts` |
-| **Testabilidad** | Mejorando | Backend 429 pruebas; frontend 210 con Vitest |
+| **Testabilidad** | Mejorando | Backend 437 pruebas; frontend 210 con Vitest |
 | **Seguridad** | Débil | Ver §10: autorización inexistente y contraseñas reversibles |
 | **Rendimiento** | Regular | API paginada y acotada; frontend en 101 chunks con entrada ~124 kB gzip y gráficos diferidos |
 | **Escalabilidad** | Limitada | Monolito con estado por proceso; sin caché distribuida ni paginación |

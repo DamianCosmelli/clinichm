@@ -1,6 +1,7 @@
 using clinichm_api.Data;
 using clinichm_api.DTOs;
 using clinichm_api.Models;
+using clinichm_api.Utils;
 using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using System.Threading.Tasks;
@@ -23,6 +24,7 @@ namespace clinichm_api.Repositories
     public class CierreCajaRepository : Repository<CierreCaja>, ICierreCajaRepository
     {
         private readonly AppDbContext _context;
+        private readonly TimeProvider _timeProvider;
 
         private static readonly Dictionary<MedioPagoEnum, string> MedioPagoMap = new Dictionary<MedioPagoEnum, string>
         {
@@ -34,9 +36,10 @@ namespace clinichm_api.Repositories
             { MedioPagoEnum.SinCargo, "Sin Cargo" }
         };
 
-        public CierreCajaRepository(AppDbContext context) : base(context)
+        public CierreCajaRepository(AppDbContext context, TimeProvider? timeProvider = null) : base(context)
         {
             _context = context;
+            _timeProvider = timeProvider ?? TimeProvider.System;
         }
 
         public async Task<CierreCajaResponseDTO> ProcesarCierreDiarioAsync(CierreCajaRequestDTO request)
@@ -168,7 +171,7 @@ namespace clinichm_api.Repositories
                         var pagoComision = new PagoDeComisiones
                         {
                             MedicoId = movimiento.MedicoId,
-                            FechaDePago = DateTime.Now,
+                            FechaDePago = ArgentinaTime.Now(_timeProvider),
                             MetodoDePago = MedioPagoMap[MedioPagoEnum.EfectivoPeso],
                             Monto = comision,
                             CierreDeCajaId = cierreCaja.Id
@@ -196,7 +199,7 @@ namespace clinichm_api.Repositories
                 var pagoComision = new PagoDeComisiones
                 {
                     MedicoId = grupo.Key,
-                    FechaDePago = DateTime.Now,
+                    FechaDePago = ArgentinaTime.Now(_timeProvider),
                     MetodoDePago = MedioPagoMap[MedioPagoEnum.EfectivoPeso],
                     Monto = grupo.Sum(c => c.Monto),
                     CierreDeCajaId = idCierreCaja

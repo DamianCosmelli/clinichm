@@ -12,11 +12,13 @@ namespace clinichm_api.Services
     {
         private readonly IRepository<Pacientes> _repository;
         private readonly IPacienteRepository _pacienteRepository;
+        private readonly TimeProvider _timeProvider;
 
-        public PacienteServices(IRepository<Pacientes> repository, IPacienteRepository pacienteRepository)
+        public PacienteServices(IRepository<Pacientes> repository, IPacienteRepository pacienteRepository, TimeProvider? timeProvider = null)
         {
             _repository = repository;
             _pacienteRepository = pacienteRepository;
+            _timeProvider = timeProvider ?? TimeProvider.System;
         }
 
         public async Task<IEnumerable<PacienteResponseDTO>> GetAllAsync()
@@ -112,7 +114,7 @@ namespace clinichm_api.Services
             {
                 var porMedio = await _pacienteRepository.ContarPorMedioPublicidadAsync();
                 var fechasNacimiento = await _pacienteRepository.ObtenerFechasNacimientoAsync();
-                var hoy = DateTime.Today;
+                var hoy = ArgentinaTime.Today(_timeProvider);
 
                 var conteoEdad = new int[EdadRangos.Length];
                 foreach (var fechaNac in fechasNacimiento)

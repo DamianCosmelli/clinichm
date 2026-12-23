@@ -1,6 +1,7 @@
 using clinichm_api.Models;
 using clinichm_api.Data;
 using clinichm_api.DTOs;
+using clinichm_api.Utils;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,10 +12,12 @@ namespace clinichm_api.Repositories
     public class PacienteRepository : Repository<Pacientes>, IPacienteRepository
     {
         private readonly AppDbContext _context;
+        private readonly TimeProvider _timeProvider;
 
-        public PacienteRepository(AppDbContext context) : base(context)
+        public PacienteRepository(AppDbContext context, TimeProvider? timeProvider = null) : base(context)
         {
             _context = context;
+            _timeProvider = timeProvider ?? TimeProvider.System;
         }
 
         public async Task<IEnumerable<PacientesPorMedicoDTO>> GetPacientesPorMedicoAsync()
@@ -108,7 +111,7 @@ namespace clinichm_api.Repositories
 
         public async Task<IEnumerable<PacienteUltVisitaRespDTO>> GetPacientesSinVisitaEnUltimosMesesAsync(int meses = 1)
         {
-            var fechaLimite = DateTime.Now.AddMonths(-meses);
+            var fechaLimite = ArgentinaTime.Now(_timeProvider).AddMonths(-meses);
             var pacientesConVisitas = await _context.RecepcionPacientes
                 .Where(rp => rp.HoraIngreso >= fechaLimite)
                 .Select(rp => rp.PacienteId)

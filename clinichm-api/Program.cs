@@ -42,11 +42,8 @@ Log.Logger = new LoggerConfiguration()
     Log.Information("clinichm-api : Inicio correctamente");
 try
 {
-    //Zona Horaria
-    TimeZoneInfo argentinaTimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Argentina/Buenos_Aires");
-    TimeZoneInfo.ClearCachedData();  // Asegura que se use la nueva configuración
-    TimeZoneInfo localTimeZone = argentinaTimeZone;
-    Log.Information("Zona horaria configurada correctamente {TimeZone}", localTimeZone);
+    // Zona horaria de negocio explícita en ArgentinaTime (sin limpiar la caché global).
+    Log.Information("Zona horaria de negocio {TimeZone}", ArgentinaTime.Zone.Id);
     // Add services to the container.
 
     // Configuración estándar de ASP.NET Core: appsettings.json y appsettings.{Environment}.json
@@ -101,6 +98,7 @@ try
         });
 
     builder.Services.AddMemoryCache();
+    builder.Services.AddSingleton(TimeProvider.System);
 
     // Límite de intentos fallidos de login (ADR-001 §9.9): 5 por minuto por usuario y por IP.
     builder.Services.AddSingleton<LoginAttemptLimiter>();
