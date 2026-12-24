@@ -4,7 +4,7 @@ Mapeo completo de los 38 hallazgos de [`docs/mejoras.md`](../docs/mejoras.md) a 
 por severidad definidas en [`odd/README.md`](./README.md).
 
 > **Cobertura: 38 / 38 hallazgos asignados.** Ninguno queda sin etapa ni tarea.
-> Última actualización: 2026-12-23.
+> Última actualización: 2026-12-24.
 
 ---
 
@@ -63,10 +63,10 @@ Leyenda de estado: `pendiente` · `en curso` · `hecha` · `parcial` · `bloquea
 | M-FE-11 | Medio | Frontend | Componentes monolíticos | 2 | T2.10 | `hecho` |
 | M-BE-21 | Bajo | Backend | READMEs desactualizados | 3 | T3.1 | `hecho` (scripts de inventario en CI) |
 | M-BE-22 | Bajo | Backend | Mensajes y typos inconsistentes | 3 | T3.2 | `hecho` |
-| M-BE-23 | Bajo | Backend | Puertos y MySQL expuestos | 3 | T3.3 | `pendiente` |
-| M-BE-24 | Bajo | Backend | `ClearCachedData()` global | 3 | T3.4 | `pendiente` |
-| M-FE-13 | Bajo | Frontend | Assets sin optimizar | 3 | T3.5 | `pendiente` |
-| M-FE-14 | Bajo | Frontend | Estados de carga/vacío heterogéneos | 3 | T3.6 | `pendiente` |
+| M-BE-23 | Bajo | Backend | Puertos y MySQL expuestos | 3 | T3.3 | `hecho` (T3.3) |
+| M-BE-24 | Bajo | Backend | `ClearCachedData()` global | 3 | T3.4 | `hecho` (T3.4) |
+| M-FE-13 | Bajo | Frontend | Assets sin optimizar | 3 | T3.5 | `hecho` (T3.5) |
+| M-FE-14 | Bajo | Frontend | Estados de carga/vacío heterogéneos | 3 | T3.6 | `hecho` (T3.6) |
 
 > **Tareas sin fila propia.** `T0.0` (andamiaje de pruebas de frontend) y `T0.8` (suite de
 > aceptación de ADR-001 §12) son tareas de habilitación y cierre de la Etapa 0: no corresponden a un
@@ -156,3 +156,4 @@ en paralelo si respeta las superficies de edición.
 | 2026-12-03 | Creación de la matriz a partir de `docs/mejoras.md`; READMEs de módulo actualizados; ramas de etapa creadas |
 | 2026-12-14 | Sincronización con el estado observado: Etapa 0 `cerrada` (T0.5, T0.6 y T0.7 pasan a `hecho`), Etapa 1 `hecho` salvo T1.4 `parcial`, y M-BE-13 pasa a `hecho` porque lo cerró la suite de aceptación de T0.8 |
 | 2026-12-18 | Etapa 2 cerrada: T2.1–T2.10 `hecho`; M-FE-07, M-FE-10 y M-FE-11 `hecho` |
+| 2026-12-24 | Etapa 3 cerrada en `improve/etapa-3-bajo`: T3.1–T3.6 `hecho`; M-BE-21…M-BE-24 y M-FE-13/M-FE-14 `hecho` |

@@ -902,6 +902,15 @@ reverse proxy; no desactivar `sql_mode`.
 
 ## M-BE-24 — `TimeZoneInfo.ClearCachedData()` global
 
+**Estado:** `hecho` (T3.4, 2026-12-23) — `Utils/ArgentinaTime.cs` resuelve `Now`/`Today` con la
+zona `America/Argentina/Buenos_Aires` y el `TimeProvider` inyectado; `Program.cs` registra
+`TimeProvider.System` y ya no limpia la caché global. `CierreCajaRepository`,
+`MovimientoCajaRepository`, `PacienteRepository`, `TurnoRepository`, `PacienteServices` y
+`ExcelServices` reciben `TimeProvider` (con valor por defecto para llamadores previos);
+`DateTime.UtcNow` de auditoría se conserva. Pruebas de límite de medianoche en
+`ArgentinaTimeTests`, `ArgentinaTimeBoundaryTests` y `ConfigurationLayoutTests`.
+Verificación independiente (ítem 1): **S4 cumplido**, sin bloqueos.
+
 `Program.cs:39-41` limpia la caché de zonas horarias del proceso para fijar Argentina.
 
 **Propuesta** No modificar la caché global; usar `TimeProvider`/`DateTimeOffset` con la zona

@@ -9,7 +9,7 @@
 | Depende de | Etapas 0, 1 y 2 (cerradas) |
 | Estrategia de entrega | `ask-on-risk` (por defecto; previsión ~1.200 líneas autoradas) |
 | Verificación | Backend: `dotnet build clinichm-api.sln -c Release --nologo -warnaserror` · `dotnet test clinichm-api.sln -c Release --nologo` · Frontend: `npm run lint` · `npm run typecheck` · `npm run test` · `npm run build` |
-| Estado | `en curso` |
+| Estado | `cerrada` |
 
 ---
 
@@ -27,10 +27,10 @@ relevante.
 - [x] CI falla si cambia el inventario de controladores sin actualizar la tabla del README.
 - [x] `grep -rn "usario\|EncrytionSettings" clinichm-api` → 0 coincidencias.
 - [x] Los mensajes de error de usuario están en español neutro y son consistentes.
-- [ ] MySQL no publica `3306` fuera de la red de compose; no se desactiva `sql_mode`.
-- [ ] `grep -rn "ClearCachedData" clinichm-api` → 0 coincidencias.
-- [ ] `logo-chm.png` servido en WebP/AVIF y por debajo de 100 kB.
-- [ ] Existen `LoadingState`, `EmptyState` y `ErrorState` reutilizados por los módulos principales.
+- [x] MySQL no publica `3306` fuera de la red de compose; no se desactiva `sql_mode`.
+- [x] `grep -rn "ClearCachedData" clinichm-api` → 0 coincidencias.
+- [x] `logo-chm.png` servido en WebP/AVIF y por debajo de 100 kB.
+- [x] Existen `LoadingState`, `EmptyState` y `ErrorState` reutilizados por los módulos principales.
 
 ---
 
@@ -78,10 +78,10 @@ Carga, vacío y error usan componentes comunes; ningún hook inventa su propio i
 
 - [x] **T3.1** — READMEs verificados y control de inventario en CI · S1 · M-BE-21 · inline · `hecho` (`136ff40`)
 - [x] **T3.2** — Nombres y mensajes consistentes · S2 · M-BE-22 · inline · `hecho` (`5bd4c17`)
-- [ ] **T3.3** — Superficie de infraestructura mínima · S3 · M-BE-23 · inline · `pendiente`
-- [ ] **T3.4** — Zona horaria sin estado global · S4 · M-BE-24 · inline · `pendiente`
-- [ ] **T3.5** — Assets optimizados · S5 · M-FE-13 · inline · `pendiente`
-- [ ] **T3.6** — Estados de carga, vacío y error · S6 · M-FE-14 · inline · `pendiente`
+- [x] **T3.3** — Superficie de infraestructura mínima · S3 · M-BE-23 · inline · `hecho` (`ec0baea`, `1710503`)
+- [x] **T3.4** — Zona horaria sin estado global · S4 · M-BE-24 · inline · `hecho` (`c55c8c4`, `f91a1d8`)
+- [x] **T3.5** — Assets optimizados · S5 · M-FE-13 · inline · `hecho` (`fef73c0`)
+- [x] **T3.6** — Estados de carga, vacío y error · S6 · M-FE-14 · inline · `hecho` (`80ef815`)
 
 ### T3.1 — READMEs verificados y control de inventario en CI
 
@@ -217,3 +217,54 @@ Carga, vacío y error usan componentes comunes; ningún hook inventa su propio i
     `dotnet test` 429/429; `git grep -E "usario|usurio|esoecialidad|EncrytionSettings|delk|cotizacion dolar" -- clinichm-api` → 0.
   - Conteos actualizados a 429 casos en README, `docs/README.md`, `docs/arquitectura.md` y
     `docs/backend.md`; script de inventario backend en verde (`71 test files / 429 cases`).
+
+- **L6** — 2026-12-23: T3.3 `hecho` (`ec0baea`, prueba `1710503`).
+  - RED/GREEN de configuración: ambos compose dejan de publicar MySQL (`3306:3306`) y el `command`
+    queda en `--lower_case_table_names=1`; defaults `sql_mode` y `caching_sha2_password` intactos.
+  - Verificador independiente (ítems 2 y 5): **S3 cumplido**, sin bloqueos; conectividad externa
+    al MySQL del compose aislado no fue posible y la interna sí; documentación coincide.
+  - Prueba de regresión `ComposeInfrastructureTests` (2 casos); `dotnet test` 437/437.
+
+- **L7** — 2026-12-23: T3.4 implementado (`c55c8c4`), verificación independiente pendiente.
+  - `Utils/ArgentinaTime.cs` (`Now`/`Today` con `TimeProvider` + `America/Argentina/Buenos_Aires`);
+    `Program.cs` registra `TimeProvider.System` y elimina `ClearCachedData`/`localTimeZone`; `TimeProvider?`
+    opcional en `CierreCajaRepository`, `MovimientoCajaRepository`, `PacienteRepository`, `TurnoRepository`,
+    `PacienteServices` y `ExcelServices`; `DateTime.Now`/`Today` de negocio reemplazados; `DateTime.UtcNow`
+    de auditoría conservado.
+  - Pruebas nuevas: `ArgentinaTimeTests` (4) y `ConfigurationLayoutTests` (2); `dotnet build -c Release
+    -warnaserror` con 0 advertencias; `dotnet test` 437/437; `git grep -n "ClearCachedData"` → 0.
+  - Verificador independiente (ítem 1): el primer intento terminó sin veredicto con el error de límite
+    de uso (`Free usage limit reached...`); se relanzó una sola vez. Sin veredicto todavía: T3.4 no se
+    declara `hecho` ni se marca `M-BE-24` como `hecho` hasta tenerlo.
+
+- **L8** — 2026-12-23: T3.5 `hecho` (`fef73c0`).
+  - RED: `src/assets.test.ts` falló porque `public/logo-chm.webp` no existía; GREEN 1/1.
+  - `public/logo-chm.webp` (44.872 bytes, 1054×1492) reemplaza `src/assets/logo-chm.png` (626 kB);
+    `index.html` usa `rel="icon" type="image/webp" href="/logo-chm.webp"`.
+  - `npm run lint` y `npm run typecheck` OK; Vitest 25 archivos / 211 pruebas; `npm run build` OK
+    (`dist/logo-chm.webp` 44.872 bytes); inventario UI en verde (`25 files / 211 tests`).
+
+- **L9** — 2026-12-23: T3.6 `hecho` (`80ef815`).
+  - RED: las pruebas de `LoadingState`/`EmptyState`/`ErrorState` y `useAsync` fallaban por módulos
+    inexistentes; GREEN 9/9.
+  - `LoadingState`, `EmptyState`, `ErrorState` en `components/common/` y `hooks/useAsync.ts`;
+    `Usuarios`, `Empleados`, `EditarUsuario`, `EditarPaciente`, `PerfilPaciente`,
+    `useCargarDatosUsuarios` y `useCargarPaciente` migrados; `pages/common/Loading.tsx` envuelve
+    `LoadingState`.
+  - `npm run lint` OK (sin advertencias); `npm run typecheck` OK; Vitest 27 archivos / 220 pruebas;
+    `npm run build` OK; inventario UI en verde (`27 test files`, `220` casos declarados).
+
+- **L10** — 2026-12-24: verificación independiente de T3.4 y cierre de la etapa.
+  - Reintento del verificador (ítem 1, baseline `1710503`, candidato `c55c8c4`): **S4 cumplido**, sin
+    bloqueos. Evidencia: build `-warnaserror` 0 advertencias/0 errores; `dotnet test` 437/437;
+    `ClearCachedData`, `DateTime.Now/Today` y `TimeZoneInfo.Local` → 0; `TimeProvider` inyectado en
+    los seis consumidores y constructores previos con `TimeProvider.System`; sondas de medianoche
+    Argentina (sin zona: `23:30`/`23:59:59`/`00:00`/`00:30`) iguales a la línea base.
+  - Sondas durables añadidas como `clinichm-api.Tests/ArgentinaTimeBoundaryTests.cs` (9 casos);
+    commit `f91a1d8` con conteos actualizados (`74` archivos / `446` casos, `57` integración).
+  - Verificación final: backend `dotnet build -c Release -warnaserror` 0/0; `dotnet test` **446/446**;
+    inventario backend OK. Frontend `npm run lint` y `npm run typecheck` OK; Vitest **27 archivos /
+    220 pruebas**; `npm run build` OK; inventario UI con reporte JSON OK (`27 files / 220 cases`).
+  - `docs/mejoras.md`: M-BE-23, M-BE-24, M-FE-13 y M-FE-14 en `hecho`; `odd/etapas.md` y este
+    documento en `cerrada`. Push, PR y merge quedan a decisión del usuario; el informe nativo de
+    revisión no es operativo en este entorno (assess devuelve `unassessable`).
