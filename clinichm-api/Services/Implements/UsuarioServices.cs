@@ -284,9 +284,9 @@ namespace clinichm_api.Services
         };
 
         /// <summary>
-        /// Verifica una contraseña contra el hash BCrypt guardado. Las filas con el
-        /// cifrado AES heredado no se aceptan: se convierten antes con el migrador de
-        /// una pasada (`--migrate-legacy-passwords`).
+        /// Verifica una contraseña contra el hash BCrypt guardado. Las filas que todavía
+        /// conservan el cifrado AES heredado no se aceptan: no hay descifrado en runtime;
+        /// esas filas deben resetearse o recrearse.
         /// </summary>
         private static bool PasswordMatches(Usuario usuario, string password) =>
             !string.IsNullOrEmpty(usuario.PasswordHash)

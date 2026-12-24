@@ -12,10 +12,13 @@ using Xunit;
 
 namespace clinichm_api.Tests;
 
-[Collection("legacy-aes")]
 public class PasswordSecurityTests
 {
     private const string SamePassword = "Abcdefgh1234";
+
+    // Non-BCrypt placeholder standing in for a legacy AES ciphertext;
+    // the runtime must reject any non-BCrypt value.
+    private const string LegacyAesCiphertext = "legacy-non-bcrypt-value";
 
     private static AppDbContext CreateNewContext()
     {
@@ -105,7 +108,7 @@ public class PasswordSecurityTests
     {
         using var context = CreateNewContext();
         var service = new UsuarioServices(new UsuarioRepository(context));
-        var legacy = LegacyEncryptionFixture.Encrypt(SamePassword);
+        var legacy = LegacyAesCiphertext;
         context.Usuario.Add(new Usuario
         {
             UserName = "legacy",
@@ -134,7 +137,7 @@ public class PasswordSecurityTests
     {
         using var context = CreateNewContext();
         var service = new UsuarioServices(new UsuarioRepository(context));
-        var legacy = LegacyEncryptionFixture.Encrypt(SamePassword);
+        var legacy = LegacyAesCiphertext;
         context.Usuario.Add(new Usuario
         {
             UserName = "legacy",
