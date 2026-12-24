@@ -4,30 +4,32 @@ using System.Reflection;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Mvc;
 using clinichm_api.Data;
+using clinichm_api.Services.Import;
 using Serilog;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Http;
 using clinichm_api.DTOs;
-using DocumentFormat.OpenXml.Wordprocessing;
-using DocumentFormat.OpenXml.Bibliography;
 
 namespace clinichm_api.Services
 {
     public class ExcelServices : IExcelService
     {
         private readonly AppDbContext _context;
+        private readonly ILogger<ExcelServices> _logger;
 
-        public ExcelServices(AppDbContext context)
+        public ExcelServices(AppDbContext context, ILogger<ExcelServices> logger)
         {
             _context = context;
+            _logger = logger;
         }
         public FileContentResult GenerarExcelModelo(string modelo)
         {
             try
             {
-                Type? tipoModelo = ObtenerModelo(modelo);
-                if (tipoModelo == null)
-                    throw new Exception($"El modelo '{modelo}' no existe.");
+                if (!ImportModelCatalog.TryGetFactory(modelo, out var factory))
+                    throw new ImportValidationException($"El modelo '{modelo}' no existe o no admite importación.");
+
+                var tipoModelo = factory().GetType();
 
                 Log.Information($"Modelo Solicitado: {tipoModelo.FullName}");
 
@@ -57,6 +59,10 @@ namespace clinichm_api.Services
                     }
                 }
             }
+            catch (ImportValidationException)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 Log.Error(ex, "Error al generar el archivo Excel.");
@@ -68,17 +74,17 @@ namespace clinichm_api.Services
         {
             try
             {
-                if (file == null || file.Length == 0)
-                    throw new Exception("El archivo es obligatorio.");
+                ValidateFile(file);
 
-                Type? tipoModelo = ObtenerModelo(modelo);
-                if (tipoModelo == null)
-                    throw new Exception($"El modelo '{modelo}' no existe.");
+                if (!ImportModelCatalog.TryGetFactory(modelo, out var factory))
+                    throw new ImportValidationException(
+                        $"El modelo '{modelo}' no existe o no admite importación. Modelos permitidos: {string.Join(", ", ImportModelCatalog.AllowedNames)}.");
 
-                Console.WriteLine($"Modelo encontrado: {tipoModelo?.FullName}");
+                var tipoModelo = factory().GetType();
+                _logger.LogInformation("Importación solicitada para el modelo {Modelo} ({Tipo})", modelo, tipoModelo.FullName);
 
                 // Obtenemos la lista tipada
-                var listaObjetos = CargarModeloTipado(tipoModelo!);
+                var listaObjetos = CargarModeloTipado(tipoModelo);
                 if (listaObjetos == null)
                     throw new Exception("No se pudo crear la lista de objetos.");
 
@@ -89,18 +95,22 @@ namespace clinichm_api.Services
                     {
                         var worksheet = workbook.Worksheets.FirstOrDefault();
                         if (worksheet == null)
-                            throw new Exception("El archivo no tiene hojas.");
+                            throw new ImportValidationException("El archivo no tiene hojas.");
 
-                        var propiedades = tipoModelo!.GetProperties();
+                        var propiedades = tipoModelo.GetProperties();
                         var headers = worksheet.Row(1).Cells().Select(c => c.Value.ToString()).ToList();
                         int rowCount = worksheet.LastRowUsed()?.RowNumber() ?? 0;
 
                         if (rowCount < 2)
-                            throw new Exception("El archivo Excel no tiene datos válidos.");
+                            throw new ImportValidationException("El archivo Excel no tiene datos válidos.");
+
+                        if (rowCount - 1 > ImportLimits.MaxRows)
+                            throw new ImportValidationException(
+                                $"El archivo tiene {rowCount - 1} filas y el límite es {ImportLimits.MaxRows}.");
 
                         for (int row = 2; row <= rowCount; row++) // Desde fila 2 (evita encabezados)
                         {
-                            var instancia = Activator.CreateInstance(tipoModelo);
+                            var instancia = factory();
                             if (instancia == null)
                                 throw new Exception("No se pudo crear la instancia del modelo.");
 
@@ -125,20 +135,6 @@ namespace clinichm_api.Services
                     }
                 }
 
-                // Usamos el método de DbContext.Set<T>() directamente para obtener el DbSet tipado
-                var dbSetMethod = typeof(AppDbContext).GetMethod("Set", Type.EmptyTypes)?.MakeGenericMethod(tipoModelo);
-                if (dbSetMethod == null)
-                    throw new Exception("No se encontró el método Set<T>() en el DbContext.");
-
-                var dbSet = dbSetMethod.Invoke(_context, null);
-                if (dbSet == null)
-                    throw new Exception("No se pudo acceder al DbSet del modelo.");
-
-                // Llamamos al método Add
-                var addMethod = dbSet.GetType().GetMethod("Add");
-                if (addMethod == null)
-                    throw new Exception("No se encontró un método Add válido en el DbSet.");
-
                 var errores = new List<object>(); // Lista de Registro con errores
                 int registrosExitosos = 0;
 
@@ -146,28 +142,65 @@ namespace clinichm_api.Services
                 {
                     try
                     {
-                        addMethod.Invoke(dbSet, new[] { objeto });
+                        _context.Add(objeto);
                         await _context.SaveChangesAsync();
                         registrosExitosos++;
                     }
                     catch (DbUpdateException ex)
                     {
-                        errores.Add(new { objeto, error = ex.InnerException?.Message ?? ex.Message });
+                        // El mensaje del proveedor nombra tablas, columnas y claves: queda en el log,
+                        // no en la respuesta que ve el cliente (M-BE-12).
+                        _logger.LogWarning(ex, "No se pudo guardar un registro de la carga masiva de {Modelo}", modelo);
+                        errores.Add(new { objeto, error = "No se pudo guardar el registro: duplicado o referencia inexistente." });
                         _context.Entry(objeto).State = EntityState.Detached;
                     }
                 }
 
-                Log.Information($"{registrosExitosos} registros cargados en {modelo} con éxito. {errores.Count} errores registrados.");
+                _logger.LogInformation("{Cargados} registros cargados en {Modelo} con éxito. {Errores} errores registrados.",
+                    registrosExitosos, modelo, errores.Count);
                 if (errores.Count > 0)
                     Log.Error("Errores en la carga masiva: {@Errores}", errores);
                 return (registrosExitosos, errores);
 
 
             }
+            catch (ImportValidationException)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 Log.Error(ex, "Error al cargar datos masivamente.");
                 throw;
+            }
+        }
+
+        /// <summary>
+        /// Rechaza archivos que el endpoint no debe procesar: vacíos, demasiado grandes,
+        /// con extensión distinta de .xlsx o con un MIME declarado no admitido.
+        /// </summary>
+        private static void ValidateFile(IFormFile? file)
+        {
+            if (file == null || file.Length == 0)
+                throw new ImportValidationException("El archivo es obligatorio.");
+
+            if (file.Length > ImportLimits.MaxFileSizeBytes)
+                throw new ImportValidationException(
+                    $"El archivo supera el límite de {ImportLimits.MaxFileSizeBytes / (1024 * 1024)} MB.",
+                    StatusCodes.Status413PayloadTooLarge);
+
+            var extension = Path.GetExtension(file.FileName);
+            if (!string.Equals(extension, ImportLimits.XlsxExtension, StringComparison.OrdinalIgnoreCase))
+                throw new ImportValidationException(
+                    $"La extensión '{extension}' no está permitida; se admite únicamente {ImportLimits.XlsxExtension}.");
+
+            var contentType = file.ContentType;
+            if (!string.IsNullOrWhiteSpace(contentType)
+                && !string.Equals(contentType, ImportLimits.XlsxContentType, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(contentType, ImportLimits.OctetStreamContentType, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ImportValidationException(
+                    $"El tipo de contenido '{contentType}' no está permitido para la importación.");
             }
         }
 
@@ -993,14 +1026,6 @@ namespace clinichm_api.Services
         }
 
         /* Metodos de manejo interno del service */
-
-        // Obtiene el tipo de modelo desde el ensamblado.
-        private Type? ObtenerModelo(string modelo)
-        {
-            return Assembly.GetExecutingAssembly()
-                .GetTypes()
-                .FirstOrDefault(t => t.Name.Equals(modelo, StringComparison.OrdinalIgnoreCase));
-        }
 
         // Convierte tipo de datos de excel a tipo de datos
         private object? ConvertirValor(Type tipo, object valorCelda)

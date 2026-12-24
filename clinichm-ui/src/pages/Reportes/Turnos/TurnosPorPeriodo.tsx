@@ -1,8 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import useCargarDatosMedicos from '../../../hooks/useCargarDatosMedicos';
-import { DateRange, RangeKeyDict } from 'react-date-range';
-import 'react-date-range/dist/styles.css';
-import 'react-date-range/dist/theme/default.css';
+import dayjs from 'dayjs';
 import { obtenerTurnosRangoFecha } from '../../../services/turnosService';
 import type { Turno } from '../../../models/Turno';
 import iconoInterrogacion from '../../../assets/iconoInterrogacion.svg';
@@ -12,7 +10,6 @@ import callBlanco from '../../../assets/callBlanco.svg';
 import groupBlanco from '../../../assets/groupBlanco.svg';
 import { Pie } from 'react-chartjs-2';
 import { Chart, ArcElement, Tooltip, Legend } from 'chart.js';
-import { Tooltip as ReactTooltip } from 'react-tooltip';
 import Loading from "../../common/Loading";
 import ChartDataLabels from 'chartjs-plugin-datalabels';
 
@@ -21,65 +18,33 @@ Chart.register(ArcElement, Tooltip, Legend, ChartDataLabels);
 const TurnosPorPeriodo: React.FC = () => {
   const { sucursales } = useCargarDatosMedicos();
   const [sedeSeleccionada, setSedeSeleccionada] = useState('');
-  const [rangoFechas, setRangoFechas] = useState([
-    {
-      startDate: new Date(),
-      endDate: new Date(),
-      key: 'selection'
-    }
-  ]);
-  const [showCalendar, setShowCalendar] = useState(false);
+  const [desde, setDesde] = useState(() => dayjs().format('YYYY-MM-DD'));
+  const [hasta, setHasta] = useState(() => dayjs().format('YYYY-MM-DD'));
   const [turnos, setTurnos] = useState<Turno[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [showTooltip, setShowTooltip] = useState(false);
   const [loading, setLoading] = useState(true);
-  const inputRef = useRef<HTMLDivElement>(null);
-
-  // Formatear fechas para mostrar en el input
-  const formatDate = (date: Date) =>
-    date.toLocaleDateString('es-AR', { year: 'numeric', month: '2-digit', day: '2-digit' });
-
-  // Cerrar calendario al hacer click fuera
-  React.useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (inputRef.current && !inputRef.current.contains(event.target as Node)) {
-        setShowCalendar(false);
-      }
-    }
-    if (showCalendar) {
-      document.addEventListener('mousedown', handleClickOutside);
-    } else {
-      document.removeEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [showCalendar]);
 
   // Llama al endpoint cuando cambia el rango de fechas
   React.useEffect(() => {
-    const { startDate, endDate } = rangoFechas[0];
-    if (!startDate || !endDate) return;
-    // Forzar que si selecciona un solo día, el rango sea de ese día completo
-    const desde = new Date(startDate);
-    desde.setHours(0, 0, 0, 0);
-    const hasta = new Date(endDate);
-    hasta.setHours(23, 59, 59, 999);
+    const start = dayjs(desde);
+    const end = dayjs(hasta);
+    if (!start.isValid() || !end.isValid()) return;
+    // Un solo día se consulta como ese día completo.
+    const inicio = start.startOf('day');
+    const fin = end.endOf('day');
 
-    if (desde > hasta) {
+    if (inicio.isAfter(end.startOf('day'))) {
       setTurnos([]);
       setError('El rango de fechas no es válido.');
-      setShowTooltip(true);
       setLoading(false);
       return;
     }
     setError(null);
-    setShowTooltip(false);
 
     const fetchTurnos = async () => {
       try {
         setLoading(true);
-        const turnosObtenidos = await obtenerTurnosRangoFecha(desde.toISOString(), hasta.toISOString());
+        const turnosObtenidos = await obtenerTurnosRangoFecha(inicio.toISOString(), fin.toISOString());
         setTurnos(turnosObtenidos);
       } catch (err: unknown) {
         setTurnos([]);
@@ -89,7 +54,7 @@ const TurnosPorPeriodo: React.FC = () => {
       }
     };
     fetchTurnos();
-  }, [rangoFechas]);
+  }, [desde, hasta]);
 
   // Filtrar turnos por sede seleccionada (SucursalId)
   const turnosFiltrados = sedeSeleccionada
@@ -142,47 +107,35 @@ const TurnosPorPeriodo: React.FC = () => {
             ))}
           </select>
         </div>
-        <div className="relative" ref={inputRef} style={{ minWidth: 0 }}>
-          <input
-            type="text"
-            className="border rounded px-2 py-1 font-poppins w-60 cursor-pointer bg-white"
-            readOnly
-            value={`${formatDate(rangoFechas[0].startDate)} - ${formatDate(rangoFechas[0].endDate)}`}
-            onClick={() => setShowCalendar(!showCalendar)}
-            data-tooltip-id="fecha-tooltip"
-            data-tooltip-content={error || ''}
-            data-tooltip-place="bottom"
-            style={error ? { borderColor: '#85673B' } : {}}
-          />
-          {showTooltip && error && (
-            <ReactTooltip
-              id="fecha-tooltip"
-              isOpen={showTooltip}
-              place="bottom"
-              style={{
-                background: '#fff',
-                color: '#85673B',
-                border: '1px solid #85673B',
-                fontFamily: 'Poppins, sans-serif',
-                fontSize: 14,
-                fontWeight: 500,
-                zIndex: 50,
-                boxShadow: '0 2px 8px #0001',
-                padding: '8px 16px',
-              }}
-              afterHide={() => setShowTooltip(false)}
-            />
-          )}
-          {showCalendar && (
-            <div className="absolute z-10 bg-white shadow-lg mt-2">
-              <DateRange
-                editableDateInputs={true}
-                onChange={(item: RangeKeyDict) => setRangoFechas([item.selection])}
-                moveRangeOnFirstSelection={false}
-                ranges={rangoFechas}
-                locale={undefined}
+        <div className="flex flex-col gap-1" style={{ minWidth: 0 }}>
+          <div className="flex items-center gap-2">
+            <label className="font-poppins text-sm text-[#111]">
+              Desde
+              <input
+                type="date"
+                className="ml-1 border rounded px-2 py-1 font-poppins bg-white"
+                value={desde}
+                max={hasta}
+                onChange={(e) => setDesde(e.target.value)}
+                style={error ? { borderColor: '#85673B' } : {}}
               />
-            </div>
+            </label>
+            <label className="font-poppins text-sm text-[#111]">
+              Hasta
+              <input
+                type="date"
+                className="ml-1 border rounded px-2 py-1 font-poppins bg-white"
+                value={hasta}
+                min={desde}
+                onChange={(e) => setHasta(e.target.value)}
+                style={error ? { borderColor: '#85673B' } : {}}
+              />
+            </label>
+          </div>
+          {error && (
+            <span className="font-poppins text-sm" style={{ color: '#85673B' }}>
+              {error}
+            </span>
           )}
         </div>
       </div>

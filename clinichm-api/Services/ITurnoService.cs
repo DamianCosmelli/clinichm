@@ -8,7 +8,11 @@ namespace clinichm_api.Services
 {
     public interface ITurnoService
     {
-        Task<IEnumerable<TurnoResponseDTO>> GetAllAsync();
+        /// <summary>
+        /// Página de turnos. El listado crece con la agenda histórica, así que no devuelve la
+        /// tabla completa; el filtro por paciente viaja al servidor.
+        /// </summary>
+        Task<PagedResult<TurnoResponseDTO>> GetPagedAsync(int? page, int? pageSize, int? pacienteId);
         Task<TurnoResponseDTO?> GetByIdAsync(int id);
         Task<TurnoResponseDTO> AddAsync(TurnoDTO turnoDto);
         Task<TurnoResponseDTO> UpdateAsync(int id, TurnoDTO turnoDto);

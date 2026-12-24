@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { useState, useEffect } from 'react';
 import { Agenda } from '../models/Agenda';
 import { obtenerAgendabyId } from '../services/agendaService';
@@ -11,7 +12,7 @@ const useCargarAgenda = (id: number): Agenda | null => {
         const data = await obtenerAgendabyId(id);
         setAgenda(data);
       } catch (error) {
-        console.error('Error al cargar el agenda:', error);
+        logError('Error al cargar el agenda:', error);
       }
     };
 

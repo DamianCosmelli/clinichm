@@ -11,3 +11,7 @@ services:
       - TZ=America/Argentina/Buenos_Aires  # Zona horaria de Argentina
     env_file:
       - .env
+networks:
+  default:
+    external: true
+    name: clinichm-net

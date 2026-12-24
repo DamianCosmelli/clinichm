@@ -9,4 +9,6 @@ public interface IUsuarioAuditRepository : IRepository<UsuarioAudit>
     Task<UsuarioAudit?> GetByUserIdAsync(UsuarioAuditReqDTO auditoriaDTO);
 
     Task<List<UsuarioAudit>> GetSessionByUserIdAsync(int usuarioId);
+
+    Task<List<UsuarioAudit>> GetLatestSessionByUserIdsAsync(IReadOnlyCollection<int> usuarioIds);
 }

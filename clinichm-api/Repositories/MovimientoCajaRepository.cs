@@ -2,7 +2,9 @@ using clinichm_api.Data;
 using clinichm_api.DTOs;
 using clinichm_api.Models;
 using Microsoft.EntityFrameworkCore;
+using System;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 using Microsoft.DotNet.Scaffolding.Shared.Messaging;
@@ -93,6 +95,34 @@ namespace clinichm_api.Repositories
                 Comisiones = comisiones
             };
         }
-        
+
+        public async Task<List<MovimientoCajaAgregadoDTO>> GetAgregadoAsync(
+            Expression<Func<MovimientoCaja, bool>> filtro)
+        {
+            return await _context.MovimientosCaja
+                .AsNoTracking()
+                .Where(filtro)
+                .OrderBy(m => m.FechaHora)
+                .ThenBy(m => m.Id)
+                .Select(m => new MovimientoCajaAgregadoDTO
+                {
+                    IdMedioPago = m.IdMedioPago,
+                    TipoMovimiento = m.TipoMovimiento,
+                    Monto = m.Monto,
+                    FechaHora = m.FechaHora
+                })
+                .ToListAsync();
+        }
+
+        public async Task<List<MovimientoCaja>> GetByCierreAsync(int idCierreCaja)
+        {
+            return await _context.MovimientosCaja
+                .AsNoTracking()
+                .Where(m => m.IdCierreCaja == idCierreCaja)
+                .OrderByDescending(m => m.FechaHora)
+                .ThenByDescending(m => m.Id)
+                .ToListAsync();
+        }
+
     }
 }

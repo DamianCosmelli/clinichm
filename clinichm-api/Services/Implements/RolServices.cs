@@ -70,6 +70,7 @@ namespace clinichm_api.Services
                     Descripcion = RolDto.Descripcion
                 };
                 await _repository.AddAsync(Rol);
+                await _repository.SaveAsync();
 
             return new RolResponseDTO
             {
@@ -98,6 +99,7 @@ namespace clinichm_api.Services
                 Rol.Nombre = RolDto.Nombre;
                 Rol.Descripcion = RolDto.Descripcion;
                 await _repository.UpdateAsync(Rol);
+                await _repository.SaveAsync();
 
                 return new RolResponseDTO
                 {
@@ -124,6 +126,7 @@ namespace clinichm_api.Services
                 var Rol = await _repository.GetByIdAsync(id);
                 if (Rol == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)

@@ -138,5 +138,30 @@ namespace clinichm_api.Repositories
 
             return pacientesSinVisitas;
         }
+
+        public async Task<List<(string? Medio, int Cantidad)>> ContarPorMedioPublicidadAsync()
+        {
+            var filas = await _context.Pacientes
+                .AsNoTracking()
+                .GroupBy(p => p.MedioPublicidad)
+                .Select(g => new { Medio = g.Key, Cantidad = g.Count() })
+                .ToListAsync();
+
+            return filas
+                .Select(f => ((string?)f.Medio, f.Cantidad))
+                .OrderByDescending(f => f.Item2)
+                .ThenBy(f => f.Item1)
+                .ToList();
+        }
+
+        public async Task<List<DateOnly?>> ObtenerFechasNacimientoAsync()
+        {
+            // Solo esta columna: el rango de edad se calcula fuera de la consulta porque cada motor
+            // hace la aritmética de fechas a su manera y el proveedor de pruebas no es el de producción.
+            return await _context.Pacientes
+                .AsNoTracking()
+                .Select(p => p.FechaNac)
+                .ToListAsync();
+        }
     }
 }

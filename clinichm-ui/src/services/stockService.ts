@@ -1,90 +1,38 @@
 import { ENDPOINTS } from '../api/endpoints';
 import { Stock } from '../models/Stock';
-import { apiService } from '../api/apiService';
+import { request } from '../api/apiService';
 
 export const ListaStock = async (): Promise<Stock[]> => {
-  try {
-    const response = await apiService(ENDPOINTS.STOCK, {
-      headers: {
-        Accept: 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error('Error al obtener el stock');
-    }
-
-    const data = await response.json();
-
-    return data.map((item: Stock) => ({
-      id: item.id,
-      productoId: item.productoId,
-      lote: item.lote,
-      vencimiento: item.vencimiento,
-      cantidadIngreso: item.cantidadIngreso,
-      cantidadExistente: item.cantidadExistente,
-      fechaIngreso: item.fechaIngreso,
-      deposito: item.deposito,
-      tipoOperacion: item.tipoOperacion, 
-    }));
-  } catch (error) {
-    console.error('Error al obtener el stock:', error);
-    throw error;
-  }
+  const data = await request<Stock[]>(ENDPOINTS.STOCK);
+  return data.map((item) => ({
+    id: item.id,
+    productoId: item.productoId,
+    lote: item.lote,
+    vencimiento: item.vencimiento,
+    cantidadIngreso: item.cantidadIngreso,
+    cantidadExistente: item.cantidadExistente,
+    fechaIngreso: item.fechaIngreso,
+    deposito: item.deposito,
+    tipoOperacion: item.tipoOperacion,
+  }));
 };
 
-export const obtenerStockPorId = async (stockId: number): Promise<Stock> => {
-  try {
-    const response = await apiService(`${ENDPOINTS.STOCK}/${stockId}`);
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Error al obtener stock: ${errorText}`);
-    }
-    const data = await response.json();
-    return data as Stock;
-  } catch (error) {
-    console.error('Error al obtener stock:', error);
-    throw error;
-  }
-};
+export const obtenerStockPorId = (stockId: number): Promise<Stock> =>
+  request<Stock>(`${ENDPOINTS.STOCK}/${stockId}`);
 
-export const crearStock = async (stock: Partial<Stock>): Promise<void> => {
-  try {
-    const response = await apiService(ENDPOINTS.STOCK, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(stock),
-    });
+export const crearStock = (stock: Partial<Stock>): Promise<void> =>
+  request<void>(ENDPOINTS.STOCK, {
+    method: 'POST',
+    body: stock,
+    parse: 'none',
+  });
 
-    if (!response.ok) {
-      throw new Error('Error al crear el stock');
-    }
-  } catch (error) {
-    console.error('Error al crear el stock:', error);
-    throw error;
-  }
-};
-
-export const actualizarStock = async (stockId: number, stock: Partial<Stock>): Promise<void> => {
-  try {
-    const response = await apiService(`${ENDPOINTS.STOCK}/${stockId}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(stock),
-    });
-
-    if (!response.ok) {
-      throw new Error('Error al actualizar el stock');
-    }
-  } catch (error) {
-    console.error('Error al actualizar el stock:', error);
-    throw error;
-  }
-};
+export const actualizarStock = (stockId: number, stock: Partial<Stock>): Promise<void> =>
+  request<void>(`${ENDPOINTS.STOCK}/${stockId}`, {
+    method: 'PUT',
+    body: stock,
+    parse: 'none',
+  });
 
 export const transferirStock = async (
   stockOrigen: Stock,
@@ -105,7 +53,6 @@ export const transferirStock = async (
   const nuevoStockOrigen = {
     ...stockOrigen,
     cantidadExistente: stockOrigen.cantidadExistente - cantidadTransferir,
-    
   };
   await actualizarStock(stockOrigen.id, nuevoStockOrigen);
 
@@ -122,12 +69,12 @@ export const transferirStock = async (
     // Crear nuevo stock en el destino con tipoOperacion "Transferencia"
     const nuevoStock = {
       ...stockOrigen,
-      id: undefined, 
+      id: undefined,
       deposito: depositoDestino,
       cantidadIngreso: cantidadTransferir,
       cantidadExistente: cantidadTransferir,
       fechaIngreso: fechaEgreso,
-      tipoOperacion: "Transferencia", 
+      tipoOperacion: "Transferencia",
     };
     await crearStock(nuevoStock);
   }
@@ -135,23 +82,9 @@ export const transferirStock = async (
   // 4. Retornar la nueva lista de stocks para refrescar la UI
   return await ListaStock();
 };
-export const generarReporteStock = async (): Promise<Blob> => {
-  try {
-    const response = await apiService(`${ENDPOINTS.STOCK}/reporte`, {
-      method: 'GET',
-      headers: {
-        Accept: '*/*',
-      },
-    });
 
-    if (!response.ok) {
-      console.error(`Error HTTP: ${response.status} ${response.statusText}`);
-      throw new Error('Error al generar el reporte de stock');
-    }
-
-    return await response.blob(); // Retornar el archivo como Blob
-  } catch (error) {
-    console.error('Error al generar el informe reporte de stock:', error);
-    throw error;
-  }
-};
+export const generarReporteStock = (): Promise<Blob> =>
+  request<Blob>(`${ENDPOINTS.STOCK}/reporte`, {
+    parse: 'blob',
+    headers: { Accept: '*/*' },
+  });

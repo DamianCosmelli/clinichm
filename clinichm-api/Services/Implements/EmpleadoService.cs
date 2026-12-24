@@ -78,6 +78,8 @@ namespace clinichm_api.Services.Implements
                     DNI=empleadoDTO.DNI
                 };
                 await _empleadoRepository.AddAsync(empleado);
+                await _empleadoRepository.SaveAsync();
+
 
                 return new EmpleadoResponseDTO
                 {
@@ -107,6 +109,8 @@ namespace clinichm_api.Services.Implements
                 empleado.Apellido= empleadoDTO.Apellido;
                 empleado.DNI=empleadoDTO.DNI;
                 await _empleadoRepository.UpdateAsync(empleado);
+                await _empleadoRepository.SaveAsync();
+
                 return new EmpleadoResponseDTO {
                     Id=empleado.Id,
                     Nombre=empleado.Nombre,
@@ -131,6 +135,8 @@ namespace clinichm_api.Services.Implements
                 var empleado = await _empleadoRepository.GetByIdAsync(id);
                 if (empleado == null) return false;
                 await _empleadoRepository.DeleteAsync(id);
+                await _empleadoRepository.SaveAsync();
+
                 return true;
             }
             catch (DbUpdateException dbEx)

@@ -44,6 +44,29 @@ namespace clinichm_api.DTOs
         public string DNI { get; set; } = null!;
     }
 
+    /// <summary>
+    /// Totales del reporte de captación. Existe para que el reporte no tenga que pedir todas las
+    /// filas y agruparlas en el navegador.
+    /// </summary>
+    public class PacienteEstadisticasDTO
+    {
+        public int Total { get; set; }
+        public List<PacienteEdadDTO> PorEdad { get; set; } = new();
+        public List<PacienteMedioDTO> PorMedioPublicidad { get; set; } = new();
+    }
+
+    public class PacienteEdadDTO
+    {
+        public string Rango { get; set; } = null!;
+        public int Cantidad { get; set; }
+    }
+
+    public class PacienteMedioDTO
+    {
+        public string Medio { get; set; } = null!;
+        public int Cantidad { get; set; }
+    }
+
     public class PacienteUltVisitaRespDTO
     {
         public int Id { get; set; }

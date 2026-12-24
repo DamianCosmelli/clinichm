@@ -6,6 +6,8 @@
 
 API RESTful para la gestión integral de una clínica médica: turnos, pacientes, médicos, caja, stock, cobros, comisiones y más.
 
+> Documentación ampliada: [`docs/`](../docs/README.md) · Mejoras priorizadas: [`docs/mejoras.md`](../docs/mejoras.md) · Plan de ejecución ODD: [`odd/`](../odd/README.md)
+
 ---
 
 ## Tecnologías
@@ -15,13 +17,13 @@ API RESTful para la gestión integral de una clínica médica: turnos, pacientes
 | .NET / ASP.NET Core | 8.0 (LTS) | Runtime y framework web |
 | Entity Framework Core | 8.0.3 | ORM |
 | MySQL (Pomelo) | 8.0.40 / 8.0.2 | Base de datos y provider |
-| JWT Bearer | 8.0.3 | Autenticación por token |
+| Cookie Authentication | 8.0.3 | Sesión con cookie `HttpOnly` |
 | BCrypt.Net-Next | 4.0.3 | Hashing de contraseñas |
 | Serilog | 4.2.0 | Logging estructurado |
 | Swashbuckle (Swagger) | 6.6.2 | Documentación interactiva |
 | ClosedXML | 0.104.2 | Generación de reportes Excel |
 | Health Checks | 8.0.3 / 8.0.1 | Health checks de app y BD |
-| xUnit + Moq | - | Tests unitarios |
+| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 428 pruebas (unitarias + integración), en `clinichm-api.Tests` |
 
 ---
 
@@ -55,11 +57,11 @@ El proyecto sigue una arquitectura limpia por capas con inyección de dependenci
 
 ```
 ┌─────────────────────────────────────────────────┐
-│              Controllers (25)                    │  ← HTTP / DTOs
+│              Controllers (26)                    │  ← HTTP / DTOs
 ├─────────────────────────────────────────────────┤
-│            Middleware (Auth + Errors)             │  ← Filtros globales
+│            Middleware (Errors + Auth)             │  ← Filtros globales
 ├─────────────────────────────────────────────────┤
-│           Services (28 interfaces/impl.)          │  ← Lógica de negocio
+│           Services (27 interfaces/impl.)          │  ← Lógica de negocio
 ├─────────────────────────────────────────────────┤
 │         Repositories (9 genéricos/específicos)    │  ← Acceso a datos
 ├─────────────────────────────────────────────────┤
@@ -70,7 +72,7 @@ El proyecto sigue una arquitectura limpia por capas con inyección de dependenci
 ```
 
 - **Controllers** reciben/responden DTOs, nunca exponen entidades directamente
-- **Middleware** maneja autenticación JWT + API Key y errores globales
+- **Autenticación** por cookie de sesión y **autorización** por políticas de capacidad, exigidas por defecto en todos los controladores
 - **Services** contienen la lógica de negocio (interfaz + implementación)
 - **Repositories** abstraen el acceso a datos (`IRepository<T>` genérico + repositorios específicos)
 - **Inyección de dependencias** automática por convención de nombres via `ServiceCollectionExtensions`
@@ -81,27 +83,26 @@ El proyecto sigue una arquitectura limpia por capas con inyección de dependenci
 
 ```
 clinichm-api/
-├── Controllers/             # 25 controladores REST
+├── Controllers/             # 26 controladores REST
 ├── Services/                # Interfaces de servicios
-│   └── Implements/          # 28 implementaciones concretas
-├── Repositories/            # Capa de acceso a datos (10 interfaces, 9 impl.)
-├── Models/                  # 29 entidades de EF Core
-├── DTOs/                    # 27 Data Transfer Objects
-├── Data/                    # DbContext, SeedData, migraciones, constraints
-├── Middleware/               # AuthenticationMiddleware, ExceptionMiddleware
-├── Utils/                   # Filtros globales (ApiKey, BadRequest, NotFound), EncryptionHelper
+│   └── Implements/          # 27 implementaciones concretas
+├── Repositories/            # Capa de acceso a datos (9 interfaces, 9 implementaciones)
+├── Models/                  # 30 modelos de persistencia (28 DbSet)
+├── DTOs/                    # 26 archivos de DTOs
+├── Data/                    # DbContext, SeedData, constraints
+├── Middleware/               # ExceptionMiddleware
+├── Utils/                   # AuthPolicies, CookieAuthEvents, PasswordHasher/Policy, filtros globales, EncryptionSettings
 ├── Extensions/              # DI registration (ServiceCollectionExtensions)
-├── Migrations/              # Migración inicial (migrations_v1.0)
-├── Tests/                   # 62 tests unitarios (xUnit + Moq)
+├── Migrations/              # Migraciones versionadas; se aplican al arrancar
+├── Tests/                   # 71 archivos / 428 casos (xUnit + Moq + Mvc.Testing) - anidado en el proyecto API
 ├── Properties/              # launchSettings.json
 ├── Scripts/                 # Scripts de utilidad (SQL, bash)
 ├── Mocks/                   # Datos de prueba (Excel, JSON)
-├── conf/                    # Archivos de configuración
-│   ├── appsettings.json
-│   ├── appsettings.Development.json
-│   ├── appsettings.Production.json
-│   ├── AuthRole.json
+├── conf/                    # Configuración de dominio
 │   └── toxinas.json
+├── appsettings.json         # Configuración base (logging)
+├── appsettings.Development.json
+├── appsettings.Production.json
 ├── .devcontainer/           # Config DevContainer (en raíz del repo)
 ├── Dockerfile               # Build multi-stage
 ├── docker-compose.yml       # Orquestación producción
@@ -122,22 +123,56 @@ clinichm-api/
 
 ## Configuración
 
-Toda la configuración sensible está en `conf/`. Los archivos principales:
+La API usa la configuración estándar de ASP.NET Core: `appsettings.json` y
+`appsettings.{Environment}.json` en la raíz del proyecto (content root), secretos de usuario en
+Development (`UserSecretsId` `clinichm-api-dev`) y variables de entorno. Los secretos **no** viven
+en el repositorio:
 
 | Archivo | Propósito |
 |---|---|
 | `appsettings.json` | Configuración base (logging) |
-| `appsettings.Development.json` | Conexión MySQL, JWT, WhatsApp, API Key, CORS, encriptación |
-| `appsettings.Production.json` | Overrides de producción (binding, DB, CORS, logging) |
-| `AuthRole.json` | Mapeo de controladores/métodos → roles permitidos |
-| `toxinas.json` | Valores unitarios de toxinas (botox, dysport, xeomin) |
+| `appsettings.Development.json` | Serilog, WhatsApp, Dólar, CORS — sin credenciales |
+| `appsettings.Production.json` | Overrides de producción — versionado, sin secretos |
+| `conf/toxinas.json` | Configuración de dominio: valores unitarios de toxinas (botox, dysport, xeomin) |
 
-### Variables de entorno importantes
+En desarrollo, los secretos también pueden guardarse fuera del repositorio con
+`dotnet user-secrets set "Clave" "Valor" --project clinichm-api`. El arranque no depende del
+directorio de trabajo: `dotnet run --project clinichm-api` funciona desde cualquier carpeta.
+El binario publicado usa su directorio de trabajo como content root; la imagen lo ejecuta desde
+`/app`, donde `dotnet publish` deja `appsettings*.json` y `conf/toxinas.json`.
+
+### Variables de entorno
+
+`.env` es opcional: sin él, `docker compose up` usa credenciales locales con forma de marcador
+(usuario `clinichm` y contraseñas `CHANGE_ME_LOCAL_*`) y un clon limpio arranca sin pasos
+manuales. Para cambiarlas, copiar `.env.example` a `.env` (ignorado por Git) y completar cada
+`CHANGE_ME`; en cualquier despliegue real hay que definirlas.
 
 | Variable | Descripción |
 |---|---|
 | `ASPNETCORE_ENVIRONMENT` | `Development` o `Production` |
 | `TZ` | Zona horaria (ej: `America/Argentina/Buenos_Aires`) |
+| `ConnectionStrings__DefaultConnection` | Cadena de conexión MySQL |
+| `Encryption__Key` / `Encryption__IV` | Clave e IV de AES, solo para el migrador de una pasada de filas heredadas; retirar cuando el reporte devuelva `remaining: 0` |
+| `WhatsAppApi__AppSecret` | Secreto de la app de Meta; valida `X-Hub-Signature-256` en el webhook. Sin él, el webhook responde `401` |
+| `MYSQL_ROOT_PASSWORD` / `MYSQL_PASSWORD` | Credenciales del contenedor MySQL |
+
+Con Docker Compose, `.env` se carga con un `env_file` opcional: si no existe, el compose usa los
+valores locales por defecto. Para `dotnet run` directo, cargar el archivo en la sesión:
+
+```powershell
+. .\Scripts\dev-env.ps1
+dotnet run
+```
+
+### Verificación de secretos
+
+`Scripts/check-secrets.ps1` falla si un archivo rastreado contiene una credencial. Para ejecutarlo antes de cada commit:
+
+```powershell
+git config core.hooksPath .githooks
+pwsh -File .\Scripts\check-secrets.ps1
+```
 
 ---
 
@@ -166,25 +201,80 @@ dotnet run
 ### 3. Docker Compose (producción)
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
+
+Un clon limpio no necesita crear `.env`: el compose define credenciales locales con forma de
+marcador (`CHANGE_ME_LOCAL_*`) y la cadena de conexión por defecto, y la API aplica las
+migraciones al arrancar. Para usar otras credenciales, crear `.env` a partir de `.env.example`.
 
 La API queda disponible en `http://localhost:8080` y MySQL en `localhost:3306`.
 
 ---
 
-## Autenticación
+## Autenticación y autorización
 
-La API utiliza un esquema de autenticación de **doble capa**:
+> **Estado real (verificado el 2026-12-07):** la sesión vive en una cookie `HttpOnly` y todos los
+> controladores exigen autorización por política salvo login, liveness y webhook. El JWT y el header
+> `X-API-KEY` fueron eliminados (Etapa 0, T0.6).
+>
+> El diseño completo está en [ADR-001](../docs/adr/ADR-001-autenticacion-y-autorizacion.md) y el
+> detalle de ejecución en la [Etapa 0](../odd/tasks/etapa-0-contencion-seguridad.md).
 
-### API Key (global)
-Toda request debe incluir el header `X-API-KEY` con el valor configurado en `appsettings.*.json`.
+### Situación actual
 
-### JWT Bearer Token
-El login se realiza mediante:
+| Control | Implementado | Evidencia |
+|---|---|---|
+| Cookie de sesión `HttpOnly` | **Sí** | `Program.cs`, `Utils/CookieAuthEvents.cs` |
+| Autorización exigida por defecto | **Sí** | `MapControllers().RequireAuthorization()` |
+| Políticas de capacidad | **Sí** (8) | `Utils/AuthPolicies.cs` |
+| Revocación por rotación de stamp | **Sí** | `CookieAuthEvents.ValidatePrincipal` |
+| Header `X-API-KEY` global | **Eliminado** (T0.6) | `ApiKeyFilter` ya no existe |
+| JWT emitido en login | **Eliminado** (T0.6) | `AuthServices` ya no existe |
+| Contraseñas hasheadas | **Sí** (BCrypt, `workFactor` 12) | `Utils/PasswordHasher.cs` |
+| Endpoint que devuelve la contraseña | **Eliminado** (T0.5) | Sin acción de lectura; el cambio usa `POST /api/auth/change-password` |
+| Rate limiting de login | **Sí** (5/min por usuario e IP) | `Utils/LoginAttemptLimiter.cs`; responde `429` |
+| Firma del webhook WhatsApp | **Sí** (HMAC-SHA256) | `Middleware/WhatsAppSignatureMiddleware.cs`; sin secreto falla cerrado |
+
+### Política de contraseña
+
+La regla vive en el servidor, en `Utils/PasswordPolicy.cs`: entre **12 y 128 caracteres**, sin
+restringir el juego de caracteres. Se aplica en alta, edición y cambio de contraseña; una violación
+devuelve `400` con `La contraseña debe tener entre 12 y 128 caracteres.`
+
+El hash es BCrypt con `workFactor` 12 y prefijo `$2`. La verificación en tiempo de ejecución solo
+acepta hashes BCrypt: una fila que todavía guarda el cifrado AES heredado **no autentica**. Ninguna
+lectura devuelve la contraseña ni el hash.
+
+### Migración de contraseñas heredadas
+
+Las filas con cifrado AES se convierten antes de retirar la clave, con un migrador de una pasada que
+descifra con `Encryption__Key`/`Encryption__IV`, rehashea a BCrypt y verifica el round-trip antes de
+escribir. Si una sola fila falla, no escribe ninguna: o se convierten todas o ninguna.
+
+```powershell
+dotnet run --project clinichm-api -- --migrate-legacy-passwords
+```
+
+El reporte es JSON (`migrated`, `remaining`, `failures`, `succeeded`) y el código de salida es `0`
+solo cuando `succeeded` es verdadero. Es idempotente: una segunda ejecución devuelve
+`migrated: 0`. Tras confirmar `remaining: 0`, retirar `Encryption__Key` y `Encryption__IV` del
+entorno y rotar la clave usada hasta entonces.
+
+### Cookie de sesión
+
+`POST /api/auth/login` valida credenciales y emite una cookie **`HttpOnly`** con `SameSite=Strict`:
+
+| Entorno | Nombre | `Secure` |
+|---|---|---|
+| Producción | `__Host-clinichm` | `Always` |
+| Desarrollo | `clinichm.dev` | `SameAsRequest` |
+
+La sesión es deslizante con `ExpireTimeSpan` de **8 horas**; un claim `auth_time` impone un tope
+absoluto de **12 horas**. Un `AbsoluteExpiration` adicional la corta aunque haya actividad.
 
 ```bash
-curl --location 'http://localhost:5121/api/Usuario/login' \
+curl --location 'http://localhost:5121/api/auth/login' \
 --header 'Content-Type: application/json' \
 --data '{
     "userName": "admin",
@@ -192,22 +282,48 @@ curl --location 'http://localhost:5121/api/Usuario/login' \
 }'
 ```
 
-Respuesta:
+Respuesta (`200`):
 
 ```json
 {
-    "token": "eyJhbGciOiJIUzI1NiIs..."
+    "id": 1,
+    "userName": "admin",
+    "nombre": "Admin",
+    "apellido": "Sistema",
+    "role": "Admin",
+    "rolId": 1,
+    "sucursalId": 1,
+    "sucursal": "Flores",
+    "permissions": ["Users.Manage", "Catalog.Manage", "..."]
 }
 ```
 
-Endpoints autenticados:
+El navegador guarda la cookie y la reenvía automáticamente; ninguna respuesta devuelve un token.
+`GET /api/auth/me` reconstruye la sesión desde la cookie (lo usa el frontend al recargar) y
+`POST /api/auth/logout` la revoca. Un `401` indica sesión ausente o expirada.
 
-```bash
-curl --location 'http://localhost:5121/api/Rol' \
---header 'Authorization: Bearer eyJhbGciOiJIUzI1NiIs...'
-```
+### Revocación
 
-### Roles disponibles
+La cookie es autocontenida. Para invalidar copias ya emitidas se rota `Usuario.SecurityStamp` al
+cambiar contraseña, cambiar rol, desactivar el usuario y en el logout. `CookieAuthEvents`
+compara el claim `stamp` contra la base con una caché de 60 s, así que una sesión revocada deja de
+servir como máximo en ese lapso.
+
+### Roles y políticas
+
+`Utils/AuthPolicies.cs` es la única fuente de verdad: cada política lista los roles que la
+satisfacen y el rol sigue siendo dato (`Rol.Nombre`).
+
+| Política | Roles |
+|---|---|
+| `Users.Manage` | Admin |
+| `Catalog.Manage` | Admin |
+| `Appointments.Manage` | Admin, Turnos, Recepcion |
+| `Reception.Manage` | Admin, Recepcion |
+| `Cash.Operate` | Admin, Caja |
+| `Stock.Manage` | Admin, Stock |
+| `Reports.Read` | Admin, Recepcion, Turnos, Caja, Stock |
+| `Admin.Health` | Admin |
 
 | Rol | Descripción |
 |---|---|
@@ -217,21 +333,10 @@ curl --location 'http://localhost:5121/api/Rol' \
 | Caja | Movimientos y cierres de caja |
 | Stock | Control de inventario |
 
-### Control de acceso por roles (`AuthRole.json`)
-
-```json
-{
-    "RolController": {
-        "GetAll": ["Admin"]
-    },
-    "SucursalesController": {
-        "*": ["Admin"]
-    }
-}
-```
-
-- Si un controlador/método no está en el JSON, es de **acceso público** (autenticado vía API Key)
-- `"*"` aplica el rol a todos los métodos del controlador
+Los únicos endpoints anónimos son `POST /api/auth/login`, `GET /api/health` (liveness) y
+`GET|POST /api/webhook`. El detalle de salud (`GET /api/health/details`) exige `Admin.Health`.
+El webhook no usa sesión: `GET` exige `hub.verify_token` y `POST` exige `X-Hub-Signature-256`
+calculada con `WhatsAppApi:AppSecret`.
 
 ---
 
@@ -239,8 +344,14 @@ curl --location 'http://localhost:5121/api/Rol' \
 
 | Método | Path | Controlador |
 |---|---|---|
-| GET | `/api/health` | Health Check |
-| GET/POST/PUT/DELETE | `/api/Usuario` | Usuarios + login/logout |
+| GET | `/api/health` | Health Check (liveness, anónimo) |
+| GET | `/api/health/details` | Health Check detallado (`Admin.Health`) |
+| POST | `/api/auth/login` | Inicio de sesión (anónimo) |
+| POST | `/api/auth/logout` | Cierre de sesión |
+| GET | `/api/auth/me` | Usuario de la sesión actual |
+| POST | `/api/auth/change-password` | Cambio de contraseña propio |
+| POST | `/api/auth/users/{id}/reset-password` | Reset administrativo (`Users.Manage`) |
+| GET/POST/PUT/DELETE | `/api/Usuario` | Usuarios |
 | GET/POST/PUT/DELETE | `/api/Rol` | Roles |
 | GET/POST/PUT/DELETE | `/api/Pacientes` | Pacientes |
 | GET/POST/PUT/DELETE | `/api/Turnos` | Turnos |
@@ -263,7 +374,7 @@ curl --location 'http://localhost:5121/api/Rol' \
 | GET/POST/PUT/DELETE | `/api/UsuarioAudit` | Auditoría de usuarios |
 | GET/POST/PUT/DELETE | `/api/AuditStock` | Auditoría de stock |
 | GET/POST/PUT/DELETE | `/api/MedicoTratamiento` | Médico-Tratamiento |
-| GET/POST | `/api/webhook` | Webhook WhatsApp |
+| GET/POST | `/api/webhook` | Webhook WhatsApp (`GET` verifica token; `POST` exige firma HMAC) |
 | POST | `/api/ImportData` | Importación de datos |
 
 ---
@@ -272,7 +383,17 @@ curl --location 'http://localhost:5121/api/Rol' \
 
 - **Motor:** MySQL 8.0
 - **ORM:** Entity Framework Core 8.0 (Code-First)
-- **Migraciones:** Una migración inicial (`migrations_v1.0`) con 28 tablas
+- **Migraciones:** versionadas en `Migrations/` (`migrations_v1.0` con 29 tablas,
+  `AddPasswordHash` y `AddSessionSecurityState`).
+  `Program.cs` aplica las pendientes al arrancar, con reintentos mientras MySQL termina de iniciar.
+  Un clon limpio crea el esquema sin pasos manuales. `appsettings.Production.json` también está
+  versionado y no contiene secretos; la cadena de conexión llega por entorno.
+
+> **Volúmenes existentes:** si una base se creó antes de versionar las migraciones (por ejemplo el
+> volumen de desarrollo `.devcontainer/mysql-data`), las tablas existen pero no hay historial de
+> migraciones y `Database.Migrate()` fallará con "table already exists". En ese caso hay que recrear
+> el volumen o registrar la migración como aplicada (`dotnet ef database update` sobre una base
+> vacía, o insertar la fila en `__EFMigrationsHistory`).
 
 ### Seed data
 
@@ -286,6 +407,37 @@ Al iniciar por primera vez, la base se puebla con datos iniciales:
 - Categorías de producto (5 categorías)
 - Médico por defecto ("Equipo Medico")
 
+### Primer usuario administrador
+
+No hay usuario sembrado: el primer administrador se crea por SQL con un hash BCrypt generado
+localmente. La contraseña no viaja en texto plano ni se guarda fuera del hash.
+
+1. Generar el hash dentro del devcontainer. El script necesita la ruta `/workspace` y compila con
+   el SDK del contenedor; la contraseña se escribe sin eco y debe tener entre 12 y 128 caracteres:
+
+   ```bash
+   bash clinichm-api/Scripts/generar_hash_pass.sh
+   ```
+
+   Imprime una línea con el hash (`$2a$12$…`, 60 caracteres). Copiarla tal cual, sin comillas
+   agregadas.
+
+2. Insertar el usuario contra una base que ya aplicó las migraciones. `RolId = 1` es `Admin` y
+   `SucursalID = 1` es `Flores` (ambos vienen del seed):
+
+   ```sql
+   INSERT INTO usuario
+       (UserName, Nombre, Apellido, RolId, Celular, SucursalID, PasswordHash, Activo, SecurityStamp)
+   VALUES
+       ('superadmin', 'Super', 'Admin', 1, NULL, 1, '<hash>', 1, UUID());
+   ```
+
+3. Iniciar sesión con ese usuario. El valor ya es BCrypt, así que no requiere migración.
+
+`SecurityStamp` es obligatorio (GUID de 36 caracteres) y rota al cambiar la contraseña o el rol;
+`UUID()` de MySQL lo genera. La tabla aparece como `usuario` porque el compose fija
+`lower_case_table_names=1`; el modelo la expone como `Usuario`.
+
 ### Constraints únicos
 
 Se aplican índices únicos en: `UserName`, DNI de paciente/empleado, matrícula de médico, nombre de rol/estado/medio de pago/sucursal/tratamiento/categoría, etc.
@@ -295,17 +447,29 @@ Se aplican índices únicos en: `UserName`, DNI de paciente/empleado, matrícula
 ## Pruebas
 
 ```bash
-dotnet test Tests/Tests.csproj
-```
-
-O desde la raíz de la solución:
-
-```bash
+cd clinichm-api
 dotnet test
 ```
 
-Framework: **xUnit** + **Moq** + **EF Core InMemory**.  
-62 archivos de test distribuidos entre servicios y controladores.
+El proyecto de pruebas vive en `clinichm-api.Tests/`, hermano del proyecto API, y la solución
+`clinichm-api.sln` incluye ambos.
+
+Framework: **xUnit** + **Moq** + **EF Core InMemory** + **Microsoft.AspNetCore.Mvc.Testing**.
+
+**428 casos** entre servicios, controladores e integración de sesión.
+
+### Estado de verificación
+
+| Comprobación | Comando | Resultado |
+|---|---|---|
+| Build | `dotnet build clinichm-api.sln` | 0 advertencias, 0 errores |
+| Pruebas | `dotnet test clinichm-api.sln` | 428 total (428 pasan, 0 fallan) |
+| Integración | `dotnet test clinichm-api.sln --filter FullyQualifiedName~Integration` | 33/33 en verde |
+
+El proyecto de pruebas ya no forma parte del artefacto de producción: `dotnet publish` no incluye
+`xunit`, `Moq` ni los fixtures de `Mocks/`.
+
+El resto del estado y las mejoras priorizadas están en [`docs/`](../docs/README.md).
 
 ---
 
@@ -314,6 +478,7 @@ Framework: **xUnit** + **Moq** + **EF Core InMemory**.
 ### Producción
 
 ```bash
+cp .env.example .env   # completar cada CHANGE_ME
 docker-compose up -d
 ```
 
@@ -321,6 +486,18 @@ docker-compose up -d
 - **MySQL:** `database:3306` (mapeado a `localhost:3306`)
 - **Volumen:** `./../data/mysql` para persistencia
 - **Red:** bridge por defecto
+- **Arranque:** el API espera a que MySQL pase su healthcheck y luego aplica las migraciones
+  pendientes. El esquema queda creado en el primer arranque.
+- **Health:** `GET http://localhost:8080/api/health` es anónimo y devuelve `200` con
+  `{"status":"Healthy"}` cuando la API y MySQL responden. El detalle (`GET /api/health/details`)
+  exige `Admin.Health`.
+
+Verificación de referencia (2026-12-07): el esquema v1.0 más `AddPasswordHash` y
+`AddSessionSecurityState` deja 29 tablas; `__EFMigrationsHistory` contiene
+`20260629230013_migrations_v1.0`, `20261204030449_AddPasswordHash` y
+`20261206070409_AddSessionSecurityState`. La migración de sesión agregó `SecurityStamp` (UUID, NOT NULL,
+con backfill de filas heredadas) y `Activo` (default `1`); se probó sobre MySQL 8.0.40 con filas
+legacy.
 
 El `Dockerfile` usa build multi-stage:
 1. `dotnet restore` + `dotnet publish` con `mcr.microsoft.com/dotnet/sdk:8.0`

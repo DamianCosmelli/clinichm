@@ -1,3 +1,4 @@
+import { logError } from '../../../utils/logger';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import iconoBuscar from '../../../assets/iconoBuscar.svg';
@@ -21,7 +22,7 @@ const Empleados: React.FC = () => {
         const data = await ListaEmpleados();
         setEmpleados(data);
       } catch (error) {
-        console.error('Error al cargar los empleados:', error);
+        logError('Error al cargar los empleados:', error);
       } finally {
         setIsLoading(false); // Finalizar el loading
       }

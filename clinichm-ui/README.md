@@ -7,6 +7,8 @@
 
 Interfaz web para la gestión de turnos, pacientes, caja, stock y operaciones administrativas de la clínica.
 
+> Documentación ampliada: [`docs/`](../docs/README.md) · Mejoras priorizadas: [`docs/mejoras.md`](../docs/mejoras.md) · Plan de ejecución ODD: [`odd/`](../odd/README.md)
+
 ---
 
 ## Tecnologías
@@ -17,23 +19,20 @@ Interfaz web para la gestión de turnos, pacientes, caja, stock y operaciones ad
 | Vite | 6.1.0 | Bundler de desarrollo |
 | TypeScript | 5.7 | Tipado estático |
 | Tailwind CSS | 4.0.11 | Estilos utilitarias |
-| @material-tailwind/react | 2.0.5 | Componentes Material Design |
 | React Router | 6.30.0 | Navegación cliente con RBAC |
 | react-hook-form | 7.54.2 | Manejo de formularios |
 | Zod | 3.24.2 | Validación de esquemas |
 | @hookform/resolvers | 4.1.3 | Integración hookform + Zod |
 | react-big-calendar | 1.18.0 | Calendario de turnos/agenda |
-| date-fns | 4.1.0 | Utilidades de fecha |
 | dayjs | 1.11.13 | Manipulación de fechas |
-| ApexCharts / Chart.js / Recharts | - | Librerías de gráficos y reportes |
+| chart.js / react-chartjs-2 | 4.5 / 5.3 | Gráficos y reportes |
 | @heroicons/react | 1.0.6 | Íconos SVG |
-| jwt-decode | 4.0.0 | Decodificación de tokens JWT |
 
 ---
 
 ## Funcionalidades principales
 
-- **Autenticación** — Login/logout con JWT, protección por roles (RBAC)
+- **Autenticación** — Sesión por cookie `HttpOnly` contra `/api/auth/*`, protección por roles en rutas
 - **Turnos** — Calendario interactivo, creación, edición y cambio de estado
 - **Recepción** — Registro de ingreso/egreso con calendario y seguimiento
 - **Pacientes** — ABM, búsqueda, perfil clínico
@@ -55,11 +54,10 @@ Interfaz web para la gestión de turnos, pacientes, caja, stock y operaciones ad
 clinichm-ui/
 ├── src/
 │   ├── api/                    # Configuración de endpoints y fetch wrapper
-│   │   ├── apiService.ts       # Wrapper genérico con X-API-KEY
+│   │   ├── apiService.ts       # request<T> + fetch con credentials: 'include' (sin headers de auth)
 │   │   ├── config.ts           # Variables de entorno
 │   │   └── endpoints.ts        # Definición de endpoints
 │   ├── assets/                 # Íconos SVG e imágenes
-│   ├── charts/                 # Type declarations para ApexCharts
 │   ├── components/             # Componentes reutilizables por módulo
 │   │   ├── AgendaMedica/
 │   │   ├── Caja/
@@ -67,7 +65,8 @@ clinichm-ui/
 │   │   ├── common/             # Componentes genéricos (tablas, botones, selects)
 │   │   ├── Empleados/
 │   │   ├── Layout/             # Layout principal, navbar, menú
-│   │   ├── Login/              # Login, reset de contraseña, 2FA
+│   │   ├── Login/              # Login y reset de contraseña
+│   │   ├── NavBar/             # Navegación superior
 │   │   ├── Medicos/
 │   │   ├── Pacientes/
 │   │   ├── Productos/
@@ -77,7 +76,6 @@ clinichm-ui/
 │   │   ├── Tratamientos/
 │   │   ├── Turnos/
 │   │   └── Usuarios/
-│   ├── declarations/           # Type declarations (react-date-range)
 │   ├── hooks/                  # Custom hooks por funcionalidad
 │   ├── mappers/                # Mapeo de entidades a eventos de calendario
 │   ├── models/                 # Interfaces TypeScript (28 modelos)
@@ -91,9 +89,8 @@ clinichm-ui/
 │   ├── styles/                 # Estilos CSS específicos
 │   ├── types/                  # Type declarations adicionales
 │   ├── utils/                  # Auth context, roles, utilidades de fecha
-│   ├── App.tsx                 # Componente raíz con routing basado en roles
-│   ├── main.tsx                # Punto de entrada
-│   └── tailwind.config.ts      # Configuración de Material Tailwind
+│   ├── App.tsx                 # Componente raíz con routing basado en roles y páginas diferidas
+│   └── main.tsx                # Punto de entrada
 ├── public/                     # Archivos estáticos
 ├── Dockerfile                  # Build multi-stage (node → nginx)
 ├── docker-compose.yml          # Orquestación producción
@@ -125,8 +122,15 @@ cp .env.example .env
 
 | Variable | Descripción |
 |---|---|
-| `VITE_API_BASE_URL` | URL base de la API (ej: `http://localhost:5121/`) |
-| `VITE_API_KEY` | API Key para autenticación |
+| `VITE_API_BASE_URL` | Base de la API. Usar `/` para mismo origen: en desarrollo el proxy de Vite reenvía `/api` y en producción nginx lo hace. Una URL absoluta solo si la API vive en otro origen. |
+
+> La autenticación no usa variables de entorno: la sesión es una cookie `HttpOnly` emitida por la
+> API. El frontend solo necesita que el origen de la API sea el mismo (o esté permitido en CORS con
+> credenciales).
+
+> **Base relativa:** `ENDPOINTS` resuelve cada ruta contra `window.location.origin`. Con
+> `VITE_API_BASE_URL=/` el resultado es absoluto y del mismo origen; `new URL('api/Medicos', '/')`
+> lanzaba `TypeError: Invalid URL` y rompía el módulo al importarse.
 
 ---
 
@@ -150,21 +154,85 @@ npm run preview
 ### Docker
 
 ```bash
+cp .env.example .env   # ajustar VITE_API_BASE_URL si la API no está en el mismo origen
 docker-compose up -d
 ```
 
 Sirve los archivos estáticos vía nginx en el puerto 80.
 
+**Mismo origen:** nginx expone `location /api/` y hace proxy a `http://clinichm-api:80` conservando
+el prefijo `/api`. Por eso el contenedor de la UI y el de la API comparten la red `clinichm-net`
+(declarada como red `default` en ambos `docker-compose.yml`). Orden de arranque:
+
+```bash
+cd clinichm-api && docker-compose up -d --build
+cd clinichm-ui  && docker-compose up -d --build
+```
+
+El upstream se resuelve por request (`resolver 127.0.0.11`), así nginx puede arrancar antes que la
+API. El límite de cuerpo sube a 25 MB para no romper las importaciones de Excel que ahora pasan por
+el proxy.
+
 ---
 
 ## Roles y control de acceso
 
-La aplicación implementa RBAC (Role-Based Access Control) mediante `PrivateRoute`:
+La aplicación mantiene el RBAC visual **en el cliente** mediante `PrivateRoute`, pero el control
+real lo aplica el servidor: cada controlador declara una política de `AuthPolicies` y
+`MapControllers().RequireAuthorization()` cierra el resto. Ver
+[ADR-001](../docs/adr/ADR-001-autenticacion-y-autorizacion.md) y la
+[Etapa 0](../odd/tasks/etapa-0-contencion-seguridad.md).
 
-| Rol | Acceso |
-|---|---|
-| ADMIN | Todas las rutas |
-| TURNOS | Turnos, agenda, pacientes |
-| CAJA | Caja, cobros, cierres |
-| RECEPCION | Recepción, pacientes, turnos |
-| STOCK | Productos, stock |
+| Rol | Valor en código | Acceso |
+|---|---|---|
+| Admin | `Admin` | Todas las rutas |
+| Turnos | `Turnos` | Turnos, agenda, pacientes |
+| Caja | `Caja` | Caja, cobros, cierres |
+| Recepción | `Recepcion` | Recepción, pacientes, turnos |
+| Stock | `Stock` | Productos, stock |
+
+Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
+
+> El rol y los permisos llegan desde `GET /api/auth/me` y se usan para mostrar u ocultar rutas; el
+> control real lo aplica el servidor con `AuthPolicies`. Un `401` limpia la sesión y vuelve al login;
+> una ruta sin rol suficiente muestra `NoAutorizado`.
+
+---
+
+## Verificación
+
+| Comprobación | Comando | Resultado |
+|---|---|---|
+| Tipos | `npm run typecheck` | Correcto |
+| Lint | `npm run lint` | Correcto |
+| Build | `npm run build` | Correcto - 101 chunks JS, ~124 kB gzip iniciales (React + router + layout); gráficos (58 kB gzip) y calendario (32 kB gzip) en chunks aparte, sin llamadas a `console` |
+| Pruebas | `npm run test` | 24 archivos / 210 pruebas en verde (Vitest + jsdom + Testing Library) |
+| CI | `.github/workflows/ci.yml` | lint + typecheck + test + build del frontend y build + test del backend en cada PR |
+
+---
+
+## Limitaciones conocidas
+
+El detalle y el plan de cada una están en [`docs/mejoras.md`](../docs/mejoras.md) y
+[`odd/`](../odd/README.md). Las más visibles hoy:
+
+- Las dependencias de gráficos (`chart.js` con `react-chartjs-2`) pesan 58 kB gzip y solo se
+  descargan al abrir caja o reportes; el calendario agrega 32 kB gzip al entrar a turnos, agenda o
+  recepción.
+
+Garantías vigentes:
+
+- La UI ya no consulta contraseñas: desde T0.5 no existe endpoint de lectura y el cambio de
+  contraseña usa el flujo autenticado (`POST /api/auth/change-password`).
+- La sesión es una cookie `HttpOnly`: el bundle no contiene API keys ni tokens.
+- Un fallo de red o del API se muestra como notificación; el render de un módulo está protegido por
+  `ErrorBoundary` y el bundle de producción no incluye `console.*`.
+
+---
+
+## Documentación relacionada
+
+- [`docs/frontend.md`](../docs/frontend.md) — arquitectura, routing, capa de datos y build.
+- [`docs/arquitectura.md`](../docs/arquitectura.md) — visión del sistema y decisiones.
+- [`docs/mejoras.md`](../docs/mejoras.md) — 38 hallazgos priorizados.
+- [`odd/etapas.md`](../odd/etapas.md) — trazabilidad hallazgo → etapa → tarea.

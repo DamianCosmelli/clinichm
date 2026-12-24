@@ -3,6 +3,4 @@
 obj/
 bin/
 logs/
-Migrations/
-appsettings.Production.json
 

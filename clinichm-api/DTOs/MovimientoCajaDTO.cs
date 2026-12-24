@@ -43,6 +43,36 @@ namespace clinichm_api.DTOs
         public string? Notas { get; set; } // Nueva propiedad para notas
     }
 
+    /// <summary>
+    /// Fila mínima que necesita el resumen de la caja. Se pide solo esto y no la entidad completa
+    /// porque la suma de signos se resuelve en memoria: así no depende de cómo cada proveedor
+    /// traduzca las funciones de valor absoluto y tipo, y el volumen que viaja es de tres columnas.
+    /// </summary>
+    public class MovimientoCajaAgregadoDTO
+    {
+        public int IdMedioPago { get; set; }
+        public string TipoMovimiento { get; set; } = null!;
+        public decimal Monto { get; set; }
+        public DateTime FechaHora { get; set; }
+    }
+
+    /// <summary>
+    /// Totales del panel de caja para el filtro vigente. Existe para que la pantalla no tenga que
+    /// descargar todas las filas para sumar en el navegador.
+    /// </summary>
+    public class MovimientoCajaResumenDTO
+    {
+        public List<MovimientoCajaTotalPorMedioDTO> TotalesPorMedio { get; set; } = new();
+        public decimal IngresosTotales { get; set; }
+        public List<decimal> SerieMontos { get; set; } = new();
+    }
+
+    public class MovimientoCajaTotalPorMedioDTO
+    {
+        public int IdMedioPago { get; set; }
+        public decimal Total { get; set; }
+    }
+
     public class MovimientoCajaResporteDTO
     {
         public int Id { get; set; }

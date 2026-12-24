@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { buscarPacientePorDNI } from '../services/pacientesService';
@@ -14,7 +15,7 @@ const useCargarPaciente = (dni?: string) => {
         const dniToUse = dni || (location.state as { dni?: string } | undefined)?.dni;
 
         if (!dniToUse) {
-          console.error('No se recibió el DNI.');
+          logError('No se recibió el DNI.');
           navigate('/pacientes');
           return;
         }
@@ -23,11 +24,11 @@ const useCargarPaciente = (dni?: string) => {
         if (pacienteEncontrado) {
           setPaciente(pacienteEncontrado);
         } else {
-          console.error('No se encontró el paciente con el DNI proporcionado.');
+          logError('No se encontró el paciente con el DNI proporcionado.');
           navigate('/pacientes');
         }
       } catch (error) {
-        console.error('Error al cargar el paciente:', error);
+        logError('Error al cargar el paciente:', error);
         navigate('/pacientes');
       }
     };

@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import { Calendar, dayjsLocalizer, View } from "react-big-calendar";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import { useEffect, useState } from "react";
@@ -6,14 +7,6 @@ import dayjs from "dayjs";
 import EventoAgenda from "./EventoAgenda";
 import Dropdown from "../common/Dropdown";
 import { useCargarDropdownAgendaCalendar } from "../../hooks/useCargarDropdownAgendaCalendar";
-import {
-  startOfWeek,
-  endOfWeek,
-  startOfMonth,
-  endOfMonth,
-  startOfDay,
-  endOfDay,
-} from "date-fns";
 import { ListaAgendaFecha } from "../../services/agendaFechaService";
 import { mapAgendaToEvento } from "../../mappers/mapAgendaToEvento";
 import { EventoAgendaCalendar } from "../../models/EventoAgendaCalendar";
@@ -69,7 +62,7 @@ const CalendarAgenda: React.FC = () => {
       );
       setAllEvents(events);
     }catch (error) {
-      console.error("Error cargando eventos", error);
+      logError("Error cargando eventos", error);
     } finally {
       setLoading(false); 
     }
@@ -360,26 +353,26 @@ const CalendarAgenda: React.FC = () => {
 const getStartDateForView = (date: Date, view: View): Date => {
   switch (view) {
     case "week":
-      return startOfWeek(date, { weekStartsOn: 1 });
+      return dayjs(date).startOf("week").toDate();
     case "day":
-      return startOfDay(date);
+      return dayjs(date).startOf("day").toDate();
     case "agenda":
     case "month":
     default:
-      return startOfMonth(date);
+      return dayjs(date).startOf("month").toDate();
   }
 };
 
 const getEndDateForView = (date: Date, view: View): Date => {
   switch (view) {
     case "week":
-      return endOfWeek(date, { weekStartsOn: 1 });
+      return dayjs(date).endOf("week").toDate();
     case "day":
-      return endOfDay(date);
+      return dayjs(date).endOf("day").toDate();
     case "agenda":
     case "month":
     default:
-      return endOfMonth(date);
+      return dayjs(date).endOf("month").toDate();
   }
 };
 const customEventStyleGetter = () => {

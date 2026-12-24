@@ -1,9 +1,13 @@
 using System.Net;
-using System.Text.Json;
 using Serilog;
 
 namespace clinichm_api.Middleware
 {
+    /// <summary>
+    /// Traduce una excepción no controlada a una respuesta sin detalle interno (M-BE-12).
+    /// El mensaje de la excepción queda solo en el log, correlacionado por
+    /// <see cref="HttpContext.TraceIdentifier"/>, que viaja también en el cuerpo.
+    /// </summary>
     public class ExceptionMiddleware
     {
         private readonly RequestDelegate _next;
@@ -21,33 +25,48 @@ namespace clinichm_api.Middleware
             }
             catch (UnauthorizedAccessException unauthorizedEx)
             {
-                // HTTP401
-                Log.Error(unauthorizedEx, "[HTTP-401] Acceso no autorizado");
-                var response = new
-                {
-                    message = "Acceso no autorizado.",
-                    error = unauthorizedEx.Message
-                };
+                Log.Error(
+                    unauthorizedEx,
+                    "[HTTP-401] [traceId: {TraceId}] [path: {requestPath}] Acceso no autorizado",
+                    context.TraceIdentifier,
+                    context.Request.Path);
 
-                context.Response.ContentType = "application/json";
-                context.Response.StatusCode = (int)HttpStatusCode.Unauthorized;
-                await context.Response.WriteAsJsonAsync(response);
+                await WriteErrorAsync(
+                    context,
+                    HttpStatusCode.Unauthorized,
+                    "UNAUTHORIZED",
+                    "Acceso no autorizado.");
             }
-            catch (Exception ex) 
+            catch (Exception ex)
             {
-                //HTTP500
-                Log.Error(ex, "[HTTP-500] [path: {requestPath}] Ocurrió un error no manejado", context.Request.Path); 
+                Log.Error(
+                    ex,
+                    "[HTTP-500] [traceId: {TraceId}] [path: {requestPath}] Ocurrió un error no manejado",
+                    context.TraceIdentifier,
+                    context.Request.Path);
 
-                var response = new
-                {
-                    message = ex.Message,
-                    error = ex.InnerException?.InnerException?.Message ?? ex.InnerException?.Message ?? ex.Message
-                };
-
-                context.Response.ContentType = "application/json";
-                context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
-                await context.Response.WriteAsJsonAsync(response);
+                await WriteErrorAsync(
+                    context,
+                    HttpStatusCode.InternalServerError,
+                    "INTERNAL_ERROR",
+                    "Ocurrió un error interno.");
             }
+        }
+
+        private static async Task WriteErrorAsync(
+            HttpContext context,
+            HttpStatusCode status,
+            string code,
+            string message)
+        {
+            context.Response.ContentType = "application/json";
+            context.Response.StatusCode = (int)status;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                code,
+                message,
+                traceId = context.TraceIdentifier
+            });
         }
     }
 }

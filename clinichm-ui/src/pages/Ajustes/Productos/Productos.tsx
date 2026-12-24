@@ -1,3 +1,4 @@
+import { logError } from '../../../utils/logger';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import iconoGuardar from '../../../assets/icon-plus-line.svg';
@@ -30,7 +31,7 @@ const Productos: React.FC = () => {
         const data = await ListaProductos();
         setProductos(data.reverse());
       } catch (error) {
-        console.error('Error al cargar los productos:', error);
+        logError('Error al cargar los productos:', error);
       } finally {
         setIsLoading(false);
       }
@@ -50,7 +51,7 @@ const Productos: React.FC = () => {
         }, {} as { [key: number]: string });
         setCategorias(categoriasMap);
       } catch (error) {
-        console.error('Error al cargar las categorías:', error);
+        logError('Error al cargar las categorías:', error);
       }
     };
 
@@ -66,7 +67,7 @@ const Productos: React.FC = () => {
       setEditRowId(null);
       setFormData({});
     } catch (error) {
-      console.error('Error al actualizar el producto:', error);
+      logError('Error al actualizar el producto:', error);
     }
   };
 
