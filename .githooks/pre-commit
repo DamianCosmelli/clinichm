@@ -1,0 +1,12 @@
+#!/bin/sh
+# Rejects a commit that would add a hardcoded credential.
+# Enable with: git config core.hooksPath .githooks
+
+root=$(git rev-parse --show-toplevel)
+
+if command -v pwsh >/dev/null 2>&1; then
+    exec pwsh -NoProfile -File "$root/clinichm-api/Scripts/check-secrets.ps1"
+fi
+
+echo "pre-commit: pwsh not found, skipping the secret check" >&2
+exit 0

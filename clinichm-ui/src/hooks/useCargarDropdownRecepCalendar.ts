@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { useState, useEffect } from 'react';
 import { ListaSucursales } from '../services/sucursalesService';// Cambiar el nombre a ListaUsuarios
 
@@ -27,7 +28,7 @@ export const useCargarDropdownRecepCalendar = () => {
         const sucursales = await ListaSucursales();
         setOpcionesSucursales(sucursales);
       } catch (error) {
-        console.error('Error al cargar los datos:', error);
+        logError('Error al cargar los datos:', error);
       }
     };
     cargarDatos();

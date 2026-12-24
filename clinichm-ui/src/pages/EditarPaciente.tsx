@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import FormularioNuevoPaciente from '../components/Pacientes/FormularioNuevoPaciente';
+import EmptyState from '../components/common/EmptyState';
+import ErrorState from '../components/common/ErrorState';
+import LoadingState from '../components/common/LoadingState';
 import useCargarPaciente from '../hooks/useCargarPaciente';
 import iconoChevronRight from '../assets/icon-chevron-right-rounded.svg';
 import iconCheck from '../assets/icon-check.svg';
 
 const EditarPaciente: React.FC = () => {
-  const paciente = useCargarPaciente(); // Usar el hook unificado
+  const { paciente, loading, error, retry } = useCargarPaciente(); // Usar el hook unificado
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
 
   return (
@@ -40,13 +43,23 @@ const EditarPaciente: React.FC = () => {
         </div>
       </div>
 
-      {paciente ? (
+      {loading ? (
+        <LoadingState message="Cargando datos del paciente..." />
+      ) : error ? (
+        <ErrorState
+          message="No se pudieron cargar los datos del paciente."
+          onRetry={retry}
+        />
+      ) : paciente ? (
         <FormularioNuevoPaciente
           setMensajeExito={setMensajeExito} // Pasar el setter del mensaje de éxito
           paciente={paciente} // Pasar los datos del paciente al formulario
         />
       ) : (
-        <div>Cargando datos del paciente...</div>
+        <EmptyState
+          title="Paciente no encontrado"
+          description="No se encontró el paciente solicitado."
+        />
       )}
     </div>
   );

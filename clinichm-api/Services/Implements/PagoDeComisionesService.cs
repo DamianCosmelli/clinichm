@@ -76,6 +76,7 @@ namespace clinichm_api.Services.Implements
                     CierreDeCajaId = dto.CierreDeCajaId
                 };
                 await _repository.AddAsync(pagoDeComisiones);
+                await _repository.SaveAsync();
 
                 return new PagoDeComisionesResponseDTO
                 {
@@ -109,6 +110,7 @@ namespace clinichm_api.Services.Implements
                 pagoDeComisiones.Monto = dto.Monto;
                 pagoDeComisiones.CierreDeCajaId = dto.CierreDeCajaId;
                 await _repository.UpdateAsync(pagoDeComisiones);
+                await _repository.SaveAsync();
                 return new PagoDeComisionesResponseDTO
                 {
                     Id = pagoDeComisiones.Id,
@@ -136,6 +138,7 @@ namespace clinichm_api.Services.Implements
                 var pagoDeComisiones = await _repository.GetByIdAsync(id);
                 if (pagoDeComisiones == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)
@@ -148,12 +151,12 @@ namespace clinichm_api.Services.Implements
             }
         }
 
-        public Task<IEnumerable<PagoDeComisionesResponseDTO>> GetByIdCajaAsync(int id)
+        public async Task<IEnumerable<PagoDeComisionesResponseDTO>> GetByIdCajaAsync(int id)
         {
             try
             { 
-                return Task.FromResult((IEnumerable<PagoDeComisionesResponseDTO>)_repository.GetAllAsync()
-                    .Result.Where(p => p.CierreDeCajaId == id)
+                var pagos = await _repository.FindAsync(p => p.CierreDeCajaId == id);
+                return pagos
                     .Select(p => new PagoDeComisionesResponseDTO
                     {
                         Id = p.Id,
@@ -162,7 +165,7 @@ namespace clinichm_api.Services.Implements
                         MetodoDePago = p.MetodoDePago,
                         Monto = p.Monto,
                         CierreDeCajaId = p.CierreDeCajaId
-                    }).ToList());
+                    }).ToList();
             }
             catch (DbUpdateException dbEx)
             {

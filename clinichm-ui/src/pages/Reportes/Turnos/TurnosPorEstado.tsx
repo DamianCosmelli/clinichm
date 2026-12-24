@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React from 'react';
 //import { useNavigate } from 'react-router-dom'; // Importar useNavigate
-import useCargarDatosMedicos from '../../../hooks/useCargarDatosMedicos'; // Hook para cargar datos de sucursales
+import useTurnosPorEstado from '../../../hooks/useTurnosPorEstado';
 import Loading from "../../common/Loading" ; // Componente de carga
 import TableListados from '../../../components/common/TableListados'; // Componente de tabla
 //import { obtenerTurnosPorPacienteId } from '../../../services/turnosService';
@@ -11,294 +11,41 @@ import TableListados from '../../../components/common/TableListados'; // Compone
 import iconoAcciones from '../../../assets/iconoAcciones.svg'; // Icono de acciones
 import iconoCopiar from '../../../assets/iconoCopiar.svg'; // Importar el ícono de copiar
 import iconCheckDorado from '../../../assets/icon-check-dorado.svg'; // Importar el ícono de check dorado
-import { ListaTurnoFecha } from '../../../services/turnosFechaService';
-import { TurnoCalendar } from '../../../models/TurnoCalendar';
 //import BotonConIcono from '../../../components/common/BotonConIcono';
 //import iconoExportar from '../../../assets/icono-cierreCaja.svg'; 
 
 
 const TurnosPorEstado: React.FC = () => {
   //const navigate = useNavigate(); // Inicializar useNavigate
-  const { sucursales } = useCargarDatosMedicos(); // Obtener sucursales
-  const [sedeSeleccionada, setSedeSeleccionada] = useState('');
-  const [fechaSeleccionada, setFechaSeleccionada] = useState(new Date().toISOString().split('T')[0]); // Formato YYYY-MM-DD
-  const [rows, setRows] = useState<{ Paciente: string; Sede: string; Contacto: string; Medico: string }[]>([]);
-  const [turnos, setTurnos] = useState<TurnoCalendar[]>([]); // Guardar todos los turnos
-  const [tituloListado, setTituloListado] = useState('Listado'); // Estado para el título dinámico
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
-  const [mensajesCopiados, setMensajesCopiados] = useState<{ [key: string]: boolean }>({});
-  const [filtroActivo, setFiltroActivo] = useState<string>(''); // Estado para el filtro activo
-  const [loading, setLoading] = useState(true); // Nuevo estado para loading
-
-  useEffect(() => {
-    const cargarDatos = async () => {
-      try {
-        setLoading(true); // Mostrar loading al iniciar carga
-        const turnosData = await ListaTurnoFecha(new Date(fechaSeleccionada), 
-        new Date(new Date(fechaSeleccionada).setDate(new Date(fechaSeleccionada).getDate() + 1)));
-        setTurnos(turnosData); // Guardar todos los turnos
-        const datos = turnosData.map((turno) => ({
-          Paciente: turno.pacienteNombre,
-          Sede: turno.sucursalNombre,
-          Contacto: turno.pacienteCelular,
-          Medico: turno.medicoNombre, // Concatenar nombre y apellido del médico
-        }));
-        setRows(datos);
-      } catch (error) {
-        console.error('Error al cargar datos:', error);
-      } finally {
-        setLoading(false); // Ocultar loading al finalizar
-      }
-    };
-
-    cargarDatos();
-  }, [fechaSeleccionada]);
-
-  const filtrarTurnos = useCallback(() => {
-    const turnosFiltrados = turnos.filter((turno) => {
-      const coincideSede = sedeSeleccionada
-        ? turno.sucursalId === parseInt(sedeSeleccionada)
-        : true;
-      const coincideFecha = fechaSeleccionada
-        ? turno.fechaHora.split('T')[0] === fechaSeleccionada
-        : true;
-      return coincideSede && coincideFecha;
-    });
-
-    const datosFiltrados = turnosFiltrados.map(async (turno) => {
-      return {
-        Paciente: turno.pacienteNombre,
-        Sede: turno.sucursalNombre,
-        Contacto: turno.pacienteCelular,
-        Medico: turno.medicoNombre, // Concatenar nombre y apellido del médico
-      };
-    });
-
-    Promise.all(datosFiltrados).then(setRows);
-  }, [sedeSeleccionada, fechaSeleccionada, turnos]);
-
-  const filtrarPorAusentes = () => {
-    setTituloListado('Ausentes');
-    setFiltroActivo('Ausentes'); // Establecer filtro activo
-    const turnosFiltrados = turnos.filter((turno) => {
-      const coincideSede = sedeSeleccionada
-        ? turno.sucursalId === parseInt(sedeSeleccionada)
-        : true;
-      const coincideFecha = fechaSeleccionada
-        ? turno.fechaHora.split('T')[0] === fechaSeleccionada
-        : true;
-      return turno.asistio === false && coincideSede && coincideFecha;
-    });
-    const datosFiltrados = turnosFiltrados.map(async (turno) => {
-      return {
-        Paciente: turno.pacienteNombre,
-        Sede: turno.sucursalNombre,
-        Contacto: turno.pacienteCelular,
-        Medico: turno.medicoNombre, // Concatenar nombre y apellido del médico
-      };
-    });
-
-    Promise.all(datosFiltrados).then(setRows);
-  };
-
-  /*const filtrarPorDuplicados = () => {
-    setTituloListado('Duplicados');
-    setFiltroActivo('Duplicados'); // Establecer filtro activo
-    const turnosFiltrados = turnos.filter((turno) => {
-      const coincideSede = sedeSeleccionada
-        ? turno.sucursalId === parseInt(sedeSeleccionada)
-        : true;
-      const coincideFecha = fechaSeleccionada
-        ? turno.fechaHora.split('T')[0] === fechaSeleccionada
-        : true;
-      return turno.turnosDuplicados && turno.turnosDuplicados.length > 0 && coincideSede && coincideFecha;
-    });
-    const datosFiltrados = turnosFiltrados.map(async (turno) => {
-      const paciente = await obtenerPacientebyId(turno.pacienteId);
-      const sucursal = await obtenerSucursalPorId(turno.sucursalId);
-      return {
-        Paciente: `${paciente.nombre} ${paciente.apellido}`,
-        Sede: sucursal.nombre,
-        Contacto: paciente.celular,
-      };
-    });
-
-    Promise.all(datosFiltrados).then(setRows);
-  };
-
-  const filtrarPorCambioDeAgenda = () => {
-    setTituloListado('Cambio de agenda');
-    setFiltroActivo('Cambio de agenda'); // Establecer filtro activo
-    const turnosFiltrados = turnos.filter((turno) => {
-      const coincideSede = sedeSeleccionada
-        ? turno.sucursalId === parseInt(sedeSeleccionada)
-        : true;
-      const coincideFecha = fechaSeleccionada
-        ? turno.fechaHora.split('T')[0] === fechaSeleccionada
-        : true;
-      return turno.reprogramado === true && coincideSede && coincideFecha;
-    });
-    const datosFiltrados = turnosFiltrados.map(async (turno) => {
-      const paciente = await obtenerPacientebyId(turno.pacienteId);
-      const sucursal = await obtenerSucursalPorId(turno.sucursalId);
-      return {
-        Paciente: `${paciente.nombre} ${paciente.apellido}`,
-        Sede: sucursal.nombre,
-        Contacto: paciente.celular,
-      };
-    });
-
-    Promise.all(datosFiltrados).then(setRows);
-  };
-*/
-  const filtrarPorSinConfirmar = () => {
-    setTituloListado('Sin confirmar');
-    setFiltroActivo('Sin confirmar'); // Establecer filtro activo
-    const turnosFiltrados = turnos.filter((turno) => {
-      const coincideSede = sedeSeleccionada
-        ? turno.sucursalId === parseInt(sedeSeleccionada)
-        : true;
-      const coincideFecha = fechaSeleccionada
-        ? turno.fechaHora.split('T')[0] === fechaSeleccionada
-        : true;
-      return turno.confirmado === false && coincideSede && coincideFecha;
-    });
-    const datosFiltrados = turnosFiltrados.map(async (turno) => {
-      return {
-        Paciente: turno.pacienteNombre,
-        Sede: turno.sucursalNombre,
-        Contacto: turno.pacienteCelular,
-        Medico: turno.medicoNombre, // Concatenar nombre y apellido del médico
-      };
-    });
-
-    Promise.all(datosFiltrados).then(setRows);
-  };
-
-  const filtrarPorConfirmados = () => {
-    setTituloListado('Confirmados');
-    setFiltroActivo('Confirmados'); // Establecer filtro activo
-    const turnosFiltrados = turnos.filter((turno) => {
-      const coincideSede = sedeSeleccionada
-        ? turno.sucursalId === parseInt(sedeSeleccionada)
-        : true;
-      const coincideFecha = fechaSeleccionada
-        ? turno.fechaHora.split('T')[0] === fechaSeleccionada
-        : true;
-      return turno.confirmado === true && coincideSede && coincideFecha;
-    });
-    const datosFiltrados = turnosFiltrados.map(async (turno) => {
-      return {
-        Paciente: turno.pacienteNombre,
-        Sede: turno.sucursalNombre,
-        Contacto: turno.pacienteCelular,
-        Medico: turno.medicoNombre, // Concatenar nombre y apellido del médico
-      };
-    });
-
-    Promise.all(datosFiltrados).then(setRows);
-  };
-
-  const filtrarPorCancelados = () => {
-    setTituloListado('Cancelados');
-    setFiltroActivo('Cancelados'); // Establecer filtro activo
-    const turnosFiltrados = turnos.filter((turno) => {
-      const coincideSede = sedeSeleccionada
-        ? turno.sucursalId === parseInt(sedeSeleccionada)
-        : true;
-      const coincideFecha = fechaSeleccionada
-        ? turno.fechaHora.split('T')[0] === fechaSeleccionada
-        : true;
-      return turno.cancelado === true && coincideSede && coincideFecha;
-    });
-    const datosFiltrados = turnosFiltrados.map(async (turno) => {
-      return {
-        Paciente: turno.pacienteNombre,
-        Sede: turno.sucursalNombre,
-        Contacto: turno.pacienteCelular,
-        Medico: turno.medicoNombre, // Concatenar nombre y apellido del médico
-      };
-    });
-
-    Promise.all(datosFiltrados).then(setRows);
-  };
-
-  const filtrarPorNoEncontrados = () => {
-    setTituloListado('No encontrados');
-    setFiltroActivo('No encontrados'); // Establecer filtro activo
-    const turnosFiltrados = turnos.filter((turno) => {
-      const coincideSede = sedeSeleccionada
-        ? turno.sucursalId === parseInt(sedeSeleccionada)
-        : true;
-      const coincideFecha = fechaSeleccionada
-        ? turno.fechaHora.split('T')[0] === fechaSeleccionada
-        : true;
-      return turno.noEncontrado === true && coincideSede && coincideFecha;
-    });
-    const datosFiltrados = turnosFiltrados.map(async (turno) => {
-      return {
-        Paciente: turno.pacienteNombre,
-        Sede: turno.sucursalNombre,
-        Contacto: turno.pacienteCelular,
-        Medico: turno.medicoNombre, // Concatenar nombre y apellido del médico
-      };
-    });
-
-    Promise.all(datosFiltrados).then(setRows);
-  };
-
-  const filtrarPorReprogramados = () => {
-    setTituloListado('Reprogramados');
-    setFiltroActivo('Reprogramados'); // Establecer filtro activo
-    const turnosFiltrados = turnos.filter((turno) => {
-      const coincideSede = sedeSeleccionada
-        ? turno.sucursalId === parseInt(sedeSeleccionada)
-        : true;
-      const coincideFecha = fechaSeleccionada
-        ? turno.fechaHora.split('T')[0] === fechaSeleccionada
-        : true;
-      return turno.reprogramado === true && coincideSede && coincideFecha;
-    });
-    const datosFiltrados = turnosFiltrados.map(async (turno) => {
-      return {
-        Paciente: turno.pacienteNombre,
-        Sede: turno.sucursalNombre,
-        Contacto: turno.pacienteCelular,
-        Medico: turno.medicoNombre, // Concatenar nombre y apellido del médico
-      };
-    });
-
-    Promise.all(datosFiltrados).then(setRows);
-  };
-
-  useEffect(() => {
-    filtrarTurnos();
-  }, [filtrarTurnos]);
+  const {
+    sucursales,
+    sedeSeleccionada,
+    setSedeSeleccionada,
+    fechaSeleccionada,
+    setFechaSeleccionada,
+    tituloListado,
+    currentPage,
+    itemsPerPage,
+    totalPages,
+    turnosPaginados: turnosFiltrados,
+    mensajesCopiados,
+    filtroActivo,
+    loading,
+    filtrarPorAusentes,
+    filtrarPorSinConfirmar,
+    filtrarPorConfirmados,
+    filtrarPorCancelados,
+    filtrarPorNoEncontrados,
+    filtrarPorReprogramados,
+    handlePageChange,
+    handleItemsPerPageChange,
+    copiarAlPortapapeles,
+  } = useTurnosPorEstado();
 
   // Mostrar pantalla de carga si no hay sucursales o si está cargando
   if (!sucursales.length || loading) {
     return <Loading />;
   }
-
-  const turnosFiltrados = rows
-    .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-
-  const totalPages = Math.ceil(rows.length / itemsPerPage);
-
-  const handlePageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const page = Math.max(1, Math.min(totalPages, parseInt(e.target.value, 10) || 1));
-    setCurrentPage(page);
-  };
-
-  const copiarAlPortapapeles = (texto: string, contacto: string) => {
-    navigator.clipboard.writeText(texto).then(() => {
-      setMensajesCopiados((prev) => ({ ...prev, [contacto]: true }));
-      setTimeout(() => {
-        setMensajesCopiados((prev) => ({ ...prev, [contacto]: false }));
-      }, 2000);
-    });
-  };
 
   return (
     <div className="w-full h-[calc(100vh-180px)] relative overflow-hidden overflow-y-auto font-poppins">
@@ -326,7 +73,7 @@ const TurnosPorEstado: React.FC = () => {
         <div className="mt-4">
           {/* {activeTab === 'TurnosPorEstado' && ( */}
             <div>
-             
+              
               {/*<div className="flex justify-end">
          <BotonConIcono
             label="Exportar"
@@ -472,10 +219,7 @@ const TurnosPorEstado: React.FC = () => {
                         <select
                           className="dropdown-select font-poppins"
                           value={itemsPerPage}
-                          onChange={(e) => {
-                            setCurrentPage(1);
-                            setItemsPerPage(parseInt(e.target.value, 10));
-                          }}
+                          onChange={handleItemsPerPageChange}
                         >
                           <option value={10}>mostrar 10</option>
                           <option value={20}>mostrar 20</option>
@@ -562,5 +306,4 @@ const TurnosPorEstado: React.FC = () => {
 };
 
 export default TurnosPorEstado;
-
 

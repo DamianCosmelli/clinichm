@@ -2,12 +2,15 @@ using clinichm_api.DTOs;
 using clinichm_api.Models;
 using clinichm_api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using clinichm_api.Utils;
 using System.Threading.Tasks;
 
 namespace clinichm_api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize(Policy = AuthPolicies.CatalogManage)]
     public class CategoriaProdController : ControllerBase
     {
         private readonly ICategoriaProdService _service;

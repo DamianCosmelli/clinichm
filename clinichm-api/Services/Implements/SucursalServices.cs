@@ -78,6 +78,7 @@ namespace clinichm_api.Services
                     
                 };
                 await _repository.AddAsync(sucursal);
+                await _repository.SaveAsync();
 
                 return new SucursalResponseDTO 
                 {
@@ -111,6 +112,7 @@ namespace clinichm_api.Services
                 sucursal.CodigoPostal=sucursalDto.CodigoPostal;
         
                 await _repository.UpdateAsync(sucursal);
+                await _repository.SaveAsync();
                 return new SucursalResponseDTO 
                 {
                     Id=sucursal.Id,
@@ -138,6 +140,7 @@ namespace clinichm_api.Services
                 var sucursal = await _repository.GetByIdAsync(id);
                 if (sucursal == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)

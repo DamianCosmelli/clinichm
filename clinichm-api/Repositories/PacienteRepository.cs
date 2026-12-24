@@ -1,6 +1,7 @@
 using clinichm_api.Models;
 using clinichm_api.Data;
 using clinichm_api.DTOs;
+using clinichm_api.Utils;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,10 +12,12 @@ namespace clinichm_api.Repositories
     public class PacienteRepository : Repository<Pacientes>, IPacienteRepository
     {
         private readonly AppDbContext _context;
+        private readonly TimeProvider _timeProvider;
 
-        public PacienteRepository(AppDbContext context) : base(context)
+        public PacienteRepository(AppDbContext context, TimeProvider? timeProvider = null) : base(context)
         {
             _context = context;
+            _timeProvider = timeProvider ?? TimeProvider.System;
         }
 
         public async Task<IEnumerable<PacientesPorMedicoDTO>> GetPacientesPorMedicoAsync()
@@ -108,7 +111,7 @@ namespace clinichm_api.Repositories
 
         public async Task<IEnumerable<PacienteUltVisitaRespDTO>> GetPacientesSinVisitaEnUltimosMesesAsync(int meses = 1)
         {
-            var fechaLimite = DateTime.Now.AddMonths(-meses);
+            var fechaLimite = ArgentinaTime.Now(_timeProvider).AddMonths(-meses);
             var pacientesConVisitas = await _context.RecepcionPacientes
                 .Where(rp => rp.HoraIngreso >= fechaLimite)
                 .Select(rp => rp.PacienteId)
@@ -137,6 +140,31 @@ namespace clinichm_api.Repositories
                 .ToListAsync();
 
             return pacientesSinVisitas;
+        }
+
+        public async Task<List<(string? Medio, int Cantidad)>> ContarPorMedioPublicidadAsync()
+        {
+            var filas = await _context.Pacientes
+                .AsNoTracking()
+                .GroupBy(p => p.MedioPublicidad)
+                .Select(g => new { Medio = g.Key, Cantidad = g.Count() })
+                .ToListAsync();
+
+            return filas
+                .Select(f => ((string?)f.Medio, f.Cantidad))
+                .OrderByDescending(f => f.Item2)
+                .ThenBy(f => f.Item1)
+                .ToList();
+        }
+
+        public async Task<List<DateOnly?>> ObtenerFechasNacimientoAsync()
+        {
+            // Solo esta columna: el rango de edad se calcula fuera de la consulta porque cada motor
+            // hace la aritmética de fechas a su manera y el proveedor de pruebas no es el de producción.
+            return await _context.Pacientes
+                .AsNoTracking()
+                .Select(p => p.FechaNac)
+                .ToListAsync();
         }
     }
 }

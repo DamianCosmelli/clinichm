@@ -1,100 +1,120 @@
 import { ENDPOINTS } from '../api/endpoints';
 import { MovimientoCaja } from '../models/MovimientoCaja';
-import { apiService } from '../api/apiService';
+import { request } from '../api/apiService';
 import { Pago } from '../models/Pagos';
 
-export const crearMovimientoCaja = async (movimientoData: MovimientoCaja) => {
-  try {
-    const response = await apiService(ENDPOINTS.MOVIMIENTOS_CAJA, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(movimientoData),
-    });
+export const crearMovimientoCaja = (movimientoData: MovimientoCaja): Promise<MovimientoCaja> =>
+  request<MovimientoCaja>(ENDPOINTS.MOVIMIENTOS_CAJA, {
+    method: 'POST',
+    body: movimientoData,
+  });
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      console.error('Error del servidor:', errorData);
-      throw new Error('Error al crear un nuevo movimiento de caja');
-    }
+export interface PagedResult<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
 
-    const data = await response.json();
+export interface MovimientosCajaQuery {
+  page?: number;
+  pageSize?: number;
+  tipoMovimiento?: string;
+  medioPago?: number;
+  sucursal?: number;
+  mes?: number;
+  idCierreCaja?: number;
+}
 
-    return data; // Retorna el movimiento de caja guardado
-  } catch (error) {
-    console.error('Error al crear movimiento de caja:', error);
-    throw error;
+export type ResumenCajaQuery = Pick<
+  MovimientosCajaQuery,
+  'tipoMovimiento' | 'medioPago' | 'sucursal' | 'mes'
+>;
+
+export interface ResumenCaja {
+  totalesPorMedio: Array<{ idMedioPago: number; total: number }>;
+  ingresosTotales: number;
+  serieMontos: number[];
+}
+
+/**
+ * Una página de movimientos. El panel de caja filtraba en el navegador y por eso necesitaba la
+ * tabla completa; ahora los filtros viajan con la página y el total viene del servidor.
+ */
+export const fetchMovimientosCaja = async (
+  query: MovimientosCajaQuery = {},
+): Promise<PagedResult<MovimientoCaja>> => {
+  const data = await request<PagedResult<MovimientoCaja>>(ENDPOINTS.MOVIMIENTOS_CAJA, {
+    query: {
+      page: query.page,
+      pageSize: query.pageSize,
+      tipoMovimiento: query.tipoMovimiento,
+      medioPago: query.medioPago,
+      sucursal: query.sucursal,
+      mes: query.mes,
+      idCierreCaja: query.idCierreCaja,
+    },
+  });
+
+  if (!data || !Array.isArray(data.items)) {
+    throw new Error('El formato de los datos recibidos no es válido.');
   }
-};
 
-export const fetchMovimientosCaja = async () => {
-  try {
-    const response = await apiService(ENDPOINTS.MOVIMIENTOS_CAJA, {
-      headers: {
-        Accept: 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error('Error al obtener los movimientos de caja');
-    }
-
-    const data = await response.json();
-
-    return data.map((movimiento: MovimientoCaja) => ({
+  return {
+    ...data,
+    items: data.items.map((movimiento) => ({
       ...movimiento,
       idMedioPago: movimiento.idMedioPago, // Asegurar que se incluya idMedioPago
-    }));
-  } catch (error) {
-    console.error('Error al obtener los movimientos de caja:', error);
-    throw error;
-  }
+    })),
+  };
 };
-export const crearPago = async (pagoData: Pago) => {
-  try {
-    const response = await apiService(`${ENDPOINTS.MOVIMIENTO_CAJA}/procesar-pago`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(pagoData),
-    });
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      console.error('Error del servidor:', errorData);
-      throw new Error('Error al crear un nuevo pago');
-    }
+/**
+ * Totales del panel de caja para el filtro vigente. Reemplaza la suma que hacía la pantalla
+ * sobre todos los movimientos descargados.
+ */
+export const fetchResumenCaja = async (query: ResumenCajaQuery = {}): Promise<ResumenCaja> => {
+  const data = await request<ResumenCaja>(`${ENDPOINTS.MOVIMIENTOS_CAJA}/resumen`, {
+    query: {
+      tipoMovimiento: query.tipoMovimiento,
+      medioPago: query.medioPago,
+      sucursal: query.sucursal,
+      mes: query.mes,
+    },
+  });
 
-    const data = await response.json();
-
-    return data; // Retorna el movimiento de caja guardado
-  } catch (error) {
-    console.error('Error al crear pago:', error);
-    throw error;
+  if (!data || !Array.isArray(data.totalesPorMedio) || !Array.isArray(data.serieMontos)) {
+    throw new Error('El formato del resumen recibido no es válido.');
   }
+
+  return data;
 };
-export const generarInformeMovimientosyCom = async (sucursal: number): Promise<Blob> => {
-  try {
-    const query = new URLSearchParams({
-      sucursal: sucursal.toString()});
 
-    const response = await apiService(`${ENDPOINTS.MOVIMIENTO_CAJA}/hoy?${query}`, {
-      method: 'GET',
-      headers: {
-        Accept: '*/*',
-      },
-    });
+/**
+ * Movimientos de un cierre. Está acotado por clave: el cierre necesita todos sus movimientos para
+ * calcular sus totales, no una página.
+ */
+export const fetchMovimientosDeCierre = async (idCierreCaja: number): Promise<MovimientoCaja[]> => {
+  const data = await request<MovimientoCaja[]>(
+    `${ENDPOINTS.MOVIMIENTOS_CAJA}/cierre/${idCierreCaja}`,
+  );
 
-    if (!response.ok) {
-      console.error(`Error HTTP: ${response.status} ${response.statusText}`);
-      throw new Error('Error al generar el informe de movimientos y comisiones');
-    }
-
-    return await response.blob(); // Retornar el archivo como Blob
-  } catch (error) {
-    console.error('Error al generar el informe de movimientos y comisiones:', error);
-    throw error;
+  if (!Array.isArray(data)) {
+    throw new Error('El formato de los datos recibidos no es válido.');
   }
+
+  return data;
 };
+
+export const crearPago = (pagoData: Pago): Promise<{ resultado?: string }> =>
+  request<{ resultado?: string }>(`${ENDPOINTS.MOVIMIENTO_CAJA}/procesar-pago`, {
+    method: 'POST',
+    body: pagoData,
+  });
+
+export const generarInformeMovimientosyCom = (sucursal: number): Promise<Blob> =>
+  request<Blob>(`${ENDPOINTS.MOVIMIENTO_CAJA}/hoy`, {
+    query: { sucursal },
+    parse: 'blob',
+    headers: { Accept: '*/*' },
+  });

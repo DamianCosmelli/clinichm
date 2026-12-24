@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { useState } from 'react';
 import { RecepcionPacientes } from '../models/RecepcionPacientes';
 import { actualizarRecepcionPaciente, obtenerRecepcionbyId } from '../services/recepcionPacientesService';
@@ -20,17 +21,17 @@ export const useCambiarEstado = () => {
           recepcionData = {...recepcionInfo, estadoRecepcion: "Finalizado" } as RecepcionPacientes;
           break;
         default:
-          console.error('Estado no válido:', nuevoEstado);
+          logError('Estado no válido:', nuevoEstado);
       }
       if (!recepcionData) {
-        console.error('Estado no válido:', nuevoEstado);
+        logError('Estado no válido:', nuevoEstado);
         return false;
       }
       await actualizarRecepcionPaciente(id, recepcionData);
       setCambio(true);
       return true;
     } catch (error) {
-        console.error('Error al eliminar entidad:', error);
+        logError('Error al eliminar entidad:', error);
         setCambio(false);
       return false;
     }

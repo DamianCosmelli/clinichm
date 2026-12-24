@@ -1,6 +1,7 @@
 using clinichm_api.Data;
 using clinichm_api.DTOs;
 using clinichm_api.Models;
+using clinichm_api.Utils;
 using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using System.Threading.Tasks;
@@ -23,6 +24,7 @@ namespace clinichm_api.Repositories
     public class CierreCajaRepository : Repository<CierreCaja>, ICierreCajaRepository
     {
         private readonly AppDbContext _context;
+        private readonly TimeProvider _timeProvider;
 
         private static readonly Dictionary<MedioPagoEnum, string> MedioPagoMap = new Dictionary<MedioPagoEnum, string>
         {
@@ -34,11 +36,10 @@ namespace clinichm_api.Repositories
             { MedioPagoEnum.SinCargo, "Sin Cargo" }
         };
 
-        private static List<PagoDeComisiones> PagosComisionesList = new List<PagoDeComisiones>();
-
-        public CierreCajaRepository(AppDbContext context) : base(context)
+        public CierreCajaRepository(AppDbContext context, TimeProvider? timeProvider = null) : base(context)
         {
             _context = context;
+            _timeProvider = timeProvider ?? TimeProvider.System;
         }
 
         public async Task<CierreCajaResponseDTO> ProcesarCierreDiarioAsync(CierreCajaRequestDTO request)
@@ -153,7 +154,9 @@ namespace clinichm_api.Repositories
 
             /**** Calcular comisiones por tratamientos realizados [INICIO] ****/
 
-            PagosComisionesList.Clear(); // Limpiar lista de pagos de comisiones en memoria
+            // Lista local: el campo estático anterior se vaciaba en cada cierre, así que dos cierres
+            // simultáneos se pisaban las comisiones entre sí.
+            var pagosComisiones = new List<PagoDeComisiones>();
 
             foreach (var movimiento in tratamientoCobro)
             {
@@ -168,66 +171,70 @@ namespace clinichm_api.Repositories
                         var pagoComision = new PagoDeComisiones
                         {
                             MedicoId = movimiento.MedicoId,
-                            FechaDePago = DateTime.Now,
+                            FechaDePago = ArgentinaTime.Now(_timeProvider),
                             MetodoDePago = MedioPagoMap[MedioPagoEnum.EfectivoPeso],
                             Monto = comision,
                             CierreDeCajaId = cierreCaja.Id
                         };
-                        PagosComisionesList.Add(pagoComision);
+                        pagosComisiones.Add(pagoComision);
                     }
                 }
             }
 
             cierreCaja.TotalEfectivo -= cierreCaja.TotalRetiro;  // Descuenta los retiros  
-            cierreCaja.TotalEfectivo -= cierreCaja.TotalVuelto; // Descuenta los Vueltos        
+            cierreCaja.TotalEfectivo -= cierreCaja.TotalVuelto; // Descuenta los Vueltos
+
+            // El cierre, las comisiones y el marcado de movimientos, cobros y vouchers son un solo
+            // trabajo: o se confirma todo o no queda nada a medias.
+            await using var transaction = await BeginTransactionAsync();
+
             _context.CierreCaja.Add(cierreCaja);
             await _context.SaveChangesAsync();
 
             var idCierreCaja = cierreCaja.Id; //Captura el IDCierreCaja
 
             //Almacena pago de comisiones por medico
-            PagosComisionesList.GroupBy(p => p.MedicoId).ToList().ForEach(p =>
+            foreach (var grupo in pagosComisiones.GroupBy(p => p.MedicoId))
             {
-                var totalComisiones = p.Sum(c => c.Monto);
                 var pagoComision = new PagoDeComisiones
                 {
-                    MedicoId = p.Key,
-                    FechaDePago = DateTime.Now,
+                    MedicoId = grupo.Key,
+                    FechaDePago = ArgentinaTime.Now(_timeProvider),
                     MetodoDePago = MedioPagoMap[MedioPagoEnum.EfectivoPeso],
-                    Monto = totalComisiones,
+                    Monto = grupo.Sum(c => c.Monto),
                     CierreDeCajaId = idCierreCaja
                 };
                 _context.PagoDeComisiones.Add(pagoComision);
-            });
+            }
 
             // Se agrega campo idCierreCaja en MovimientosCaja
             foreach (var movimiento in movimientosCaja)
             {
                 movimiento.IdCierreCaja = idCierreCaja;
-                _context.MovimientosCaja.Update(movimiento);
-                await _context.SaveChangesAsync();
             }
 
             // Se agrega campo idCierreCaja en CobroTratamiento
             foreach (var tratCobro in tratamientoCobro)
             {
                 tratCobro.IdCierreCaja = idCierreCaja;
-                _context.CobroTratamientos.Update(tratCobro);
-                await _context.SaveChangesAsync();
             }
             // Se agrega campo idCierreCaja en CobroProducto
             foreach (var prodCobro in productosCobro)
             {
                 prodCobro.IdCierreCaja = idCierreCaja;
-                _context.CobroProductos.Update(prodCobro);
-                await _context.SaveChangesAsync();
             }
             // Se agrega campo idCierreCaja en Vouchers
             foreach (var voucher in vouchers)
             {
                 voucher.IdCierreCaja = idCierreCaja;
-                _context.Vouchers.Update(voucher);
-                await _context.SaveChangesAsync();
+            }
+
+            // Un solo viaje: las entidades ya vienen rastreadas por el contexto.
+            await _context.SaveChangesAsync();
+
+            if (transaction != null)
+            {
+                await transaction.CommitAsync();
             }
 
             return new CierreCajaResponseDTO

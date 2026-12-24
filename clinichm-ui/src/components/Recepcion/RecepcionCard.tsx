@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import SelectEstadosRecepcion from "../common/SelectEstadosRecepcion";
 import iconoTelefono from "../../assets/iconoTelefono.svg";
 import iconoMail from "../../assets/iconoMail.svg";
@@ -82,7 +83,7 @@ const RecepcionCard: React.FC<RecepcionCardProps> = ({ recepcion, onClose }) => 
         onClose();
         navigate(0); // Recargar la página
       } else {
-        console.error("No se pudo cambiar el estado");
+        logError("No se pudo cambiar el estado");
       }
     };
 

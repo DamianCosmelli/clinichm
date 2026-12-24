@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import { Calendar, dayjsLocalizer, View } from "react-big-calendar";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import { useContext, useEffect, useState } from "react";
@@ -6,14 +7,6 @@ import dayjs from "dayjs";
 import EventoRecepcion from "./EventoRecepcion";
 import Dropdown from "../common/Dropdown";
 import { useCargarDropdownRecepCalendar } from "../../hooks/useCargarDropdownRecepCalendar";
-import {
-  startOfWeek,
-  //endOfWeek,
-  startOfMonth,
-  //endOfMonth,
-  startOfDay,
-  //endOfDay,
-} from "date-fns";
 import { ListaRecepcionFecha } from "../../services/recepcionPacientesService";
 import IconoBuscar from "../../assets/search-rounded.svg";
 //import iconCheckSelected from "../../assets/icon-check.svg";
@@ -80,7 +73,7 @@ const navigate = useNavigate();
       );
       setAllEvents(events);
     }catch (error) {
-      console.error("Error cargando eventos", error);
+      logError("Error cargando eventos", error);
     } finally {
       setLoading(false); 
     }
@@ -133,7 +126,7 @@ const navigate = useNavigate();
       const data = await medicosDisponiblesAgenda(fecha, hora, sede);
       return Array.isArray(data) ? data.map((item) => item.medicoId) : [];
     } catch (error) {
-      console.error("Error al cargar los médicos disponibles:", error);
+      logError("Error al cargar los médicos disponibles:", error);
       return [];
     }
   };
@@ -487,13 +480,13 @@ if (filters.sucursal === "Todas las Sedes") {
 const getStartDateForView = (date: Date, view: View): Date => {
   switch (view) {
     case "week":
-      return startOfWeek(date, { weekStartsOn: 1 });
+      return dayjs(date).startOf("week").toDate();
     case "day":
-      return startOfDay(date);
+      return dayjs(date).startOf("day").toDate();
     case "agenda":
     case "month":
     default:
-      return startOfMonth(date);
+      return dayjs(date).startOf("month").toDate();
   }
 };
 

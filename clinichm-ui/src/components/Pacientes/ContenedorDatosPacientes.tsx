@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import React, { useEffect, useState } from 'react';
 import TableListados from '../common/TableListados';
 import { Paciente } from '../../models/Paciente';
@@ -25,7 +26,7 @@ const ContenedorDatosPacientes: React.FC<ContenedorDatosPacientesProps> = ({ pac
     if (paciente?.dni) {
       navigate('/editarPaciente', { state: { dni: paciente.dni } });
     } else {
-      console.error('El paciente no tiene un DNI válido.');
+      logError('El paciente no tiene un DNI válido.');
     }
   };
 
@@ -39,7 +40,7 @@ const ContenedorDatosPacientes: React.FC<ContenedorDatosPacientesProps> = ({ pac
         const recepcionesObtenidas = await obtenerRecepcionPorPacienteId(paciente.id!);
         setRecepciones(recepcionesObtenidas);
       } catch (error) {
-        console.error('Error al cargar las recepciones del paciente:', error);
+        logError('Error al cargar las recepciones del paciente:', error);
       }
     };
 

@@ -8,7 +8,8 @@ import iconoCerrar from "../../assets/iconoCerrar.svg";
 import React from "react";
 import InfoPass from "./infoPass";
 import ErrorPass from "./errorPass";
-import { cambiarPassUsuario } from "../../services/usuariosService";
+import { changePassword } from "../../services/authService";
+import { logError } from "../../utils/logger";
 import PasswordResetNotification from "./PasswordResetNotification";
 import { useNavigate } from "react-router-dom"; // Importar useNavigate
 import PasswordResetNotificationError from "./PasswordResetNotificationError";
@@ -44,23 +45,23 @@ const PasswordResetForm: React.FC<PasswordResetProps> = ({ onClose }) => {
   };
 
   const handlerChangePass = async () => {
-    const change = await cambiarPassUsuario(username, passwordActual, password);
-    if (change) {
+    try {
+      await changePassword(passwordActual, password);
       setExitoCambio(true);
-      //onClose(); // Cerrar el modal al cambiar la contraseña
-    } else {
-      //alert('Error al cambiar la contraseña. Por favor, inténtelo de nuevo.');
-      //onClose(); // Cerrar el modal en caso de error
+    } catch (error) {
+      logError('Error al cambiar la contraseña:', error);
       setErrorCambio(true);
     }
   };
 
   // Validar contraseñas en cada cambio relevante
   React.useEffect(() => {
+    // La regla de fortaleza vive en el servidor; aquí solo se valida el mínimo
+    // de longitud y la coincidencia para no enviar una petición inútil.
     if (
-      passwordActual.length < 6 ||
-      password.length < 6 ||
-      repeatPassword.length < 6 ||
+      passwordActual.length === 0 ||
+      password.length < 12 ||
+      repeatPassword.length < 12 ||
       passwordActual === password ||
       password !== repeatPassword
     ) {
@@ -105,17 +106,15 @@ const PasswordResetForm: React.FC<PasswordResetProps> = ({ onClose }) => {
                 value={passwordActual}
                 //onChange={(e) => setPasswordActual(e.target.value)}
                 className={`${
-                  passwordActual.length > 0 && passwordActual.length < 6
+                  passwordActual.length > 0 && passwordActual.length < 12
                     ? "input-style-red"
                     : "input-style"
                 }`}
                 placeholder="Ingresar contraseña actual"
                 style={{ paddingRight: "2rem" }}
-                maxLength={12} // Limitar a 12 caracteres
                 onInput={(e) => {
-                  const input = e.target as HTMLInputElement;
-                  input.value = input.value.replace(/[^a-zA-Z0-9!@#$%]/g, ""); // Permite letras, números y caracteres especiales comunes
-                  setPasswordActual(input.value);
+                  // Sin filtro de caracteres: la regla vive en el servidor.
+                  setPasswordActual((e.target as HTMLInputElement).value);
                 }}
               />
               <span
@@ -149,17 +148,15 @@ const PasswordResetForm: React.FC<PasswordResetProps> = ({ onClose }) => {
                 value={password}
                 //onChange={(e) => setPassword(e.target.value)}
                 className={`${
-                  password.length > 0 && password.length < 6
+                  password.length > 0 && password.length < 12
                     ? "input-style-red"
                     : "input-style"
                 }`}
                 placeholder="Ingresar contraseña nueva"
                 style={{ paddingRight: "2rem" }}
-                maxLength={12} // Limitar a 12 caracteres
                 onInput={(e) => {
-                  const input = e.target as HTMLInputElement;
-                  input.value = input.value.replace(/[^a-zA-Z0-9!@#$%]/g, ""); // Permite letras, números y caracteres especiales comunes
-                  setPassword(input.value);
+                  // Sin filtro de caracteres: la regla vive en el servidor.
+                  setPassword((e.target as HTMLInputElement).value);
                 }}
               />
               <span
@@ -197,17 +194,15 @@ const PasswordResetForm: React.FC<PasswordResetProps> = ({ onClose }) => {
                 value={repeatPassword}
                 //onChange={(e) => setRepeatPassword(e.target.value)}
                 className={`${
-                  repeatPassword.length > 0 && repeatPassword.length < 6
+                  repeatPassword.length > 0 && repeatPassword.length < 12
                     ? "input-style-red"
                     : "input-style"
                 }`}
                 placeholder="Repetir contraseña nueva"
                 style={{ paddingRight: "2rem" }}
-                maxLength={12} // Limitar a 12 caracteres
                 onInput={(e) => {
-                  const input = e.target as HTMLInputElement;
-                  input.value = input.value.replace(/[^a-zA-Z0-9!@#$%]/g, ""); // Permite letras, números y caracteres especiales comunes
-                  setRepeatPassword(input.value);
+                  // Sin filtro de caracteres: la regla vive en el servidor.
+                  setRepeatPassword((e.target as HTMLInputElement).value);
                 }}
               />
               <span

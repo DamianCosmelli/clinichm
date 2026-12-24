@@ -7,12 +7,14 @@ using Serilog;
 
 namespace clinichm_api.Utils
 {
-    public class NotFoundResultFilter : IActionFilter
+    public class NotFoundResultFilter : IAsyncActionFilter
     {
-        public void OnActionExecuted(ActionExecutedContext context)
+        public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
         {
+            var executedContext = await next();
+
             // Loguear información de la request
-            var request = context.HttpContext.Request;
+            var request = executedContext.HttpContext.Request;
             var requestInfo = new StringBuilder();
 
             requestInfo.AppendLine($"Método: {request.Method}");
@@ -30,17 +32,17 @@ namespace clinichm_api.Utils
                 request.Body.Seek(0, SeekOrigin.Begin);
                 using (var reader = new StreamReader(request.Body, Encoding.UTF8, true, 1024, true))
                 {
-                    string body = reader.ReadToEndAsync().Result;
+                    string body = await reader.ReadToEndAsync();
                     requestInfo.AppendLine($"Body: {body}");
                 }
                 request.Body.Seek(0, SeekOrigin.Begin);
             }
 
             // Verificamos si es un NotFound y todavía no se ha enviado la respuesta
-            if (context.Result is NotFoundResult || context.Result is NotFoundObjectResult)
+            if (executedContext.Result is NotFoundResult || executedContext.Result is NotFoundObjectResult)
             {
                 Log.Error("Recurso no encontrado(NotFound) - Información de la request:\n{RequestInfo}", requestInfo.ToString());
-                context.Result = new ObjectResult(new 
+                executedContext.Result = new ObjectResult(new 
                 { 
                     message = "Recurso no encontrado",
                     details = requestInfo.ToString().Split("\n")[1].Replace("'\'","")
@@ -50,10 +52,6 @@ namespace clinichm_api.Utils
                     StatusCode = 404
                 };
             }
-        }
-
-        public void OnActionExecuting(ActionExecutingContext context)
-        {
         }
     }
 }

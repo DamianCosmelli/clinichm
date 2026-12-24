@@ -8,18 +8,20 @@ export interface User {
   sucursal: string;
   usuarioId: string;
   usuarioData: Usuario;
+  /** Políticas que el servidor reconoce para el rol de la sesión. */
+  permissions: string[];
 }
 
 export interface AuthContextProps {
   user: User | null;
-  login: (token: string) => void;
-  logout: () => void;
+  login: (userName: string, password: string) => Promise<boolean>;
+  logout: () => Promise<void>;
   isAuthorized: (allowedRoles: RoleValues[]) => boolean;
 }
 
 export const AuthContext = createContext<AuthContextProps>({
   user: null,
-  login: () => {},
-  logout: () => {},
+  login: async () => false,
+  logout: async () => {},
   isAuthorized: () => false
 });

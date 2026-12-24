@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import React, { useEffect, useState } from 'react';
 import BotonConIcono from '../common/BotonConIcono';
 import ContenedorDatosPersonales from './ContenedorDatosPersonales'; // Importar el componente
@@ -89,7 +90,7 @@ const ContenedorDatosCobro: React.FC<ContenedorDatosCobroProps> = ({ paciente, s
 
   const crearPagoMovimientoCaja = async (): Promise<Pago | null> => {
     if (!idPaciente || !sucursalSeleccionada || !medioDePagoSeleccionado || total === undefined) {
-      console.error('Por favor, complete todos los campos obligatorios.');
+      logError('Por favor, complete todos los campos obligatorios.');
       return null;
     }
 
@@ -129,7 +130,7 @@ const ContenedorDatosCobro: React.FC<ContenedorDatosCobroProps> = ({ paciente, s
         if (pacienteEncontrado) {
           setIdPaciente(pacienteEncontrado.id || null); // Asegurar que no se asigne undefined
         } else {
-          console.error('Paciente no encontrado por DNI');
+          logError('Paciente no encontrado por DNI');
           return;
         }
       }
@@ -171,7 +172,7 @@ const ContenedorDatosCobro: React.FC<ContenedorDatosCobroProps> = ({ paciente, s
         }, 1000); // Recarga la página para mostrar los ultimos cobros
       }
     } catch (error) {
-      console.error('Error al guardar el movimiento o los datos del paciente:', error);
+      logError('Error al guardar el movimiento o los datos del paciente:', error);
     }
   };
 

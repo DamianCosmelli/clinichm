@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { useState } from 'react';
 import { deleteEntidad } from '../services/eliminarService';
 
@@ -10,7 +11,7 @@ export const useEliminarEntidad = () => {
       setEliminado(true);
       return true;
     } catch (error) {
-        console.error('Error al eliminar entidad:', error);
+        logError('Error al eliminar entidad:', error);
         setEliminado(false);
       return false;
     }

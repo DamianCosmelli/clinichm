@@ -73,6 +73,7 @@ namespace clinichm_api.Services
                     Color = estadoTurnoDto.Color
                 };
                 await _repository.AddAsync(estadoTurno);
+                await _repository.SaveAsync();
 
                 return new EstadoTurnoResponseDTO
                 {
@@ -103,6 +104,7 @@ namespace clinichm_api.Services
                 estadoTurno.Descripcion = estadoTurnoDto.Descripcion;
                 estadoTurno.Color = estadoTurnoDto.Color;
                 await _repository.UpdateAsync(estadoTurno);
+                await _repository.SaveAsync();
                 return new EstadoTurnoResponseDTO
                 {
                     Id=estadoTurno.Id,
@@ -129,6 +131,7 @@ namespace clinichm_api.Services
                 var estadoTurno = await _repository.GetByIdAsync(id);
                 if (estadoTurno == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)

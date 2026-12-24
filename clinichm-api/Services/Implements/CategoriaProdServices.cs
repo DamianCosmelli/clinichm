@@ -59,6 +59,7 @@ namespace clinichm_api.Services
                     Nombre = categoriaDTO.Nombre
                 };
                 await _repository.AddAsync(categoria);
+                await _repository.SaveAsync();
                 return new CategoriaProdDTO
                 {
                     Id = categoria.Id,
@@ -80,6 +81,7 @@ namespace clinichm_api.Services
 
                 categoria.Nombre = categoriaDTO.Nombre;
                 await _repository.UpdateAsync(categoria);
+                await _repository.SaveAsync();
 
                 return new CategoriaProdDTO
                 {
@@ -101,6 +103,7 @@ namespace clinichm_api.Services
                 if (categoria == null) return false;
 
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (Exception ex)
