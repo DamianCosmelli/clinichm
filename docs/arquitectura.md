@@ -538,7 +538,7 @@ flowchart LR
 | Atributo | Evaluación | Evidencia |
 |---|---|---|
 | **Mantenibilidad** | Regular | Capas claras y convenciones consistentes; los cinco componentes de M-FE-11 quedaron por debajo de 400 líneas (T2.10), restan tres componentes de 400–520 líneas y el logging de UI está centralizado en `logger.ts` |
-| **Testabilidad** | Mejorando | Backend 437 pruebas; frontend 210 con Vitest |
+| **Testabilidad** | Mejorando | Backend 437 pruebas; frontend 211 con Vitest |
 | **Seguridad** | Débil | Ver §10: autorización inexistente y contraseñas reversibles |
 | **Rendimiento** | Regular | API paginada y acotada; frontend en 101 chunks con entrada ~124 kB gzip y gráficos diferidos |
 | **Escalabilidad** | Limitada | Monolito con estado por proceso; sin caché distribuida ni paginación |

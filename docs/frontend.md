@@ -15,7 +15,7 @@ stock, usuarios/roles, ajustes de catálogos y reportes gráficos.
 - **57 páginas** y **75 componentes** organizados por módulo.
 - **29 servicios** de acceso al API y **28 modelos** TypeScript.
 - **23 hooks** de carga de datos y lógica de componentes, y **13 esquemas** Zod de validación.
-- **24 archivos / 210 pruebas** con Vitest + Testing Library.
+- **25 archivos / 211 pruebas** con Vitest + Testing Library.
 - Build de producción: **101 chunks JS**; entrada ~124 kB gzip + 10 kB CSS, con gráficos y calendario diferidos.
 
 ---
@@ -102,7 +102,7 @@ el estado es local (`useState`) y el contexto de autenticación.
 clinichm-ui/
 ├── src/
 │   ├── api/                  config.ts, endpoints.ts, apiService.ts
-│   ├── assets/               68 archivos (SVG/PNG)
+│   ├── assets/               67 archivos (SVG/PNG)
 │   ├── components/           75 archivos, agrupados por módulo
 │   │   ├── common/           TableListados, EditableTableListados, Dropdown,
 │   │   │                     BotonConIcono, EliminarRegistro, PopupNotas, Selects
@@ -125,7 +125,7 @@ clinichm-ui/
 │   ├── App.tsx               definición de rutas y guardas
 │   ├── main.tsx              punto de entrada
 │   └── index.css             estilos globales Tailwind
-├── public/
+├── public/                 logo-chm.webp (favicon, 44,9 kB) y vite.svg
 ├── Dockerfile                node:18-alpine → nginx:stable-alpine
 ├── nginx.conf                fallback SPA (try_files)
 ├── vite.config.ts            plugin React + Tailwind, proxy /api
@@ -335,7 +335,7 @@ dist/assets/index-*.css               54,09 kB │ gzip:  10,45 kB
 | Type-check | `npm run typecheck` | **OK**, sin errores |
 | Lint | `npm run lint` | **OK**, sin errores ni warnings |
 | Build producción | `npm run build` | **OK** · 101 chunks JS · entrada ≈ 124 kB gzip · 0 llamadas a `console` |
-| Pruebas | `npm run test` | **OK** · 24 archivos / 210 pruebas (Vitest + Testing Library) |
+| Pruebas | `npm run test` | **OK** · 25 archivos / 211 pruebas (Vitest + Testing Library) |
 | React único | `npm ls react` | **OK** · 19.1.0 en todo el árbol |
 
 ---

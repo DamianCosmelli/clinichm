@@ -909,7 +909,13 @@ explícita y `DateTime.UtcNow` en persistencia (relacionado con M-BE-05).
 
 ---
 
-## M-FE-13 — Assets sin optimizar
+## M-FE-13 - Assets sin optimizar
+
+**Estado:** `hecho` (T3.5, 2026-12-23) — el logo pasa de `src/assets/logo-chm.png` (626 kB) a
+`public/logo-chm.webp` (44,9 kB, 1054×1492); `index.html` lo referencia como
+`rel="icon" type="image/webp" href="/logo-chm.webp"` y la prueba `src/assets.test.ts` fija
+formato, tamaño (< 100 kB), referencia y ausencia del PNG anterior. El resto de los assets de
+`src/assets/` (67 archivos, máx. 64 kB `Error.svg`) se mantiene.
 
 `src/assets/logo-chm.png` pesa **626,26 kB** y llega al bundle como asset. Hay 68 archivos en
 `assets/`.
