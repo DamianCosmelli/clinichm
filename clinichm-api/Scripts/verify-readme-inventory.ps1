@@ -67,7 +67,7 @@ $dbContext = Get-Content -LiteralPath (Join-Path $projectRoot 'Data\AppDbContext
 $dbSetCount = ([regex]::Matches($dbContext, 'public\s+DbSet<')).Count
 
 $testFiles = @(Get-ChildItem -LiteralPath $testsRoot -Recurse -Filter '*.cs' -File |
-    Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' })
+    Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
 $factCount = 0
 $inlineDataCount = 0
 foreach ($file in $testFiles) {
