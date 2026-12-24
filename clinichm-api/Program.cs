@@ -10,10 +10,17 @@ using System.Reflection;
 using Serilog;
 using Serilog.Events;
 using clinichm_api.Middleware;
-using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
+using clinichm_api.Scripts;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.OpenApi.Models;
+using Microsoft.Extensions.Configuration.UserSecrets;
+
+// El proyecto desactiva GenerateAssemblyInfo, así que el atributo que habilita los
+// secretos de usuario en Development (mismo ID declarado en el csproj) se emite aquí.
+[assembly: UserSecretsId("clinichm-api-dev")]
 
 var MyAllowSpecificOrigins = "_myAllowSpecificOrigins";
 var builder = WebApplication.CreateBuilder(args);
@@ -35,77 +42,105 @@ Log.Logger = new LoggerConfiguration()
     Log.Information("clinichm-api : Inicio correctamente");
 try
 {
-    //Zona Horaria
-    TimeZoneInfo argentinaTimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Argentina/Buenos_Aires");
-    TimeZoneInfo.ClearCachedData();  // Asegura que se use la nueva configuración
-    TimeZoneInfo localTimeZone = argentinaTimeZone;
-    Log.Information("Zona horaria configurada correctamente {TimeZone}", localTimeZone);
+    // Zona horaria de negocio explícita en ArgentinaTime (sin limpiar la caché global).
+    Log.Information("Zona horaria de negocio {TimeZone}", ArgentinaTime.Zone.Id);
     // Add services to the container.
 
-    // Limpiar los proveedores de configuración predeterminados
-    builder.Configuration.Sources.Clear();
+    // Configuración estándar de ASP.NET Core: appsettings.json y appsettings.{Environment}.json
+    // del content root, secretos de usuario en Development y variables de entorno.
+    // La cadena de conexión se resuelve una sola vez. Las pruebas de integración
+    // reemplazan el registro del DbContext por su propio proveedor en memoria.
+    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 
-    // Agregar configuración desde la carpeta "conf"
-    builder.Configuration
-        .SetBasePath(Path.Combine(Directory.GetCurrentDirectory(), "conf"))
-        .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
-        .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true)
-        .AddEnvironmentVariables();
-
-    // Configurar HealthChecks
-    builder.Services.AddHealthChecks()
-        .AddCheck("Service", () => 
-            HealthCheckResult.Healthy())
-        .AddMySql(builder.Configuration.GetConnectionString("DefaultConnection")!,
+    // Configurar HealthChecks. El chequeo de MySQL solo se registra si hay cadena de
+    // conexión; así las pruebas de integración (que no tienen MySQL) no intentan conectarse.
+    var healthChecks = builder.Services.AddHealthChecks()
+        .AddCheck("Service", () =>
+            HealthCheckResult.Healthy());
+    if (!string.IsNullOrWhiteSpace(connectionString))
+    {
+        healthChecks.AddMySql(connectionString,
             name: "MySQL",
             failureStatus: HealthStatus.Unhealthy,
             timeout: TimeSpan.FromSeconds(5));
-    
-    // Obtener la clave secreta desde appsettings.json
-    var secretKey = builder.Configuration["Jwt:SecretKey"];
-    var key = Encoding.UTF8.GetBytes(secretKey ?? throw new InvalidOperationException("SecretKey no encontrada en la configuración"));
+    }
 
-    // Configurar autenticación JWT sin validar Issuer y Audience
-    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
+    // Autenticación por cookie de sesión (ADR-001 §9.2). La cookie es host-only,
+    // HttpOnly y SameSite=Strict; en producción lleva el prefijo __Host- y Secure=Always.
+    var isProductionEnvironment = builder.Environment.IsProduction();
+    var sessionCookieName = isProductionEnvironment ? "__Host-clinichm" : "clinichm.dev";
+    builder.Services
+        .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+        .AddCookie(options =>
         {
-            ValidateIssuer = true,  
-            ValidateAudience = true,
-            ValidIssuer = "clinichm_api",
-            ValidAudience = "clinichm_api",
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(key)
-        };
+            options.Cookie.Name = sessionCookieName;
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Strict;
+            options.Cookie.SecurePolicy = isProductionEnvironment ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+            options.Cookie.Path = "/";
+            options.Cookie.Domain = null;
+            options.ExpireTimeSpan = TimeSpan.FromHours(8);
+            options.SlidingExpiration = true;
+            options.Events = new CookieAuthenticationEvents
+            {
+                OnValidatePrincipal = CookieAuthEvents.ValidatePrincipal,
+                OnRedirectToLogin = context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return Task.CompletedTask;
+                },
+                OnRedirectToAccessDenied = context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return Task.CompletedTask;
+                }
+            };
+        });
+
+    builder.Services.AddMemoryCache();
+    builder.Services.AddSingleton(TimeProvider.System);
+
+    // Límite de intentos fallidos de login (ADR-001 §9.9): 5 por minuto por usuario y por IP.
+    builder.Services.AddSingleton<LoginAttemptLimiter>();
+
+    // Políticas por capacidad (ADR-001 §9.3). La matriz vive en AuthPolicies.
+    builder.Services.AddAuthorization(options =>
+    {
+        foreach (var policy in AuthPolicies.Roles)
+        {
+            options.AddPolicy(policy.Key, policyBuilder => policyBuilder.RequireRole(policy.Value));
+        }
     });
 
-    // Lee los orígenes desde appsettings.json
-    var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>();
+    // Lee los orígenes permitidos desde appsettings. La política admite credenciales (cookie de
+    // sesión), así que el comodín no es una opción: WithOrigins("*") con AllowCredentials es inválido.
+    var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+    if (allowedOrigins.Any(origin => origin == "*"))
+    {
+        throw new InvalidOperationException(
+            "AllowedOrigins no admite el comodín \"*\"; enumera los orígenes permitidos.");
+    }
 
     builder.Services.AddCors(options =>
     {
         options.AddPolicy(name: MyAllowSpecificOrigins,
                         policy =>
                         {
-                            if (allowedOrigins != null && allowedOrigins.Length > 0)
+                            if (allowedOrigins.Length > 0)
                             {
                                 policy.WithOrigins(allowedOrigins)
                                         .AllowAnyMethod()
-                                        .AllowAnyHeader();
+                                        .AllowAnyHeader()
+                                        .AllowCredentials();
                             }
                         });
     });
     
-    builder.Services.AddAuthorization();
-
     builder.Services.AddControllers(options =>
     {
         // Configuracion global para filtros de excepciones
         options.Filters.Add(new NotFoundResultFilter());
         options.Filters.Add(new BadRequestResultFilter());
-        options.Filters.Add<ApiKeyFilter>(); // API Key por defecto
 
     })
     .AddJsonOptions(options =>
@@ -114,10 +149,22 @@ try
         options.JsonSerializerOptions.Converters.Add(new DecimalJsonConverter());
     });
 
-    // Configurar el DbContext con MySQL
-    builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseMySql(builder.Configuration.GetConnectionString("DefaultConnection"),
-    ServerVersion.AutoDetect(builder.Configuration.GetConnectionString("DefaultConnection"))));
+builder.Services.AddDbContext<AppDbContext>(options =>
+{
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        // Sin cadena de conexión no hay proveedor que configurar: las pruebas de
+        // integración reemplazan este registro y un despliegue sin cadena falla al
+        // resolver el contexto en lugar de arrancar con un esquema inexistente.
+        return;
+    }
+
+    var serverVersionSetting = builder.Configuration["Database:ServerVersion"];
+    var serverVersion = string.IsNullOrWhiteSpace(serverVersionSetting)
+        ? ServerVersion.AutoDetect(connectionString)
+        : ServerVersion.Parse(serverVersionSetting);
+    options.UseMySql(connectionString, serverVersion);
+});
 
     // Mover la configuración de los servicios a una clase de extensión
     // Registra IHttpClientFactory
@@ -132,27 +179,24 @@ try
     builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new() { Title = "Mi API", Version = "v1" });
-
-    // Agrega definición de seguridad para API Key
-    c.AddSecurityDefinition("ApiKey", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+    // La sesión es una cookie HttpOnly: Swagger UI la conserva al probar el login y el navegador
+    // la envía en los endpoints protegidos. Se declara con el nombre vigente del entorno.
+    c.AddSecurityDefinition("cookieAuth", new OpenApiSecurityScheme
     {
-        Description = "API Key debe ir en el header: X-API-KEY",
-        Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
-        Name = "X-API-KEY",
-        In = Microsoft.OpenApi.Models.ParameterLocation.Header,
-        Scheme = "ApiKeyScheme"
+        Type = SecuritySchemeType.ApiKey,
+        In = ParameterLocation.Cookie,
+        Name = sessionCookieName,
+        Description = "Cookie de sesión HttpOnly emitida por POST /api/auth/login. Iniciar sesión desde Swagger UI y luego ejecutar el endpoint protegido; el navegador envía la cookie automáticamente."
     });
-
-    // Requiere el esquema de seguridad en todas las operaciones
-    c.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+    c.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
         {
-            new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+            new OpenApiSecurityScheme
             {
-                Reference = new Microsoft.OpenApi.Models.OpenApiReference
+                Reference = new OpenApiReference
                 {
-                    Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
-                    Id = "ApiKey"
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "cookieAuth"
                 }
             },
             Array.Empty<string>()
@@ -164,14 +208,54 @@ try
 
     var app = builder.Build();
 
+    // Migrador de una pasada para las filas AES heredadas. No arranca el servidor:
+    // imprime el reporte y termina. Ver README, "Migración de contraseñas heredadas".
+    if (args.Contains("--migrate-legacy-passwords", StringComparer.Ordinal))
+    {
+        Environment.ExitCode = await LegacyPasswordMigration.RunAsync(app.Services, Console.Out);
+        return;
+    }
+
+    // nginx termina TLS y reenvía X-Forwarded-Proto/For. La API solo es alcanzable desde
+    // la red interna del compose, así que se aceptan los proxies de esa red.
+    var forwardedHeaders = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+    };
+    forwardedHeaders.KnownNetworks.Clear();
+    forwardedHeaders.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwardedHeaders);
+
+    // Aplicar migraciones pendientes al arrancar: un clon limpio no debe requerir pasos manuales.
+    // Reintenta mientras MySQL termina de aceptar conexiones; si nunca responde, la aplicación
+    // falla al iniciar en lugar de quedar arriba con un esquema incompleto.
+    const int maxIntentosMigracion = 30;
+    for (var intento = 1; intento <= maxIntentosMigracion; intento++)
+    {
+        try
+        {
+            using var migracionScope = app.Services.CreateScope();
+            var db = migracionScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            // Solo un proveedor relacional necesita aplicar migraciones.
+            if (db.Database.IsRelational())
+            {
+                db.Database.Migrate();
+            }
+            Log.Information("Migraciones de base de datos aplicadas");
+            break;
+        }
+        catch (Exception ex) when (intento < maxIntentosMigracion)
+        {
+            Log.Warning(ex, "Base de datos no disponible todavía (intento {Intento}/{MaxIntentos})", intento, maxIntentosMigracion);
+            Thread.Sleep(TimeSpan.FromSeconds(2));
+        }
+    }
+
     // Middleware de Excepciones 500
     app.UseMiddleware<ExceptionMiddleware>();
 
-    using (var scope = app.Services.CreateScope())
-{
-    var settings = scope.ServiceProvider.GetRequiredService<IOptions<EncryptionSettings>>();
-    EncryptionHelper.Initialize(settings);
-}
+    // Firma HMAC del webhook de WhatsApp antes del enlace de modelos (ADR-001 §9.9).
+    app.UseMiddleware<WhatsAppSignatureMiddleware>();
 
     // Configure the HTTP request pipeline.
     if (app.Environment.IsDevelopment())
@@ -182,16 +266,19 @@ try
 
     app.UseCors(MyAllowSpecificOrigins);
 
-    app.UseHttpsRedirection();
+    // En producción el TLS (si existe) lo termina nginx. Redirigir a https desde la API
+    // rompería el proxy HTTP interno.
+    if (!app.Environment.IsProduction())
+    {
+        app.UseHttpsRedirection();
+    }
 
     app.UseAuthentication();
-    
-    //Middleware de Autenticación por Roles
-    app.UseMiddleware<AuthenticationMiddleware>();
 
     app.UseAuthorization();
 
-    app.MapControllers();
+    // Toda acción requiere sesión salvo las marcadas [AllowAnonymous]: login, salud y webhook.
+    app.MapControllers().RequireAuthorization();
 
     app.Run();
 

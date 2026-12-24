@@ -1,3 +1,4 @@
+import { logError } from '../../../utils/logger';
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import FormularioNuevaSucursal from '../../../components/Sucursales/FormularioNuevaSucursal';
@@ -31,7 +32,7 @@ const EditarSucursal: React.FC = () => {
           });
         }
       } catch (error) {
-        console.error('Error al cargar los datos de la sucursal:', error);
+        logError('Error al cargar los datos de la sucursal:', error);
       }
     };
 
@@ -47,7 +48,7 @@ const EditarSucursal: React.FC = () => {
         navigate(`/perfil-sucursal/${id}`); // Redirigir al perfil de la sucursal correspondiente
       }, 2000);
     } catch (error) {
-      console.error('Error al actualizar la sucursal:', error);
+      logError('Error al actualizar la sucursal:', error);
       setMensajeExito('Error al actualizar la sucursal');
     }
   };

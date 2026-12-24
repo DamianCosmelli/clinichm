@@ -1,8 +1,9 @@
 #!/bin/bash
 
 # Configuración
+# Requiere API_KEY en el entorno. No hay valor por defecto.
 API_URL='http://localhost:8080/api/health'
-API_KEY='QnVydmVsYUFwaVNlY3VyaXR5IzEyMg=='
+API_KEY="${API_KEY:?API_KEY no está definida. Exportala antes de ejecutar el script.}"
 
 # Función para formatear JSON
 format_json() {

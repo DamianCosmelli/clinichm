@@ -67,6 +67,8 @@ namespace clinichm_api.Services.Implements
                 TipoOperacion= dto.TipoOperacion
             };
             await _stockRepository.AddAsync(s);
+            await _stockRepository.SaveAsync();
+
             return new StockResponseDTO
             {
                 Id = s.Id,
@@ -94,6 +96,8 @@ namespace clinichm_api.Services.Implements
             s.Deposito = dto.Deposito;
             s.TipoOperacion = dto.TipoOperacion;
             await _stockRepository.UpdateAsync(s);
+            await _stockRepository.SaveAsync();
+
             return new StockResponseDTO
             {
                 Id = s.Id,
@@ -113,6 +117,8 @@ namespace clinichm_api.Services.Implements
             var s = await _stockRepository.GetByIdAsync(id);
             if (s == null) return false;
             await _stockRepository.DeleteAsync(id);
+            await _stockRepository.SaveAsync();
+
             return true;
         }
     }

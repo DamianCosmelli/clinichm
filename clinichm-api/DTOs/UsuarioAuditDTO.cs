@@ -29,7 +29,7 @@ namespace clinichm_api.DTOs
     { 
         get
         {
-            if (LogoutTime == null && LoginTime.HasValue && LoginTime.Value >= DateTime.Now.AddHours(-1))
+            if (LogoutTime == null && LoginTime.HasValue && LoginTime.Value >= DateTime.UtcNow.AddHours(-1))
             {
                 return "Activa";
             }

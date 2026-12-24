@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { useEffect, useState } from 'react';
 import { ListaEmpleados } from '../services/empleadosService';
 
@@ -22,7 +23,7 @@ const useCargarDatosRetiro = () => {
         setEmpleados(empleadosFormateados);
         //setEmpleados(empleadosData);
       } catch (error) {
-        console.error('Error al obtener empleados:', error);
+        logError('Error al obtener empleados:', error);
       }
     };
 

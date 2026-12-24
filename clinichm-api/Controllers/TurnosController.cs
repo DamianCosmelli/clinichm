@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using clinichm_api.Utils;
 using clinichm_api.DTOs;
 using clinichm_api.Services;
 using System.Collections.Generic;
@@ -8,6 +10,7 @@ namespace clinichm_api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Policy = AuthPolicies.AppointmentsManage)]
     public class TurnosController : ControllerBase
     {
         private readonly ITurnoService _service;
@@ -18,7 +21,11 @@ namespace clinichm_api.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<TurnoResponseDTO>>> GetAll() => Ok(await _service.GetAllAsync());
+        public async Task<ActionResult<PagedResult<TurnoResponseDTO>>> GetAll(
+            [FromQuery] int? page,
+            [FromQuery] int? pageSize,
+            [FromQuery] int? pacienteId) =>
+            Ok(await _service.GetPagedAsync(page, pageSize, pacienteId));
 
         [HttpGet("{id}")]
         public async Task<ActionResult<TurnoResponseDTO>> GetById(int id)
@@ -38,7 +45,7 @@ namespace clinichm_api.Controllers
         public async Task<ActionResult<TurnoResponseDTO>> Create(TurnoDTO turnoDto)
         {
             var newTurno = await _service.AddAsync(turnoDto);
-            return CreatedAtAction(nameof(GetAll), new {id = newTurno.Id}, newTurno);
+            return CreatedAtAction(nameof(GetById), new {id = newTurno.Id}, newTurno);
         }
 
         [HttpPut("{id}")]

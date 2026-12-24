@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import React, { useState, useEffect } from 'react';
 import '../styles/caja.css';
 
@@ -13,6 +14,9 @@ import Loading from './common/Loading'; // Importar el componente de carga
 
 const TABLE_HEAD = ["DNI", "Paciente", "Celular", "Edad", " "]; // Agregar "Ver perfil" al encabezado
 
+const PAGE_SIZE = 25;
+const SEARCH_DEBOUNCE_MS = 350;
+
 interface PacienteRow {
   [key: string]: string | number | null | React.ReactNode;
   DNI: string;
@@ -24,45 +28,73 @@ interface PacienteRow {
 const Pacientes: React.FC = () => {
   const navigate = useNavigate();
   const [busqueda, setBusqueda] = useState('');
+  const [busquedaAplicada, setBusquedaAplicada] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [rows, setRows] = useState<PacienteRow[]>([]);
   const [isLoading, setIsLoading] = useState(true); // Estado para controlar el loading
 
+  // El buscador no dispara una consulta por tecla: se espera a que el usuario deje de escribir.
   useEffect(() => {
+    const id = window.setTimeout(() => {
+      setBusquedaAplicada(busqueda.trim());
+      setPage(1); // Una búsqueda nueva siempre empieza por la primera página.
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => window.clearTimeout(id);
+  }, [busqueda]);
+
+  useEffect(() => {
+    let cancelado = false;
+
     const cargarPacientes = async () => {
       try {
-        const pacientes = await obtenerPacientes();
-        if (pacientes && Array.isArray(pacientes)) {
-          const pacientesFormateados = pacientes.map((paciente) => ({
+        const resultado = await obtenerPacientes({
+          page,
+          pageSize: PAGE_SIZE,
+          search: busquedaAplicada || undefined,
+        });
+
+        if (cancelado) {
+          return;
+        }
+
+        setTotal(resultado.total);
+        setRows(
+          resultado.items.map((paciente) => ({
             DNI: paciente.dni || 'N/A',
             Paciente: `${paciente.nombre || ''} ${paciente.apellido || ''}`.trim(),
             Celular: paciente.celular || 'N/A',
             Edad: calcularEdad(paciente.fechaNac), // Usar la misma función de cálculo
-          })).reverse();
-          setRows(pacientesFormateados);
-        } else {
-          console.error('El servicio no devolvió una lista válida de pacientes.');
-        }
+          })),
+        );
       } catch (error) {
-        console.error('Error al cargar los pacientes:', error);
+        if (!cancelado) {
+          logError('Error al cargar los pacientes:', error);
+        }
       } finally {
-        setIsLoading(false); // Finalizar el loading
+        if (!cancelado) {
+          setIsLoading(false); // Finalizar el loading
+        }
       }
     };
 
     cargarPacientes();
-  }, []);
+
+    return () => {
+      cancelado = true;
+    };
+  }, [page, busquedaAplicada]);
 
   if (isLoading) {
     return <Loading />;
   }
 
-  const filtrarPacientes = () => {
-    const filtrados = rows.filter((row) =>
-      row.Paciente.toLowerCase().includes(busqueda.toLowerCase()) ||
-      row.DNI.includes(busqueda)
-    );
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-    return filtrados;
+  const handlePageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextPage = Math.max(1, Math.min(totalPages, parseInt(e.target.value, 10) || 1));
+    setPage(nextPage);
   };
 
   const handleRowClick = (dni: string) => {
@@ -103,10 +135,10 @@ const Pacientes: React.FC = () => {
         {/* Fin Buscador */}
       </div>
       <div className="w-full h-[400px] overflow-y-auto mt-10">
-        
+
         <TableListados
           headers={TABLE_HEAD}
-          rows={filtrarPacientes().map((row) => ({
+          rows={rows.map((row) => ({
             ...row,
             " ": (
               <div className="flex justify-center items-center">
@@ -121,8 +153,20 @@ const Pacientes: React.FC = () => {
             ),
           }))}
         />
-      
-    </div>
+
+        <div className="flex justify-center items-center mt-4">
+          <div className="flex items-center mx-2">
+            <input
+              type="number"
+              value={page}
+              onChange={handlePageChange}
+              className="w-12 text-center border rounded"
+            />
+            <span className="ml-2 font-bold">/ {totalPages}</span>
+          </div>
+        </div>
+
+      </div>
     </div>
   );
 };

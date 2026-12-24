@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import React, { useEffect, useState } from "react";
 import { RecepcionPacientes } from "../../models/RecepcionPacientes";
 import { ListaTratamientos } from "../../services/tratamientosService";
@@ -68,7 +69,7 @@ const RecepcionEditModal: React.FC<RecepcionEditModalProps> = ({
           setMedicos(medicosList);
         }
       } catch (error) {
-        console.error("Error al cargar los datos:", error);
+        logError("Error al cargar los datos:", error);
       }
     };
     fetchData();
@@ -84,7 +85,7 @@ const RecepcionEditModal: React.FC<RecepcionEditModalProps> = ({
         const data = await medicosDisponiblesAgenda(fecha, hora, sede);
         return Array.isArray(data) ? data.map((item) => item.medicoId) : [];
       } catch (error) {
-        console.error("Error al cargar los médicos disponibles:", error);
+        logError("Error al cargar los médicos disponibles:", error);
         return [];
       }
     };
@@ -152,7 +153,7 @@ const RecepcionEditModal: React.FC<RecepcionEditModalProps> = ({
         }, 2000); // Recarga la página
       }
     } catch (error) {
-      console.error("Error al actualizar la recepción:", error);
+      logError("Error al actualizar la recepción:", error);
       setMensajeExito("Error al actualizar la recepción");
       setTimeout(() => setMensajeExito(null), 3000);
     }

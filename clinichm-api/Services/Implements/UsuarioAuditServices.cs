@@ -79,12 +79,13 @@ namespace clinichm_api.Services
                 var auditoria = new UsuarioAudit
                 {
                     UsuarioId = auditDTO.UsuarioId,
-                    LoginTime = DateTime.Now,
+                    LoginTime = DateTime.UtcNow,
                     Ip = GetClientIp(httpContext),
                     Navegador = GetUserAgent(httpContext)
 
                 };
                 await _repository.AddAsync(auditoria);
+                await _repository.SaveAsync();
 
                 return new UsuarioAuditDTO
                 {
@@ -116,10 +117,11 @@ namespace clinichm_api.Services
                 var auditoria = await _repository.GetByUserIdAsync(auditDTO);
                 if (auditoria == null) return null!;
                 auditoria.UsuarioId = auditDTO.UsuarioId;
-                auditoria.LogoutTime = DateTime.Now; //actualiza el horario de logout
+                auditoria.LogoutTime = DateTime.UtcNow; //actualiza el horario de logout
      
 
                 await _repository.UpdateAsync(auditoria);
+                await _repository.SaveAsync();
                 return new UsuarioAuditDTO
                 {
                     Id = auditoria.Id,
@@ -150,6 +152,7 @@ namespace clinichm_api.Services
                 var auditoria = await _repository.GetByIdAsync(id);
                 if (auditoria == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)
@@ -185,7 +188,47 @@ namespace clinichm_api.Services
             catch (Exception ex)
             {
                 // Manejo de la excepción
-                throw new Exception("Error al obtener auditorias delk usuario", ex);
+                throw new Exception("Error al obtener auditorias del usuario", ex);
+            }
+        }
+
+        /*
+        * Ultima sesion de cada usuario del lote, en una sola llamada al repositorio.
+        * Descarta ids repetidos o invalidos para no inflar la consulta.
+        */
+        public async Task<List<UsuarioAuditRespDTO>> GetLatestSessionsByUserIdsAsync(IReadOnlyCollection<int> usuarioIds)
+        {
+            try
+            {
+                var ids = usuarioIds
+                .Where(id => id > 0)
+                .Distinct()
+                .ToList();
+
+                if (ids.Count == 0)
+                {
+                    return new List<UsuarioAuditRespDTO>();
+                }
+
+                return (await _repository.GetLatestSessionByUserIdsAsync(ids))
+                .Select(s => new UsuarioAuditRespDTO
+                {
+                    Id = s.Id,
+                    UsuarioId = s.UsuarioId,
+                    LoginTime = s.LoginTime,
+                    LogoutTime = s.LogoutTime,
+                    Ip = s.Ip,
+                    Navegador = s.Navegador
+
+                }).ToList();
+            }
+            catch (DbUpdateException dbEx)
+            {
+                throw new Exception("Error en la base de datos", dbEx);
+            }
+            catch (Exception ex)
+            {
+                throw new Exception("Error al obtener las sesiones de los usuarios", ex);
             }
         }
 

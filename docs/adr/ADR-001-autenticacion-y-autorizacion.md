@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | **ID** | ADR-001 |
-| **Estado** | Propuesto |
+| **Estado** | Aceptado — implementado en la Etapa 0 (fases 0-4, 2026-12-10) |
 | **Fecha** | 2026-12-02 |
 | **Decisores** | Equipo ClinicHM (backend, frontend, operaciones) |
 | **Relacionados** | M-BE-01, M-BE-02, M-BE-03, M-BE-05, M-BE-13, M-BE-14, M-SEC-04, M-FE-09 · AD-05, AD-06, AD-07, AD-08 |

@@ -1,37 +1,39 @@
-import React, { useEffect, useState } from 'react';
+import { logError } from '../../../utils/logger';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import iconoBuscar from '../../../assets/iconoBuscar.svg';
 import iconoAcciones from '../../../assets/iconoAcciones.svg';
 import TableListados from '../../../components/common/TableListados';
 import iconoPlus from '../../../assets/icon-plus-line.svg';
 import BotonConIcono from '../../../components/common/BotonConIcono';
+import EmptyState from '../../../components/common/EmptyState';
+import ErrorState from '../../../components/common/ErrorState';
+import LoadingState from '../../../components/common/LoadingState';
+import useAsync from '../../../hooks/useAsync';
 import { ListaEmpleados } from '../../../services/empleadosService';
 import { Empleado } from '../../../models/Empleado';
-import Loading from '../../common/Loading'; // Asegúrate de importar el componente de Loading
 
 const Empleados: React.FC = () => {
   const navigate = useNavigate();
-  const [empleados, setEmpleados] = useState<Empleado[]>([]);
   const [filtro, setFiltro] = useState<string>(''); // Estado para el filtro de búsqueda
-  const [isLoading, setIsLoading] = useState(true); // Estado para controlar el loading
+  const { data, loading, error, retry } = useAsync<Empleado[]>(
+    () => ListaEmpleados(),
+    [],
+    { onError: (cause) => logError('Error al cargar los empleados:', cause) },
+  );
+  const empleados = data ?? [];
 
-  useEffect(() => {
-    const fetchEmpleados = async () => {
-      try {
-        const data = await ListaEmpleados();
-        setEmpleados(data);
-      } catch (error) {
-        console.error('Error al cargar los empleados:', error);
-      } finally {
-        setIsLoading(false); // Finalizar el loading
-      }
-    };
+  if (loading) {
+    return <LoadingState message="Cargando empleados..." />;
+  }
 
-    fetchEmpleados();
-  }, []);
-
-  if (isLoading) {
-    return <Loading />;
+  if (error) {
+    return (
+      <ErrorState
+        message="No se pudieron cargar los empleados."
+        onRetry={retry}
+      />
+    );
   }
 
   // Filtrar empleados según el texto de búsqueda
@@ -85,7 +87,14 @@ const Empleados: React.FC = () => {
           </div>
         </div>
         <div className="mt-8 overflow-auto max-h-[40vh]">
-          <TableListados headers={headers} rows={rows} />
+          {rows.length === 0 ? (
+            <EmptyState
+              title="Sin empleados"
+              description="No hay empleados que coincidan con la búsqueda."
+            />
+          ) : (
+            <TableListados headers={headers} rows={rows} />
+          )}
         </div>
       </div>
     </div>

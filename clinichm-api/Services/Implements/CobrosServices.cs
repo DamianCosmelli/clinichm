@@ -36,6 +36,10 @@ namespace clinichm_api.Services
         {
             try
             {
+                // Un cobro toca movimientos, vouchers, notas, tratamientos, productos y stock: o se
+                // confirma todo junto o no queda nada a medias.
+                await using var transaction = await _movimientoRepository.BeginTransactionAsync();
+
                 int? movimientoIdRel = null;
                 /* ******** Procesa los movimietos ***************/
                 //proceso de pagos
@@ -65,6 +69,8 @@ namespace clinichm_api.Services
                     }
 
                     await _movimientoRepository.AddAsync(movimiento);
+                    await _movimientoRepository.SaveAsync();
+
 
                     // Guardamos el ID del primer movimiento
                     if (!movimientoIdRel.HasValue)
@@ -80,6 +86,8 @@ namespace clinichm_api.Services
                     {
                         primerMovimiento.MovRelation = primerMovimiento.Id;
                         await _movimientoRepository.UpdateAsync(primerMovimiento);
+                        await _movimientoRepository.SaveAsync();
+
                     }
                 }
 
@@ -104,6 +112,8 @@ namespace clinichm_api.Services
                         Monto = cobro.Vuelto
                     };
                     await _movimientoRepository.AddAsync(vuelto);
+                    await _movimientoRepository.SaveAsync();
+
                 }
                 /***** Procesa Voucher **********/
                 if (cobro.Voucher > 0)
@@ -115,6 +125,8 @@ namespace clinichm_api.Services
                         MovId = movimientoIdRel!.Value
                     };
                     await _vouchersRepository.AddAsync(voucherPago);
+                    await _vouchersRepository.SaveAsync();
+
                 }
                 /***** Procesa Notas **********/
                 if (!string.IsNullOrWhiteSpace(cobro.Notas))
@@ -125,6 +137,8 @@ namespace clinichm_api.Services
                         MovId = movimientoIdRel!.Value
                     };
                     await _cobroNotasRepository.AddAsync(notas);
+                    await _cobroNotasRepository.SaveAsync();
+
                 }
                 /*****Procesa los Tramamientos  **********/
                 foreach (var tratamiento in cobro.Tratamientos!)
@@ -138,6 +152,8 @@ namespace clinichm_api.Services
                         MedicoId = cobro.IdMedico
                     };
                     await _cobroTratamientosRepository.AddAsync(tratamientoPago);
+                    await _cobroTratamientosRepository.SaveAsync();
+
                 }
 
                 /***** Procesa los Productos **********/
@@ -153,9 +169,16 @@ namespace clinichm_api.Services
                     };
                     // registra el cobro del producto
                     await _cobroProductosRepository.AddAsync(productoPago);
+                    await _cobroProductosRepository.SaveAsync();
+
                     // Descontar stock del producto de la sucursal
                     var stockResponse = await _stockRepository.DescontarStockAsync(producto.ProductoId, producto.Cantidad, cobro.IdSucursal);
                     responseStock.Add(stockResponse);   
+                }
+
+                if (transaction != null)
+                {
+                    await transaction.CommitAsync();
                 }
 
                 return new CobrosRespDto

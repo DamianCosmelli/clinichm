@@ -65,6 +65,7 @@ namespace clinichm_api.Services.Implements
                     Role = dto.Role
                 };
                 await _repository.AddAsync(roleComision);
+                await _repository.SaveAsync();
 
                 return new RoleComisionResponseDTO
                 {
@@ -90,6 +91,7 @@ namespace clinichm_api.Services.Implements
                 if (roleComision == null) return null!;
                 roleComision.Role = dto.Role;
                 await _repository.UpdateAsync(roleComision);
+                await _repository.SaveAsync();
                 return new RoleComisionResponseDTO
                 {
                     Id = roleComision.Id,
@@ -113,6 +115,7 @@ namespace clinichm_api.Services.Implements
                 var roleComision = await _repository.GetByIdAsync(id);
                 if (roleComision == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)

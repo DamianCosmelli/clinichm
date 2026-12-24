@@ -1,15 +1,35 @@
 import React from 'react';
-import { Link} from 'react-router-dom'; // Importar useNavigate
+import { Link } from 'react-router-dom';
 import iconoChevronRight from '../assets/icon-chevron-right-rounded.svg';
 import ContenedorDatosPacientes from '../components/Pacientes/ContenedorDatosPacientes';
+import EmptyState from '../components/common/EmptyState';
+import ErrorState from '../components/common/ErrorState';
+import LoadingState from '../components/common/LoadingState';
 import useCargarPaciente from '../hooks/useCargarPaciente';
-import Loading from './common/Loading';
 
 const PerfilPaciente: React.FC = () => {
-  const paciente = useCargarPaciente(); // Usar el hook unificado
- 
+  const { paciente, loading, error, retry } = useCargarPaciente();
+
+  if (loading) {
+    return <LoadingState message="Cargando datos del paciente..." />;
+  }
+
+  if (error) {
+    return (
+      <ErrorState
+        message="No se pudieron cargar los datos del paciente."
+        onRetry={retry}
+      />
+    );
+  }
+
   if (!paciente) {
-    return( <Loading/>); // Manejar el caso donde no hay paciente
+    return (
+      <EmptyState
+        title="Paciente no encontrado"
+        description="No se encontró el paciente solicitado."
+      />
+    );
   }
 
   return (

@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import BotonConIcono from '../common/BotonConIcono';
@@ -44,7 +45,7 @@ const FormularioEmpleado: React.FC<FormularioEmpleadoProps> = ({ setMensajeExito
         }, 2000);
         reset();
       } catch (error) {
-        console.error('Error al crear el empleado:', error);
+        logError('Error al crear el empleado:', error);
         setMensajeExito(null);
       }
     }

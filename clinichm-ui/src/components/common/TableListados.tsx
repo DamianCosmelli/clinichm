@@ -1,5 +1,5 @@
 import React from "react";
-import { Card, Typography, Tooltip } from "@material-tailwind/react";
+import { Card, Typography, Tooltip } from "./ui";
 import infoIcon from "../../assets/iconoInfo.svg";
 
 interface TableListadosProps {

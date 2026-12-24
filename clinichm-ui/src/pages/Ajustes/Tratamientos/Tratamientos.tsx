@@ -1,3 +1,4 @@
+import { logError } from '../../../utils/logger';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import iconoGuardar from '../../../assets/icon-plus-line.svg';
@@ -30,7 +31,7 @@ const Tratamientos: React.FC = () => {
         const data = await ListaTratamientos();
         setTratamientos(data.reverse()); // Invertir el orden del listado
       } catch (error) {
-        console.error('Error al cargar los tratamientos:', error);
+        logError('Error al cargar los tratamientos:', error);
       } finally {
         setIsLoading(false); // Finalizar el loading
       }
@@ -48,7 +49,7 @@ const Tratamientos: React.FC = () => {
       setEditRowId(null);
       setFormData({});
     } catch (error) {
-      console.error('Error al actualizar el tratamiento:', error);
+      logError('Error al actualizar el tratamiento:', error);
     }
   };
 

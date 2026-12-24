@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import useCargarCierreCaja from '../hooks/useCargarCierreCaja';
@@ -51,7 +52,7 @@ const CierreDeCaja: React.FC = () => {
       const data = await ListaSucursales();
       setSucursales(data);
     } catch (error) {
-      console.error('Error al cargar sucursales:', error);
+      logError('Error al cargar sucursales:', error);
     }
   };
 
@@ -62,7 +63,7 @@ const CierreDeCaja: React.FC = () => {
 
   const handleConfirmarCierre = async () => {
     if (!sucursalSeleccionada || !fecha) {
-      console.error('Debe seleccionar una sucursal y una fecha para cerrar la caja.');
+      logError('Debe seleccionar una sucursal y una fecha para cerrar la caja.');
       return;
     }
 
@@ -79,7 +80,7 @@ const CierreDeCaja: React.FC = () => {
       setTimeout(() => setMensajeExito(false), 3000); // Ocultar mensaje después de 3 segundos
       navigate(`?id=${nuevoCierreCaja.id}`); // Redirigir usando useNavigate
     } catch (error) {
-      console.error('Error al procesar el cierre de caja:', error);
+      logError('Error al procesar el cierre de caja:', error);
     }
   };
 
@@ -97,7 +98,7 @@ const CierreDeCaja: React.FC = () => {
       link.click();
       window.URL.revokeObjectURL(url); // Liberar memoria
     } catch (error) {
-      console.error('Error al descargar el informe:', error);
+      logError('Error al descargar el informe:', error);
     }
   };
 
@@ -107,7 +108,7 @@ const CierreDeCaja: React.FC = () => {
         const data = await ObtenerCierreCajaInfo(idCierreCaja);
         setCierreCaja(data);
       } catch (error) {
-        console.error('Error al cargar datos del cierre de caja:', error);
+        logError('Error al cargar datos del cierre de caja:', error);
       }
     };
 

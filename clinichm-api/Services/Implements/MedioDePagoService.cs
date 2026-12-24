@@ -65,6 +65,7 @@ namespace clinichm_api.Services.Implements
                     MedioPago = dto.MedioPago
                 };
                 await _repository.AddAsync(medioDePago);
+                await _repository.SaveAsync();
 
                 return new MedioDePagoResponseDTO
                 {
@@ -90,6 +91,7 @@ namespace clinichm_api.Services.Implements
                 if (medioDePago == null) return null!;
                 medioDePago.MedioPago = dto.MedioPago;
                 await _repository.UpdateAsync(medioDePago);
+                await _repository.SaveAsync();
                 return new MedioDePagoResponseDTO
                 {
                     Id = medioDePago.Id,
@@ -113,6 +115,7 @@ namespace clinichm_api.Services.Implements
                 var medioDePago = await _repository.GetByIdAsync(id);
                 if (medioDePago == null) return false;
                 await _repository.DeleteAsync(id);
+                await _repository.SaveAsync();
                 return true;
             }
             catch (DbUpdateException dbEx)

@@ -1,6 +1,3 @@
-using DocumentFormat.OpenXml.Drawing;
-using Xunit.Sdk;
-
 namespace clinichm_api.Models
 {
     public class MovimientoCaja

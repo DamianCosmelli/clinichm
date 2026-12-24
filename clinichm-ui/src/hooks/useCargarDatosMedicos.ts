@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { useState, useEffect } from 'react';
 import { ListaMedicos } from '../services/medicosService';
 import { ListaSucursales } from '../services/sucursalesService';
@@ -25,7 +26,7 @@ const useCargarDatosMedicos = () => {
         setSucursales(sucursalesData);
         setRoles(rolesData);
       } catch (error) {
-        console.error('Error al cargar los datos:', error);
+        logError('Error al cargar los datos:', error);
       }
     };
 

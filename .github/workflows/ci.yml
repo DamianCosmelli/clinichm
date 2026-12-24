@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - improve/**
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (build + tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build
+        working-directory: clinichm-api
+        run: dotnet build clinichm-api.sln -c Release --nologo -warnaserror
+
+      - name: Test
+        working-directory: clinichm-api
+        run: dotnet test clinichm-api.sln -c Release --nologo
+
+      - name: Verify README inventory
+        working-directory: clinichm-api
+        run: pwsh -NoProfile -File Scripts/verify-readme-inventory.ps1
+
+  frontend:
+    name: Frontend (lint + typecheck + tests + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: clinichm-ui/package-lock.json
+
+      - name: Install
+        working-directory: clinichm-ui
+        run: npm ci
+
+      - name: Lint
+        working-directory: clinichm-ui
+        run: npm run lint
+
+      - name: Typecheck
+        working-directory: clinichm-ui
+        run: npm run typecheck
+
+      - name: Test
+        working-directory: clinichm-ui
+        run: npm run test -- --reporter=default --reporter=json --outputFile.json=vitest-report.json
+
+      - name: Verify README inventory
+        working-directory: clinichm-ui
+        run: pwsh -NoProfile -File Scripts/verify-readme-inventory.ps1 -VitestReport vitest-report.json
+
+      - name: Build
+        working-directory: clinichm-ui
+        run: npm run build

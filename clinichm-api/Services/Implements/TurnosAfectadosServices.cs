@@ -31,6 +31,7 @@ namespace clinichm_api.Services
                 };
 
                 await _repository.AddAsync(turnoAfectado);
+                await _repository.SaveAsync();
                 return new TurnosAfectadosDTO
                 {
                     Id = turnoAfectado.Id,
@@ -59,6 +60,7 @@ namespace clinichm_api.Services
                 }
 
                 await _repository.DeleteAsync(turnoAfectado.Id);
+                await _repository.SaveAsync();
                 return true; // Eliminación exitosa
             }
             catch (DbUpdateException dbEx)
@@ -134,6 +136,7 @@ namespace clinichm_api.Services
                 turnoAfectado.ConResolucion = turnoAfectadoDto.ConResolucion;
 
                 await _repository.UpdateAsync(turnoAfectado);
+                await _repository.SaveAsync();
                 return new TurnosAfectadosDTO
                 {
                     Id = turnoAfectado.Id,
