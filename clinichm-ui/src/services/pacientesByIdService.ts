@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { apiService } from '../api/apiService';
 
@@ -24,7 +25,7 @@ export const PacienteById = async (pacienteId: number) => {
 
     };
   } catch (error) {
-    console.error('Error al obtener paciente:', error);
+    logError('Error al obtener paciente:', error);
     throw error;
   }
 };

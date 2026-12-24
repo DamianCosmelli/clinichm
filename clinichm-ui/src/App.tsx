@@ -1,77 +1,72 @@
 // src/App.tsx
-import React, { useContext } from 'react';
-import { BrowserRouter as Router, Route, Routes, Navigate, useOutlet } from 'react-router-dom';
+import React, { Suspense, lazy } from 'react';
+import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
 import Layout from './components/Layout/Layout';
-//import Home from './pages/Home';
-import Turnos from './pages/Turnos';
-import NuevoTurno from './pages/NuevoTurno';
-import Logout from './pages/Logout';
-import Usuarios from './pages/Usuarios';
-import Pacientes from './pages/Pacientes';
-import Medicos from "./pages/Ajustes/Medicos/Medicos";
-import Sucursales from "./pages/Ajustes/Sucursales/Sucursales";
-import Tratamientos from "./pages/Ajustes/Tratamientos/Tratamientos"; // Importar la nueva página
-import Productos from "./pages/Ajustes/Productos/Productos";
-import Empleados from "./pages/Ajustes/Empleados/Empleados";
-import Agenda from './pages/Agenda';
-import Recepcion from './pages/Recepcion';
-import Caja from './pages/Caja';
-import Cobro from './pages/Cobro';
-import Retiro from './pages/Retiro';
-import NuevaAgenda from './pages/NuevaAgenda';
-import EditarAgenda from './pages/EditarAgenda';
-import NuevoPaciente from './pages/NuevoPaciente';
-import PerfilPaciente from './pages/PerfilPaciente'; // Importar la nueva pantalla
-import EditarPaciente from './pages/EditarPaciente'; // Importar la nueva pantalla
-import EditarTurno from './pages/EditarTurno';
-import Ajustes from './pages/Ajustes/Ajustes';
-import PerfilUsuario from './pages/PerfilUsuario'; // Importar la nueva página
-import NuevoUsuario from './pages/NuevoUsuario'; // Importar la nueva página
-import EditarUsuario from './pages/EditarUsuario'; // Importar la página EditarUsuario
-import NuevaAtencion from './pages/NuevaAtencion'; // Importar la nueva página
- // Importar la página Ajustes
-import CierreDeCaja from './pages/CierreDeCaja';
-import PerfilMedico from './pages/Ajustes/Medicos/PerfilMedico'; // Importar la página PerfilMedico
-import CrearMedico from './pages/Ajustes/Medicos/CrearMedico'; // Importar la página CrearMedico
-import EditarMedico from './pages/Ajustes/Medicos/EditarMedico'; // Importar la página EditarMedico
-import PerfilSucursal from './pages/Ajustes/Sucursales/PerfilSucursal'; // Importar la página PerfilSucursal
-import CrearSucursal from './pages/Ajustes/Sucursales/CrearSucursal'; // Importar la página CrearSucursal
-import EditarSucursal from './pages/Ajustes/Sucursales/EditarSucursal'; // Importar la página EditarSucursal
-import PerfilEmpleado from './pages/Ajustes/Empleados/PerfilEmpleado'; // Importar la página PerfilEmpleado
-import CrearEmpleado from './pages/Ajustes/Empleados/CrearEmpleado'; // Importar la página CrearEmpleado
-import EditarEmpleado from './pages/Ajustes/Empleados/EditarEmpleado'; // Importar la página EditarEmpleado
-import CrearTratamiento from './pages/Ajustes/Tratamientos/CrearTratamiento'; // Importar la página CrearTratamiento
-import CrearProducto from './pages/Ajustes/Productos/CrearProducto'; // Importar la página CrearProducto
-import Reportes from './pages/Reportes/Reportes'; // Importar la nueva página Reportes
-import TurnosReportes from './pages/Reportes/Turnos/ReporteTurnos'; // Importar la página de Turnos dentro de Reportes
-import PacientesReportes from './pages/Reportes/Paciente/ReportePacientes'; // Importar la página de Recepción dentro de Reportes
-import Stock from './pages/stock/Stock'; // Importar la página Stock
-import NuevoIngreso from './pages/stock/NuevoIngreso'; // Importar la nueva página
-import { ROLES , ROLE_GROUPS} from './utils/roles';
-import { AuthProvider } from './utils/authProvider';
-import { AuthContext } from './utils/authContext';
 import Login from './pages/Login';
 import NoAutorizado from './pages/common/NoAutorizado';
+import { ROLES, ROLE_GROUPS } from './utils/roles';
+import { AuthProvider } from './utils/authProvider';
+import { PrivateRoute } from './components/PrivateRoute';
 
-interface PrivateRouteProps {
-  allowedRoles: string[];
-}
+// Cada pantalla se carga en su propio chunk: el arranque no descarga el calendario, los gráficos
+// de reportes ni los formularios de ajustes. `Login` queda estático porque es la primera pantalla
+// de una sesión sin cookie.
+const Turnos = lazy(() => import('./pages/Turnos'));
+const NuevoTurno = lazy(() => import('./pages/NuevoTurno'));
+const Logout = lazy(() => import('./pages/Logout'));
+const Usuarios = lazy(() => import('./pages/Usuarios'));
+const Pacientes = lazy(() => import('./pages/Pacientes'));
+const Medicos = lazy(() => import('./pages/Ajustes/Medicos/Medicos'));
+const Sucursales = lazy(() => import('./pages/Ajustes/Sucursales/Sucursales'));
+const Tratamientos = lazy(() => import('./pages/Ajustes/Tratamientos/Tratamientos'));
+const Productos = lazy(() => import('./pages/Ajustes/Productos/Productos'));
+const Empleados = lazy(() => import('./pages/Ajustes/Empleados/Empleados'));
+const Agenda = lazy(() => import('./pages/Agenda'));
+const Recepcion = lazy(() => import('./pages/Recepcion'));
+const Caja = lazy(() => import('./pages/Caja'));
+const Cobro = lazy(() => import('./pages/Cobro'));
+const Retiro = lazy(() => import('./pages/Retiro'));
+const NuevaAgenda = lazy(() => import('./pages/NuevaAgenda'));
+const EditarAgenda = lazy(() => import('./pages/EditarAgenda'));
+const NuevoPaciente = lazy(() => import('./pages/NuevoPaciente'));
+const PerfilPaciente = lazy(() => import('./pages/PerfilPaciente'));
+const EditarPaciente = lazy(() => import('./pages/EditarPaciente'));
+const EditarTurno = lazy(() => import('./pages/EditarTurno'));
+const Ajustes = lazy(() => import('./pages/Ajustes/Ajustes'));
+const PerfilUsuario = lazy(() => import('./pages/PerfilUsuario'));
+const NuevoUsuario = lazy(() => import('./pages/NuevoUsuario'));
+const EditarUsuario = lazy(() => import('./pages/EditarUsuario'));
+const NuevaAtencion = lazy(() => import('./pages/NuevaAtencion'));
+const CierreDeCaja = lazy(() => import('./pages/CierreDeCaja'));
+const PerfilMedico = lazy(() => import('./pages/Ajustes/Medicos/PerfilMedico'));
+const CrearMedico = lazy(() => import('./pages/Ajustes/Medicos/CrearMedico'));
+const EditarMedico = lazy(() => import('./pages/Ajustes/Medicos/EditarMedico'));
+const PerfilSucursal = lazy(() => import('./pages/Ajustes/Sucursales/PerfilSucursal'));
+const CrearSucursal = lazy(() => import('./pages/Ajustes/Sucursales/CrearSucursal'));
+const EditarSucursal = lazy(() => import('./pages/Ajustes/Sucursales/EditarSucursal'));
+const PerfilEmpleado = lazy(() => import('./pages/Ajustes/Empleados/PerfilEmpleado'));
+const CrearEmpleado = lazy(() => import('./pages/Ajustes/Empleados/CrearEmpleado'));
+const EditarEmpleado = lazy(() => import('./pages/Ajustes/Empleados/EditarEmpleado'));
+const CrearTratamiento = lazy(() => import('./pages/Ajustes/Tratamientos/CrearTratamiento'));
+const CrearProducto = lazy(() => import('./pages/Ajustes/Productos/CrearProducto'));
+const Reportes = lazy(() => import('./pages/Reportes/Reportes'));
+const TurnosReportes = lazy(() => import('./pages/Reportes/Turnos/ReporteTurnos'));
+const PacientesReportes = lazy(() => import('./pages/Reportes/Paciente/ReportePacientes'));
+const Stock = lazy(() => import('./pages/stock/Stock'));
+const NuevoIngreso = lazy(() => import('./pages/stock/NuevoIngreso'));
 
-const PrivateRoute = ({ allowedRoles }: PrivateRouteProps) => {
-  const { user } = useContext(AuthContext);
-  const outlet = useOutlet();
-
-  if (!user) return <Navigate to="/login" replace />;
-  if (!allowedRoles.includes(user.role)) return <Navigate to="/noautorizado" replace />;
-
-  return <>{outlet}</>;
-};
+const Cargando = () => (
+  <div role="status" className="flex min-h-[40vh] items-center justify-center p-8">
+    <span className="text-sm text-slate-600">Cargando…</span>
+  </div>
+);
 
 const App: React.FC = () => {
   return (
     <Router>
       <AuthProvider>
       <Layout>
+        <Suspense fallback={<Cargando />}>
         <Routes>
           
           {/* Rutas públicas */}
@@ -164,6 +159,7 @@ const App: React.FC = () => {
 
           {/* Agrega más rutas según sea necesario */}
         </Routes>
+        </Suspense>
       </Layout>
       </AuthProvider>
     </Router>
@@ -171,4 +167,3 @@ const App: React.FC = () => {
 };
 
 export default App;
-

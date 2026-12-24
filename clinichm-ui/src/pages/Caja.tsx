@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import React, { useState, useMemo, useContext } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ReactApexChart from 'react-apexcharts';
@@ -10,7 +11,7 @@ import iconoTarjeta from '../assets/icon-tarjeta.svg';
 import imagenMercadoPago from '../assets/imagen-mercadoPago.png';
 import iconoDescargar from '../assets/icono-descarga.svg'; // Importar el ícono de descarga
 import infoIcon from '../assets/iconoInfo.svg'; // Importar el ícono de información
-import {Tooltip} from "@material-tailwind/react";// Importar el componente Tooltip
+import {Tooltip} from "../components/common/ui";// Tooltip local, sin Material Tailwind
 import '../styles/caja.css';
 import useCargarDatosCaja from '../hooks/useCargarDatosCaja';
 import Loading from './common/Loading'; // Importar el componente Loading
@@ -277,7 +278,7 @@ const Caja: React.FC = () => {
           window.URL.revokeObjectURL(url); // Liberar memoria
           setMostrarPopup(false);
         } catch (error) {
-          console.error('Error al descargar el informe:', error);
+          logError('Error al descargar el informe:', error);
         }
   }
 
@@ -301,7 +302,7 @@ const Caja: React.FC = () => {
           window.URL.revokeObjectURL(url); // Liberar memoria
           setMostrarPopup(false);
         } catch (error) {
-          console.error('Error al descargar listado de movimientos:', error);
+          logError('Error al descargar listado de movimientos:', error);
         }
   }
 

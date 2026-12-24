@@ -1,3 +1,4 @@
+import { logError } from '../../../utils/logger';
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import FormularioEmpleado from '../../../components/Empleados/FormularioEmpleado';
@@ -27,7 +28,7 @@ const EditarEmpleado: React.FC = () => {
           });
         }
       } catch (error) {
-        console.error('Error al cargar los datos del empleado:', error);
+        logError('Error al cargar los datos del empleado:', error);
       }
     };
 
@@ -44,7 +45,7 @@ const EditarEmpleado: React.FC = () => {
         navigate(`/perfil-empleado/${id}`);
       }, 2000);
     } catch (error) {
-      console.error('Error al actualizar el empleado:', error);
+      logError('Error al actualizar el empleado:', error);
       setMensajeExito('Error al actualizar el empleado');
     }
   };

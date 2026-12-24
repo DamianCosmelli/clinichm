@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import BotonConIcono from '../common/BotonConIcono';
@@ -35,7 +36,7 @@ const FormularioNuevoMedico: React.FC<FormularioNuevoMedicoProps> = ({ setMensaj
         setRoles(rolesData.map((role) => ({ id: role.id, nombre: role.role }))); // Mapear roles para incluir la propiedad nombre
         setSucursales(sucursalesData);
       } catch (error) {
-        console.error('Error al cargar roles o sucursales:', error);
+        logError('Error al cargar roles o sucursales:', error);
       }
     };
     fetchData();
@@ -66,7 +67,7 @@ const FormularioNuevoMedico: React.FC<FormularioNuevoMedicoProps> = ({ setMensaj
         }, 2000);
         reset();
       } catch (error) {
-        console.error('Error al crear el médico:', error);
+        logError('Error al crear el médico:', error);
         setMensajeExito(null);
       }
     }

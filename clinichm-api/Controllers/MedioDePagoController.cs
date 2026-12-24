@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using clinichm_api.Utils;
 using clinichm_api.Services;
 using clinichm_api.DTOs;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -6,6 +8,7 @@ namespace clinichm_api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Policy = AuthPolicies.CatalogManage)]
     public class MedioDePagoController : ControllerBase
     {
         private readonly IMedioDePagoService _service;

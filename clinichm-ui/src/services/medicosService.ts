@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { Medico } from '../models/Medico'; // Importar el modelo Medico
 import { apiService } from '../api/apiService';
@@ -17,7 +18,7 @@ export const ListaMedicos = async (): Promise<Medico[]> => {
     const data = await response.json();
     return data as Medico[]; // Retornar todos los datos del médico
   } catch (error) {
-    console.error('Error al obtener los médicos:', error);
+    logError('Error al obtener los médicos:', error);
     throw error;
   }
 };
@@ -32,7 +33,7 @@ export const obtenerMedicoPorId = async (medicoId: number): Promise<Medico> => {
     const data = await response.json();
     return data as Medico; // Retornar todos los datos del médico
   } catch (error) {
-    console.error('Error al obtener médico:', error);
+    logError('Error al obtener médico:', error);
     throw error;
   }
 };
@@ -51,7 +52,7 @@ export const crearMedico = async (medico: Partial<Medico>): Promise<void> => {
       throw new Error('Error al crear el médico');
     }
   } catch (error) {
-    console.error('Error al crear el médico:', error);
+    logError('Error al crear el médico:', error);
     throw error;
   }
 };
@@ -70,7 +71,7 @@ export const actualizarMedico = async (medicoId: number, medico: Partial<Medico>
       throw new Error('Error al actualizar el médico');
     }
   } catch (error) {
-    console.error('Error al actualizar el médico:', error);
+    logError('Error al actualizar el médico:', error);
     throw error;
   }
 };

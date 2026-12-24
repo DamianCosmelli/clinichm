@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using clinichm_api.Utils;
 using clinichm_api.Services;
 using clinichm_api.DTOs;
 using clinichm_api.Data;
@@ -7,16 +9,16 @@ namespace clinichm_api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Policy = AuthPolicies.CashOperate)]
     public class CierreCajaController : ControllerBase
     {
         private readonly ICierreCajaService _service;
-        private readonly AppDbContext _context = null!;
         private readonly IExcelService _excelService;
 
-        public CierreCajaController(ICierreCajaService service)
+        public CierreCajaController(ICierreCajaService service, IExcelService excelService)
         {
             _service = service;
-            _excelService = new ExcelServices(_context);
+            _excelService = excelService;
         }
 
         [HttpGet]
@@ -69,22 +71,22 @@ namespace clinichm_api.Controllers
         }
         // Genera un archivo Excel con el reporte de cierre de caja.
         [HttpGet("reporte-cierre/{id}")]
-        public IActionResult GetReporteCierre(int id)
+        public async Task<IActionResult> GetReporteCierre(int id)
         {
-            var cierreInfo = _service.GetCierreInfoAsync(id);
-            return _excelService.GenerarExcelReporteCierre(cierreInfo.Result);
+            var cierreInfo = await _service.GetCierreInfoAsync(id);
+            return _excelService.GenerarExcelReporteCierre(cierreInfo);
         }
         // Genera un archivo Excel con el reporte de cierres de caja de todas las sedes.
         [HttpGet("reporte-central")]
-        public IActionResult GetReporteCierreCentral([FromQuery] DateOnly fecha)
+        public async Task<IActionResult> GetReporteCierreCentral([FromQuery] DateOnly fecha)
         {
             if (fecha == default)
             {
                 return BadRequest("La fecha del cierre es obligatorias.");
             }
 
-            var listadoCierres = _service.GetCierreXFechaAsync(fecha);
-            return _excelService.GenerarExcelReporteCierreCentral(listadoCierres.Result);
+            var listadoCierres = await _service.GetCierreXFechaAsync(fecha);
+            return _excelService.GenerarExcelReporteCierreCentral(listadoCierres);
         }
         // Cambia el método de pago de una comisión específica.
         [HttpPut("cambiar-metodo-pago-comision/{idPagoComision}")]

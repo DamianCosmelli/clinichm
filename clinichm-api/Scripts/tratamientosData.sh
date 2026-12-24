@@ -1,8 +1,9 @@
 #!/bin/bash
 
 # Configuración
+# Requiere API_KEY en el entorno. No hay valor por defecto.
 URL='http://localhost:5121/api/importdata/import'
-API_KEY='QnVydmVsYUFwaVNlY3VyaXR5IzEyMg=='
+API_KEY="${API_KEY:?API_KEY no está definida. Exportala antes de ejecutar el script.}"
 SUBCARPETA='dataseed'
 ARCHIVO="$(dirname "$0")/$SUBCARPETA/Tratamientos_Plantilla.xlsx"
 MODELO='Tratamientos'

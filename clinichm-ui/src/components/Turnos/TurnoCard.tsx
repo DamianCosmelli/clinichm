@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import { EventoCalendar } from "../../models/EventoCalendar";
 import iconoTelefono from "../../assets/iconoTelefono.svg";
 import iconoMail from "../../assets/iconoMail.svg";
@@ -19,7 +20,7 @@ import { ENTITIES } from "../../models/Entidades";
 import { ListaEstadosTurno } from "../../services/estadoTurnosService";
 import Dropdown from "../common/Dropdown";
 import { useCambiarEstado } from "../../hooks/UseCambiarEstadoTurno";
-import { Checkbox } from "@material-tailwind/react";
+import { Checkbox } from "../common/ui";
 import { useCambiarAsistio } from "../../hooks/UseCambiarAsistio";
 import { AuthContext } from '../../utils/authContext';
 import { ROLES } from '../../utils/roles';
@@ -152,7 +153,7 @@ const TurnoCard: React.FC<TurnoCardProps> = ({ turno, onClose }) => {
         const estadosTurno = await ListaEstadosTurno(); // Usar el tipo definido
         setEstados(estadosTurno);
       } catch (error) {
-        console.error("Error al cargar los datos:", error);
+        logError("Error al cargar los datos:", error);
       }
     };
     cargarDatos();
@@ -189,7 +190,7 @@ const TurnoCard: React.FC<TurnoCardProps> = ({ turno, onClose }) => {
       onClose();
       navigate(0); // Recargar la página
     } else {
-      console.error("No se pudo cambiar el estado");
+      logError("No se pudo cambiar el estado");
     }
   };
 
@@ -206,7 +207,7 @@ const TurnoCard: React.FC<TurnoCardProps> = ({ turno, onClose }) => {
       //onClose();
       navigate(0); // Recargar la página
     } else {
-      console.error("No se pudo cambiar el estado");
+      logError("No se pudo cambiar el estado");
     }
   };
 
@@ -306,7 +307,7 @@ const TurnoCard: React.FC<TurnoCardProps> = ({ turno, onClose }) => {
         <div className="flex items-center justify-between gap-2">
           {renderEstado()}
           <Checkbox label="Asistio"
-          checked={asistio}
+          checked={Boolean(asistio)}
           onChange={() => handleAsistio(!asistio)}
           />
         </div>

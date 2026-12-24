@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import React, { useState, useEffect } from 'react';
 import '../styles/caja.css';
 
@@ -40,10 +41,10 @@ const Pacientes: React.FC = () => {
           })).reverse();
           setRows(pacientesFormateados);
         } else {
-          console.error('El servicio no devolvió una lista válida de pacientes.');
+          logError('El servicio no devolvió una lista válida de pacientes.');
         }
       } catch (error) {
-        console.error('Error al cargar los pacientes:', error);
+        logError('Error al cargar los pacientes:', error);
       } finally {
         setIsLoading(false); // Finalizar el loading
       }

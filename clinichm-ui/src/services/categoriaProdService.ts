@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { CategoriaProd } from '../models/CategoriaProd';
 import { apiService } from '../api/apiService';
@@ -20,7 +21,7 @@ export const ListaCategoriasProd = async (): Promise<CategoriaProd[]> => {
       nombre: categoria.nombre,
     }));
   } catch (error) {
-    console.error('Error al obtener las categorías de productos:', error);
+    logError('Error al obtener las categorías de productos:', error);
     throw error;
   }
 };

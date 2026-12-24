@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { Turno } from '../models/Turno';
 import { apiService } from '../api/apiService';
@@ -21,7 +22,7 @@ export const guardarTurno = async (turno: Turno) => {
 
     return data; // Retorna el turno guardado
   } catch (error) {
-    console.error('Error al guardar el turno:', error);
+    logError('Error al guardar el turno:', error);
     throw error;
   }
 };
@@ -36,7 +37,7 @@ export const obtenerTurnosPorPacienteId = async (pacienteId: number): Promise<Tu
     const data: Turno[] = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al obtener turnos:', error);
+    logError('Error al obtener turnos:', error);
     throw error;
   }
 };
@@ -59,7 +60,7 @@ export const actualizarTurno = async (id: number, turnoData: Turno) => {
     const data: Turno = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al actualizar turno:', error);
+    logError('Error al actualizar turno:', error);
     throw error;
   }
 };
@@ -79,7 +80,7 @@ export const obtenerTurnobyId = async (id: number) => {
     const data: Turno = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al obtener turno:', error);
+    logError('Error al obtener turno:', error);
     throw error;
   }
 };
@@ -100,7 +101,7 @@ export const obtenerTurnosAfectados = async (): Promise<Turno[]> => {
     const data: Turno[] = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al obtener turnos afectados:', error);
+    logError('Error al obtener turnos afectados:', error);
     throw error;
   }
 };
@@ -122,7 +123,7 @@ export const actualizarConResolucion = async (turnoId: number) => {
     }
     return true;
   } catch (error) {
-    console.error('Error al actualizar ConResolucion:', error);
+    logError('Error al actualizar ConResolucion:', error);
     throw error;
   }
 };
@@ -144,7 +145,7 @@ export const obtenerTurnosRangoFecha = async (fechaDesde: string, fechaHasta: st
     const data: Turno[] = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al obtener turnos por rango de fecha:', error);
+    logError('Error al obtener turnos por rango de fecha:', error);
     throw error;
   }
 };

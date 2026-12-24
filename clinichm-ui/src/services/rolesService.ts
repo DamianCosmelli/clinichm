@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { Rol } from '../models/Rol';
 import { apiService } from '../api/apiService';
@@ -22,7 +23,7 @@ export const ListaRoles = async (): Promise<Rol[]> => {
       descripcion: rol.descripcion,
     }));
   } catch (error) {
-    console.error('Error al obtener los roles:', error);
+    logError('Error al obtener los roles:', error);
     throw error;
   }
 };

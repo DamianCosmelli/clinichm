@@ -2,23 +2,25 @@ using clinichm_api.Data;
 using clinichm_api.DTOs;
 using clinichm_api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using clinichm_api.Utils;
 
 namespace clinichm_api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize(Policy = AuthPolicies.CashOperate)]
     public class MovimientoCajaController : ControllerBase
     {
         private readonly IMovimientoCajaService _service;
         private readonly ICobrosService _cobroService;
-        private readonly AppDbContext _context = null!;
         private readonly IExcelService _excelService;
 
-        public MovimientoCajaController(IMovimientoCajaService service, ICobrosService cobroService)
+        public MovimientoCajaController(IMovimientoCajaService service, ICobrosService cobroService, IExcelService excelService)
         {
             _service = service;
             _cobroService = cobroService;
-            _excelService = new ExcelServices(_context);
+            _excelService = excelService;
         }
 
         [HttpGet]
@@ -58,10 +60,10 @@ namespace clinichm_api.Controllers
 
         // si se pasa sucarsal = 0 trae todas las sucursales
         [HttpGet("hoy")]
-        public IActionResult MovimientosyComisiones([FromQuery] int sucursal=0)
+        public async Task<IActionResult> MovimientosyComisiones([FromQuery] int sucursal=0)
         {
-            var movYcom = _service.MovimientosyComisiones(sucursal);
-            return _excelService.GenerarExcelMovientosYcomisiones(movYcom.Result);
+            var movYcom = await _service.MovimientosyComisiones(sucursal);
+            return _excelService.GenerarExcelMovientosYcomisiones(movYcom);
         }
     }
 }

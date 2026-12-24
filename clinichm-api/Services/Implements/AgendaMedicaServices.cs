@@ -258,7 +258,7 @@ namespace clinichm_api.Services
             // Si no hay turnos afectados, no se hace nada
             if (turnosAfectados != null)
             {
-                foreach (var turno in turnosAfectados.Result)
+                foreach (var turno in await turnosAfectados)
                 {
                     var turnoAfectado = new TurnosAfectados
                     {

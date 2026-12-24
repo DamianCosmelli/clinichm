@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { Stock } from '../models/Stock';
 import { apiService } from '../api/apiService';
@@ -28,7 +29,7 @@ export const ListaStock = async (): Promise<Stock[]> => {
       tipoOperacion: item.tipoOperacion, 
     }));
   } catch (error) {
-    console.error('Error al obtener el stock:', error);
+    logError('Error al obtener el stock:', error);
     throw error;
   }
 };
@@ -43,7 +44,7 @@ export const obtenerStockPorId = async (stockId: number): Promise<Stock> => {
     const data = await response.json();
     return data as Stock;
   } catch (error) {
-    console.error('Error al obtener stock:', error);
+    logError('Error al obtener stock:', error);
     throw error;
   }
 };
@@ -62,7 +63,7 @@ export const crearStock = async (stock: Partial<Stock>): Promise<void> => {
       throw new Error('Error al crear el stock');
     }
   } catch (error) {
-    console.error('Error al crear el stock:', error);
+    logError('Error al crear el stock:', error);
     throw error;
   }
 };
@@ -81,7 +82,7 @@ export const actualizarStock = async (stockId: number, stock: Partial<Stock>): P
       throw new Error('Error al actualizar el stock');
     }
   } catch (error) {
-    console.error('Error al actualizar el stock:', error);
+    logError('Error al actualizar el stock:', error);
     throw error;
   }
 };
@@ -145,13 +146,13 @@ export const generarReporteStock = async (): Promise<Blob> => {
     });
 
     if (!response.ok) {
-      console.error(`Error HTTP: ${response.status} ${response.statusText}`);
+      logError(`Error HTTP: ${response.status} ${response.statusText}`);
       throw new Error('Error al generar el reporte de stock');
     }
 
     return await response.blob(); // Retornar el archivo como Blob
   } catch (error) {
-    console.error('Error al generar el informe reporte de stock:', error);
+    logError('Error al generar el informe reporte de stock:', error);
     throw error;
   }
 };

@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { RecepcionPacientes } from '../models/RecepcionPacientes';
 import { apiService } from '../api/apiService';
@@ -33,7 +34,7 @@ export const ListaRecepcionPacientes = async (): Promise<RecepcionPacientes[]> =
       tratamientoNombre: recepcion.tratamientoNombre, // Agregar propiedad
     }));
   } catch (error) {
-    console.error('Error al obtener la lista de recepciones de pacientes:', error);
+    logError('Error al obtener la lista de recepciones de pacientes:', error);
     throw error;
   }
 };
@@ -56,13 +57,13 @@ export const crearRecepcionPaciente = async (recepcion: Partial<RecepcionPacient
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error("Error en la respuesta del servidor:", errorText); // Log para capturar errores del servidor
+      logError("Error en la respuesta del servidor:", errorText); // Log para capturar errores del servidor
       throw new Error('Error al crear la recepción de paciente');
     }
 
   
   } catch (error) {
-    console.error('Error al crear la recepción de paciente:', error); // Log para capturar errores
+    logError('Error al crear la recepción de paciente:', error); // Log para capturar errores
     throw error;
   }
 };
@@ -81,7 +82,7 @@ export const actualizarRecepcionPaciente = async (id: number, recepcion: Partial
       throw new Error('Error al actualizar la recepción de paciente');
     }
   } catch (error) {
-    console.error('Error al actualizar la recepción de paciente:', error);
+    logError('Error al actualizar la recepción de paciente:', error);
     throw error;
   }
 };
@@ -106,7 +107,7 @@ export const ListaRecepcionFecha = async (start: Date) => {
     return data;
     
   } catch (error) {
-    console.error('Error al obtener los estados de turno:', error);
+    logError('Error al obtener los estados de turno:', error);
     throw error;
   }
 };
@@ -127,7 +128,7 @@ export const obtenerRecepcionbyId = async (id: number) => {
     const data: RecepcionPacientes = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al obtener recepcion:', error);
+    logError('Error al obtener recepcion:', error);
     throw error;
   }
 };
@@ -148,7 +149,7 @@ export const obtenerRecepcionPorPacienteId = async (pacienteId: number): Promise
     const data: RecepcionPacientes[] = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al obtener recepciones:', error);
+    logError('Error al obtener recepciones:', error);
     throw error;
   }
 };

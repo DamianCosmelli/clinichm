@@ -13,7 +13,7 @@ SPA que consume el API de ClinicHM. Cubre turnos y agenda, recepción, pacientes
 stock, usuarios/roles, ajustes de catálogos y reportes gráficos.
 
 - **57 páginas** y **65 componentes** organizados por módulo.
-- **28 servicios** de acceso al API y **28 modelos** TypeScript.
+- **29 servicios** de acceso al API y **28 modelos** TypeScript.
 - **18 hooks** de carga de datos y **13 esquemas** Zod de validación.
 - **Sin pruebas automatizadas** (no hay Vitest/Jest ni script `test`).
 - Build de producción: **3,16 MB** en un único chunk JS (786 KB gzip).
@@ -28,15 +28,15 @@ stock, usuarios/roles, ajustes de catálogos y reportes gráficos.
 | Bundler | Vite | 6.1.0 (instalado 6.3.5) |
 | Lenguaje | TypeScript | 5.7 |
 | Estilos | Tailwind CSS + `@tailwindcss/vite` | 4.0.11 |
-| Componentes | `@material-tailwind/react` | 2.0.5 |
+| Componentes | `src/components/common/ui` (local: `Card`, `Typography`, `Tooltip`, `Checkbox`) | — |
 | Routing | `react-router-dom` | 6.30.0 |
 | Formularios | `react-hook-form` + `@hookform/resolvers` | 7.54.2 / 4.1.3 |
 | Validación | `zod` | 3.24.2 |
 | Calendario | `react-big-calendar` | 1.18.0 |
 | Fechas | `date-fns` + `dayjs` | 4.1.0 / 1.11.13 |
-| Gráficos | `apexcharts`, `chart.js`, `recharts` | 4.5 / 4.5 / 3.0 |
-| Iconos | `@heroicons/react` | 1.0.6 (+ 2.2.0 transitiva) |
-| Auth | `jwt-decode` | 4.0.0 |
+| Gráficos | `apexcharts`, `chart.js` | 4.5 / 4.5 |
+| Iconos | `@heroicons/react` | 1.0.6 |
+| Auth | cookie `HttpOnly` del API (sin librería en el cliente) | - |
 | Tooling | ESLint 9 (flat config) + typescript-eslint | 9.19 / 8.22 |
 
 ---
@@ -46,10 +46,11 @@ stock, usuarios/roles, ajustes de catálogos y reportes gráficos.
 ```bash
 cd clinichm-ui
 npm install
-cp .env.example .env     # ajustar VITE_API_BASE_URL / VITE_API_KEY
+cp .env.example .env     # ajustar VITE_API_BASE_URL si hace falta
 npm run dev              # http://localhost:5173, proxy /api → http://localhost:5121
 npm run build            # tsc -b && vite build
 npm run lint             # eslint .
+npm run test             # vitest run
 ```
 
 ### Variables de entorno
@@ -57,7 +58,9 @@ npm run lint             # eslint .
 | Variable | Uso | Valor por defecto en código |
 |---|---|---|
 | `VITE_API_BASE_URL` | Base del API | `'/'` (`src/api/config.ts:2`) |
-| `VITE_API_KEY` | Header `X-API-KEY` | **clave literal hardcodeada** (`src/api/config.ts:3`) |
+
+La autenticación no usa variables: la sesión es una cookie `HttpOnly` emitida por el API y el
+navegador la reenvía en cada petición (`credentials: 'include'`).
 
 ---
 
@@ -66,7 +69,7 @@ npm run lint             # eslint .
 ```
 main.tsx
 └── <Router>
-    └── <AuthProvider>            contexto de sesión (JWT en localStorage)
+    └── <AuthProvider>            contexto de sesión (hidrata con /api/auth/me)
         └── <Layout>              navbar + sidebar + contenedor
             └── <Routes>          rutas protegidas por rol
                 └── pages/*       composición de pantalla
@@ -81,7 +84,7 @@ main.tsx
 | Capa | Ubicación | Responsabilidad |
 |---|---|---|
 | Entrada | `main.tsx`, `App.tsx` | Bootstrap, router, RBAC de rutas |
-| Sesión | `utils/authContext.ts`, `utils/authProvider.tsx` | Login, logout, decodificación JWT, expiración |
+| Sesión | `utils/authContext.ts`, `utils/authProvider.tsx` | Login, logout, hidratación desde `/api/auth/me`, permisos |
 | Presentación | `pages/`, `components/` | Pantallas y componentes por dominio |
 | Estado/derivación | `hooks/`, `mappers/` | Carga de datos y adaptación a eventos de calendario |
 | Acceso a datos | `services/`, `api/` | Llamadas `fetch` por entidad |
@@ -132,8 +135,9 @@ clinichm-ui/
 
 ## 6. Rutas y control de acceso
 
-`PrivateRoute` compara `user.role` (claim del JWT) contra `allowedRoles`. Si no hay sesión
-redirige a `/login`; si el rol no está permitido, a `/noautorizado`.
+`PrivateRoute` compara `user.role` (rol de la sesión) contra `allowedRoles`. Si no hay sesión
+redirige a `/login`; si el rol no está permitido, a `/noautorizado`. Es una ayuda de navegación: el
+servidor vuelve a decidir con `AuthPolicies`.
 
 | Grupo | Roles | Rutas principales |
 |---|---|---|
@@ -153,65 +157,96 @@ Constantes en `src/utils/roles.ts` (`ROLES`, `ROLE_GROUPS`).
 
 ```
 LoginForm
-  ├─ loginUsuario(user, pass)  → POST api/Usuario/login  (X-API-KEY)
-  ├─ AuthProvider.login(token)
-  │    ├─ isTokenExpired(token) ? logout
-  │    ├─ localStorage.setItem("token", token)
-  │    ├─ jwtDecode → name, role, sucursal, usuarioId, exp
-  │    ├─ buscarUsuario(id) → GET api/Usuario/{id}
-  │    ├─ setUser(...)
-  │    └─ setTimeout(logout, exp - now)
-  └─ navigate según rol
+  └─ AuthProvider.login(user, pass)
+       └─ authService.login  → POST /api/auth/login
+            ├─ 200: el API emite la cookie HttpOnly y devuelve el usuario de sesión
+            ├─ setUser({name, role, sucursal, usuarioId, usuarioData, permissions})
+            └─ navigate según rol
 ```
 
-Al recargar, el `useEffect` de `AuthProvider` reconstruye la sesión desde `localStorage`.
+Al recargar, `AuthProvider` llama a `GET /api/auth/me`: si la cookie sigue vigente reconstruye el
+usuario y, si no, deja la sesión vacía y el router muestra el login.
 
 Puntos observados:
 
-- El token se guarda en `localStorage` (expuesto a XSS) y se usa **solo para la UI**.
-- **No se envía el header `Authorization`** en ninguna llamada: `apiService` solo agrega
-  `X-API-KEY`. El JWT nunca llega al backend y, por tanto, la validación JWT del API no participa.
-- No hay refresh token: al vencer (1 h) se fuerza logout.
-- `logout()` ejecuta `logoutUsuario(user!.usuarioId)` con aserción no nula sobre un estado que en el
-  cierre del `setTimeout` puede ser `null` (ver M-FE-05).
-
----
+- El bundle no contiene tokens ni API keys: la cookie es `HttpOnly` y no se puede leer desde JS.
+- `apiService` envía `credentials: 'include'` en todas las llamadas y no agrega headers de auth.
+- Un `401` emite `auth:unauthorized`; `AuthProvider` limpia el estado y la UI vuelve al login.
+- `logout()` llama a `POST /api/auth/logout`, limpia el estado y navega aunque la sesión ya haya
+  expirado (M-FE-05 resuelto).
 
 ## 8. Capa de datos
 
 ### Cliente HTTP
 
-`src/api/apiService.ts` es un wrapper mínimo de `fetch`:
+`src/api/apiService.ts` es el único punto de salida HTTP:
 
 ```ts
-apiService(input, init) → fetch(input, {
-  ...init,
-  headers: { 'Content-Type': 'application/json', 'X-API-KEY': apiKey, ...init.headers }
-})
+await apiService(input, init) → Response   // solo si la respuesta es 2xx
 ```
 
-- No agrega `Authorization`.
-- No maneja 401/403/500 de forma centralizada.
+- No agrega `Authorization` ni API key: la sesión viaja en la cookie (`credentials: 'include'`).
+- Emite `auth:unauthorized` ante un `401` para que `AuthProvider` limpie el estado.
+- Ante cualquier respuesta que no sea 2xx rechaza con `ApiError` (`api/ApiError.ts`), que expone
+  `status`, `code`, `message` y `details`. El `message` se toma del cuerpo que ya devuelve el
+  backend (`{ message, details }` en los filtros de 400/404, `{ message }` en 401/429) con
+  `title`/`detail` de ProblemDetails y `statusText` como respaldo.
+- Salvo el `401` (que vuelve al login), publica una notificación de error para que el usuario vea
+  qué pasó. Un llamador que trata el rechazo como parte de su flujo pasa `skipErrorNotification`.
 - No aplica timeout, reintentos ni cancelación.
 
 ### Endpoints
 
-`src/api/endpoints.ts` construye URLs en tiempo de carga del módulo con
-`new URL('api/Recurso', config.apiBaseUrl)`. Requiere que `VITE_API_BASE_URL` sea absoluta:
-con el fallback `'/'`, `new URL(relativo, '/')` lanza `Invalid URL` (verificado).
+`src/api/endpoints.ts` resuelve cada ruta contra `window.location.origin`, de modo que el fallback
+`'/'` produce URLs del mismo origen (proxy de Vite en desarrollo, nginx en producción). Una URL
+absoluta en `VITE_API_BASE_URL` solo es necesaria si el API vive en otro origen.
 
 ### Servicios
 
-28 módulos (`services/*.ts`), un export por operación (82 invocaciones a `apiService` en total).
-El patrón repetido es:
+29 módulos (`services/*.ts`), un export por operación. `authService.ts` concentra
+`login`/`logout`/`fetchCurrentUser`/`changePassword` contra `/api/auth/*`.
+El patrón es:
 
 ```ts
-try { const res = await apiService(url, init); if (!res.ok) throw new Error('...'); return await res.json(); }
-catch (e) { console.error('...', e); throw e; }
+const res = await apiService(url, init);   // rechaza con ApiError si no es 2xx
+return await res.json();
 ```
 
-Excepciones al patrón: `loginUsuario` devuelve `''` en error, `cambiarPassUsuario` devuelve
-`boolean`, `eliminarService` centraliza borrados.
+Los servicios ya no inspeccionan `response.ok` ni registran por consola: el error viaja como
+`ApiError` hasta la vista, que decide si lo muestra, lo traduce a un valor de su contrato o lo
+vuelve a lanzar. Excepciones al patrón: `login` devuelve `null` si la API rechaza, `changePassword`
+devuelve `boolean`, `buscarPacientePorDNI` devuelve `null` ante un 404 sin mostrar notificación,
+`eliminarService` centraliza borrados.
+
+### Carga por lote de auditorías
+
+La pantalla de Usuarios necesitaba la última sesión de cada usuario. Antes hacía una petición por
+usuario (`for await` sobre `ObtenerUsuarioAudit`), así que el tiempo crecía con la plantilla
+(M-FE-04). Ahora:
+
+- `GET /api/UsuarioAudit/sessions?userIds=1&userIds=2&...` devuelve la sesión más reciente de cada
+  usuario en una sola llamada (`UsuarioAuditRespDTO`, con `Sesion` calculada en el servidor). Acepta
+  hasta `UsuarioAuditController.MaxUsersPerRequest = 200` ids por petición; sin ids responde `400`.
+- `ObtenerSesionesPorLote` (`services/usuarioAuditService.ts`) arma la query reiterando `userIds` y
+  `useCargarDatosUsuarios` la consume una sola vez, con la cantidad de usuarios que sea.
+- `ObtenerUsuarioAudit` (`/api/UsuarioAudit/{id}`) sigue entregando el historial de hasta cinco
+  sesiones que usa el perfil del usuario.
+
+El endpoint por lote agrupa en la base (`GROUP BY UsuarioId` sobre el `MAX(Id)`) y trae solo esas
+filas, así que tampoco hace una consulta por usuario.
+
+### Errores y notificaciones
+
+- `utils/notification.ts` publica `app:notify` sobre `window`; así la capa de datos no importa
+  React. `components/common/NotificationProvider.tsx` escucha el evento, muestra el aviso y lo
+  descarta a los 6 s o cuando el usuario lo cierra.
+- `components/common/ErrorBoundary.tsx` envuelve la aplicación en `main.tsx`: si el render de un
+  módulo falla, muestra una pantalla de recuperación con reintento (que resetea el subárbol) en
+  lugar de dejar la página en blanco. Acepta un `fallback` por módulo.
+- `utils/logger.ts` es el único lugar que llama a `console`. Su rama está condicionada a
+  `import.meta.env.DEV`, así que esbuild la elimina en el build de producción; la regla ESLint
+  `no-console` impide que otro archivo lo reintroduzca, y `esbuild.drop: ['console']` en
+  `vite.config.ts` borra además los avisos de las dependencias.
 
 ### Modelos
 
@@ -227,8 +262,8 @@ El tipado del transporte es `any`-free en la práctica (1 sola anotación `: any
   declara el esquema Zod y devuelve `register`/`handleSubmit`/errores.
 - `schemaValidate.ts` centraliza mensajes/patrones comunes.
 
-Observación: `LoginForm` **no** usa este mecanismo; valida con estado local y saneamiento manual
-(ver M-FE-08).
+Observación: `LoginForm` no usa Zod; desde T0.7 no filtra ni trunca la contraseña y delega la
+regla de fortaleza al servidor (M-FE-08 resuelto).
 
 ---
 
@@ -236,11 +271,12 @@ Observación: `LoginForm` **no** usa este mecanismo; valida con estado local y s
 
 - Tailwind 4 vía plugin de Vite; utilidades globales en `index.css`
   (`input-style`, `label-general`, `text-navegacion`, etc.).
-- `@material-tailwind/react` aporta `Card`, `Typography`, `Tooltip`, `Dialog`, etc.
+- Las primitivas (`Card`, `Typography`, `Tooltip`, `Checkbox`) viven en `components/common/ui`, sin
+  dependencia externa: se retiró `@material-tailwind/react`, que fijaba React 18.
 - Tablas de listado reutilizables: `TableListados`, `EditableTableListados`.
 - Modales/confirmaciones: `EliminarRegistro`, `PopupNotas`.
 - Calendarios: `react-big-calendar` con mappers de entidad→evento.
-- Reportes: tres librerías de gráficos coexistiendo (ApexCharts, Chart.js, Recharts).
+- Reportes: ApexCharts (caja) y Chart.js (reportes), cada uno en su chunk.
 
 ---
 
@@ -249,17 +285,25 @@ Observación: `LoginForm` **no** usa este mecanismo; valida con estado local y s
 Medición del build de producción:
 
 ```
-dist/assets/index-*.js    3.159,49 kB │ gzip: 786,13 kB   ← chunk único
-dist/assets/index-*.css      80,13 kB │ gzip:  15,11 kB
-dist/assets/logo-chm-*.png  626,26 kB
+dist/assets/index-*.js                63,86 kB │ gzip:  18,88 kB   ← entrada
+dist/assets/vendor-react-*.js        186,80 kB │ gzip:  58,68 kB
+dist/assets/vendor-*.js              174,53 kB │ gzip:  64,88 kB
+dist/assets/vendor-router-*.js        12,54 kB │ gzip:   4,59 kB
+dist/assets/vendor-forms-*.js         80,46 kB │ gzip:  22,11 kB   ← diferido
+dist/assets/vendor-calendar-*.js     301,74 kB │ gzip:  72,81 kB   ← diferido
+dist/assets/vendor-charts-*.js       733,93 kB │ gzip: 209,69 kB   ← diferido
+dist/assets/index-*.css               80,13 kB │ gzip:  15,11 kB
 ```
 
-- Vite advierte: *"Some chunks are larger than 500 kB after minification"*.
-- No hay `React.lazy` ni `manualChunks`: todo el código y todas las librerías se cargan al inicio.
-- `npm ls react` muestra **dos copias de React**: 19.1.0 (aplicación) y 18.3.1 (anidada dentro de
-  `@material-tailwind/react@2.0.5`, cuyos peerDependencies declaran `^16 || ^17 || ^18`).
-  Esto duplica runtime y puede romper hooks/contexto en componentes Material.
-- `@heroicons/react` también está duplicado (1.0.6 directo + 2.2.0 transitivo).
+- La entrada solo importa de forma estática `vendor-react`, `vendor-router` y `vendor`: el arranque
+  pesa **~147 kB gzip** más 15 kB de CSS.
+- `React.lazy` + `Suspense` en `App.tsx`: cada pantalla es su propio chunk; `Login` y las guardas
+  quedan estáticas.
+- `manualChunks` en `vite.config.ts` separa `vendor-react`, `vendor-router`, `vendor-charts`,
+  `vendor-calendar`, `vendor-forms` y el resto en `vendor`.
+- `esbuild.drop: ['console']` (solo en `build`) deja el bundle sin ninguna llamada a `console`,
+  propias o de dependencias.
+- `npm ls react` muestra **una sola copia**: 19.1.0. `@heroicons/react` quedó en 1.0.6.
 
 ---
 
@@ -267,10 +311,11 @@ dist/assets/logo-chm-*.png  626,26 kB
 
 | Comprobación | Comando | Resultado |
 |---|---|---|
-| Type-check | `npx tsc -b` | **OK**, sin errores |
+| Type-check | `npm run typecheck` | **OK**, sin errores |
 | Lint | `npm run lint` | **OK**, sin errores ni warnings |
-| Build producción | `npm run build` | **OK** en 1 m 13 s · 3.109 módulos · 1 chunk de 3,16 MB |
-| Pruebas | — | **No existe** suite de pruebas ni script `test` |
+| Build producción | `npm run build` | **OK** · 47 chunks · entrada ≈ 147 kB gzip · 0 llamadas a `console` |
+| Pruebas | `npm run test` | **OK** · 18 archivos / 50 pruebas (Vitest + Testing Library) |
+| React único | `npm ls react` | **OK** · 19.1.0 en todo el árbol |
 
 ---
 

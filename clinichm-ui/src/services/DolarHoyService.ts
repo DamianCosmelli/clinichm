@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 const API_URL = 'https://dolarapi.com/v1/dolares/blue';
 
 export const obtenerCotizacionDolar = async (): Promise<number | null> => {
@@ -9,7 +10,7 @@ export const obtenerCotizacionDolar = async (): Promise<number | null> => {
     const data = await response.json();
     return data?.venta || null; // Retorna el valor de venta del dólar blue
   } catch (error) {
-    console.error('Error al obtener la cotización del dólar:', error);
+    logError('Error al obtener la cotización del dólar:', error);
     return null;
   }
 };

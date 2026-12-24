@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import iconoChevronRight from '../assets/icon-chevron-right-rounded.svg';
@@ -47,7 +48,7 @@ const Cobro: React.FC = () => {
         const sucursalesData = await ListaSucursales(); // Obtener las sucursales
         setSucursales(sucursalesData);
       } catch (error) {
-        console.error('Error al cargar los datos:', error);
+        logError('Error al cargar los datos:', error);
       }
     };
 
@@ -144,7 +145,7 @@ const Cobro: React.FC = () => {
         setDniDisabled(true);
         setMostrarContenedor(true); // Restaurar uso de setMostrarContenedor
       } catch (error) {
-        console.error('Error al buscar paciente por DNI:', error);
+        logError('Error al buscar paciente por DNI:', error);
         setPaciente(null);
         setMostrarContenedor(false); // Restaurar uso de setMostrarContenedor
       }

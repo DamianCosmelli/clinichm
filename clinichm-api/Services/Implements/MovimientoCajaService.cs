@@ -26,7 +26,10 @@ namespace clinichm_api.Services.Implements
         {
             try
             {
-                return (await _repository.GetAllAsync()).Select(m => new MovimientoCajaResponseDTO
+                var movimientos = (await _repository.GetAllAsync()).ToList();
+                var notas = await GetNotasByMovRelationAsync(movimientos.Select(m => m.MovRelation));
+
+                return movimientos.Select(m => new MovimientoCajaResponseDTO
                 {
                     Id = m.Id,
                     IdSucursal = m.IdSucursal,
@@ -43,10 +46,7 @@ namespace clinichm_api.Services.Implements
                     IdEmpleado = m.IdEmpleado,
                     DescripcionRetiro = m.DescripcionRetiro,
                     MovRelation = m.MovRelation,
-                    Notas = _repositoryCobroNotas.GetAllAsync().Result
-                            .FirstOrDefault(n => n.MovId == m.MovRelation)?.Notas
-
-
+                    Notas = notas.TryGetValue(m.MovRelation, out var nota) ? nota : null
                 }).ToList();
             }
             catch (DbUpdateException dbEx)
@@ -59,12 +59,31 @@ namespace clinichm_api.Services.Implements
             }
         }
 
+        /// <summary>
+        /// Resuelve las notas de varios movimientos con una sola consulta y conserva el
+        /// <c>FirstOrDefault</c> histórico por <c>MovId</c>.
+        /// </summary>
+        private async Task<Dictionary<int, string?>> GetNotasByMovRelationAsync(IEnumerable<int> movRelations)
+        {
+            var relaciones = movRelations.Distinct().ToList();
+            if (relaciones.Count == 0) return new Dictionary<int, string?>();
+
+            return (await _repositoryCobroNotas.FindAsync(n => relaciones.Contains(n.MovId)))
+                .GroupBy(n => n.MovId)
+                .ToDictionary(g => g.Key, g => g.First().Notas);
+        }
+
         public async Task<MovimientoCajaResponseDTO?> GetByIdAsync(int id)
         {
             try
             {
                 var movimientoCaja = await _repository.GetByIdAsync(id);
-                return movimientoCaja == null ? null : new MovimientoCajaResponseDTO
+                if (movimientoCaja == null) return null;
+
+                var nota = (await GetNotasByMovRelationAsync(new[] { movimientoCaja.MovRelation }))
+                    .TryGetValue(movimientoCaja.MovRelation, out var notaTexto) ? notaTexto : null;
+
+                return new MovimientoCajaResponseDTO
                 {
                     Id = movimientoCaja.Id,
                     IdSucursal = movimientoCaja.IdSucursal,
@@ -81,9 +100,7 @@ namespace clinichm_api.Services.Implements
                     IdEmpleado = movimientoCaja.IdEmpleado,
                     DescripcionRetiro = movimientoCaja.DescripcionRetiro,
                     MovRelation = movimientoCaja.MovRelation,
-                    Notas = _repositoryCobroNotas.GetAllAsync().Result
-                            .FirstOrDefault(n => n.MovId == movimientoCaja.MovRelation)!.Notas
-
+                    Notas = nota
                 };
             }
             catch (DbUpdateException dbEx)

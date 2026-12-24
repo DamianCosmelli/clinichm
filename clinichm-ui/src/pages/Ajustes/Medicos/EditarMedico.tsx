@@ -1,3 +1,4 @@
+import { logError } from '../../../utils/logger';
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import FormularioNuevoMedico from '../../../components/Medicos/FormularioNuevoMedico';
@@ -35,7 +36,7 @@ const EditarMedico: React.FC = () => {
           });
         }
       } catch (error) {
-        console.error('Error al cargar los datos del médico:', error);
+        logError('Error al cargar los datos del médico:', error);
       }
     };
 
@@ -57,7 +58,7 @@ const EditarMedico: React.FC = () => {
         navigate(`/perfil-medico/${id}`);
       }, 2000);
     } catch (error) {
-      console.error('Error al actualizar el médico:', error);
+      logError('Error al actualizar el médico:', error);
       setMensajeExito('Error al actualizar el médico');
     }
   };

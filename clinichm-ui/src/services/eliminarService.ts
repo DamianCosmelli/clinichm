@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import config from '../api/config';
 import { apiService } from '../api/apiService';
 
@@ -17,7 +18,7 @@ export const deleteEntidad = async (entidad: string, id: number) => {
     }
     
   } catch (error) {
-    console.error('Error al eliminar entidad:', error);
+    logError('Error al eliminar entidad:', error);
     throw error;
   }
 };

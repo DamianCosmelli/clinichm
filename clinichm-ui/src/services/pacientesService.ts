@@ -1,6 +1,8 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { Paciente } from '../models/Paciente';
 import { apiService } from '../api/apiService';
+import { ApiError } from '../api/ApiError';
 
 export const crearPacienteNuevoTurno = async (pacienteData: Paciente) => {
   try {
@@ -33,7 +35,7 @@ export const crearPacienteNuevoTurno = async (pacienteData: Paciente) => {
     const data: Paciente = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al crear paciente:', error);
+    logError('Error al crear paciente:', error);
     throw error;
   }
 };
@@ -46,20 +48,17 @@ export const buscarPacientePorDNI = async (dni: string): Promise<Paciente | null
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ DNI: dni }),
+      // "No existe ese DNI" es parte del flujo de búsqueda, no un error que deba notificarse.
+      skipErrorNotification: true,
     });
-
-    if (!response.ok) {
-      if (response.status === 404) {
-        return null;
-      }
-      const errorText = await response.text();
-      throw new Error(`Error al buscar paciente por DNI: ${errorText}`);
-    }
 
     const data: Paciente = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al buscar paciente por DNI:', error);
+    if (error instanceof ApiError && error.status === 404) {
+      return null;
+    }
+
     throw error;
   }
 };
@@ -82,7 +81,7 @@ export const actualizarPaciente = async (id: number, pacienteData: Paciente) => 
     const data: Paciente = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al actualizar paciente:', error);
+    logError('Error al actualizar paciente:', error);
     throw error;
   }
 };
@@ -101,7 +100,7 @@ export const obtenerPacientes = async (): Promise<Paciente[]> => {
     }
     return data;
   } catch (error) {
-    console.error('Error al obtener pacientes:', error);
+    logError('Error al obtener pacientes:', error);
     throw error;
   }
 };
@@ -122,7 +121,7 @@ export const obtenerPacientebyId = async (id: number) => {
     const data: Paciente = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al obtener paciente:', error);
+    logError('Error al obtener paciente:', error);
     throw error;
   }
 };
@@ -144,7 +143,7 @@ export const obtenerPacientesSoloConsulto = async (): Promise<Paciente[]> => {
     const data: Paciente[] = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al obtener pacientes solo consulto:', error);
+    logError('Error al obtener pacientes solo consulto:', error);
     throw error;
   }
 };
@@ -166,7 +165,7 @@ export const obtenerPacientesSinVisitaEnUltimosMeses = async (meses: number): Pr
     const data: Paciente[] = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al obtener pacientes sin visita en los últimos meses:', error);
+    logError('Error al obtener pacientes sin visita en los últimos meses:', error);
     throw error;
   }
 };

@@ -23,6 +23,13 @@ export default tseslint.config(
         'warn',
         { allowConstantExport: true },
       ],
+      // Ningún archivo llama a `console` directamente: usa utils/logger, que
+      // borra la rama en producción. Así el bundle no filtra mensajes internos.
+      'no-console': 'error',
     },
+  },
+  {
+    files: ['src/utils/logger.ts'],
+    rules: { 'no-console': 'off' },
   },
 )

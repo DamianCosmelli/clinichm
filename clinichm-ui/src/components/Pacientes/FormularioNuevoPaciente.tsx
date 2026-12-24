@@ -1,3 +1,4 @@
+import { logError } from '../../utils/logger';
 import React, { useEffect } from "react";
 import BotonConIcono from "../common/BotonConIcono";
 import iconoPlus from "../../assets/icon-plus-line.svg";
@@ -82,7 +83,7 @@ const FormularioNuevoPaciente: React.FC<{
       setTimeout(() => setMensajeExito(null), 3000);
       reset();
     } catch (error) {
-      console.error("Error al guardar el paciente:", error);
+      logError("Error al guardar el paciente:", error);
       setMensajeExito(null);
     }
   };

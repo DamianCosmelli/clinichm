@@ -2,6 +2,7 @@ using clinichm_api.DTOs;
 using clinichm_api.Models;
 using clinichm_api.Data;
 using clinichm_api.Repositories;
+using clinichm_api.Utils;
 using Microsoft.EntityFrameworkCore;
 
 namespace clinichm_api.Services
@@ -25,7 +26,9 @@ namespace clinichm_api.Services
                     UserName = usuarioDTO.UserName,
                     Nombre = usuarioDTO.Nombre,
                     Apellido = usuarioDTO.Apellido,
-                    Password = EncryptionHelper.Encrypt(usuarioDTO.Password!), // Encriptar la contraseña
+                    PasswordHash = PasswordHasher.Hash(usuarioDTO.Password!), // Hash BCrypt, nunca reversible
+                    SecurityStamp = Guid.NewGuid().ToString(),
+                    Activo = true,
                     RolId = usuarioDTO.RolId,
                     Celular = usuarioDTO.Celular,
                     SucursalID = usuarioDTO.SucursalID
@@ -127,51 +130,29 @@ namespace clinichm_api.Services
                 throw new Exception($"Error al obtener el usuario con ID {id}", ex);
             }
         }
-        // Consulta el password de un usuario consultado por id o username
-        public async Task<UsuarioPassResponseDTO?> GetByIdOrUsernameAsync(UsuarioPassRequestDTO usuarioDTO)
-        {
-            try
-            {
-                var usuario = await _repository.GetByIdOrUsernameAsync(usuarioDTO);
-
-                if (usuario == null)
-                {
-                    return null;
-                }
-
-                return new UsuarioPassResponseDTO
-                {
-                    UserName = usuario.UserName,
-                    Password = EncryptionHelper.Decrypt(usuario.Password!), // Desencriptar la contraseña
-                };
-            }
-            catch (DbUpdateException dbEx)
-            {
-                throw new Exception("Error en la base de datos", dbEx);
-            }
-            catch (Exception ex)
-            {
-                throw new Exception("Ocurrió un error al obtener el usuario.", ex);
-            }
-        }
-
         public async Task<UsuarioResponseDTO> UpdateAsync(int id, UsuarioDTO usuarioDTO)
         {
             try
             {
                 var usuario = await _repository.GetByIdAsync(id);
                 if (usuario == null) return null!;
+                var roleChanged = usuario.RolId != usuarioDTO.RolId;
                 usuario.UserName = usuarioDTO.UserName;
                 usuario.Nombre = usuarioDTO.Nombre;
                 usuario.Apellido = usuarioDTO.Apellido;
-                // Si la contraseña ha sido modificada, encriptarla antes de actualizar
+                // Si la contraseña ha sido modificada, guardar su hash BCrypt
                 if (!string.IsNullOrEmpty(usuarioDTO.Password))
                 {
-                    usuario.Password = EncryptionHelper.Encrypt(usuarioDTO.Password!); // Encriptar la contraseña
+                    usuario.PasswordHash = PasswordHasher.Hash(usuarioDTO.Password!);
                 }
                 usuario.RolId = usuarioDTO.RolId;
                 usuario.Celular = usuarioDTO.Celular;
                 usuario.SucursalID = usuarioDTO.SucursalID;
+                // Un cambio de rol debe invalidar las sesiones emitidas con el rol anterior.
+                if (roleChanged)
+                {
+                    usuario.SecurityStamp = Guid.NewGuid().ToString();
+                }
                 await _repository.UpdateAsync(usuario);
                 return new UsuarioResponseDTO
                 {
@@ -194,7 +175,7 @@ namespace clinichm_api.Services
                 throw new Exception($"Error al actualizar el usuario con ID {id}", ex);
             }
         }
-        public async Task<UsuarioFullDTO?> GetByUserNameAsync(UsuarioAuthDTO usuarioDTO)
+        public async Task<UsuarioFullDTO?> ValidateCredentialsAsync(UsuarioAuthDTO usuarioDTO)
         {
             try
             {
@@ -204,17 +185,18 @@ namespace clinichm_api.Services
                     return null;
                 }
 
-                return new UsuarioFullDTO
+                if (!PasswordMatches(usuario, usuarioDTO.Password ?? string.Empty))
                 {
-                    Id = usuario.Id,
-                    UserName = usuario.UserName,
-                    Nombre = usuario.Nombre,
-                    Apellido = usuario.Apellido,
-                    RolId = usuario.RolId,
-                    Password = EncryptionHelper.Decrypt(usuario.Password!),
-                    Celular = usuario.Celular,
-                    SucursalID = usuario.SucursalID
-                };
+                    return null;
+                }
+
+                // Una cuenta desactivada no puede iniciar sesión aunque la contraseña sea correcta.
+                if (!usuario.Activo)
+                {
+                    return null;
+                }
+
+                return ToFullDto(usuario);
             }
             catch (DbUpdateException dbEx)
             {
@@ -222,9 +204,89 @@ namespace clinichm_api.Services
             }
             catch (Exception ex)
             {
-                throw new Exception($"Error al obtener el usuario {usuarioDTO.UserName}", ex);
+                throw new Exception($"Error al validar el usuario {usuarioDTO.UserName}", ex);
             }
         }
+
+        public async Task<UsuarioFullDTO?> GetAuthUserByIdAsync(int id)
+        {
+            var usuario = await _repository.GetByIdAsync(id);
+            return usuario == null ? null : ToFullDto(usuario);
+        }
+
+        public async Task<bool> ChangePasswordAsync(int userId, string currentPassword, string newPassword)
+        {
+            var usuario = await _repository.GetByIdAsync(userId);
+            if (usuario == null)
+            {
+                return false;
+            }
+
+            if (!PasswordMatches(usuario, currentPassword))
+            {
+                return false;
+            }
+
+            usuario.PasswordHash = PasswordHasher.Hash(newPassword);
+            usuario.SecurityStamp = Guid.NewGuid().ToString();
+            await _repository.UpdateAsync(usuario);
+            return true;
+        }
+
+        public async Task<bool> ResetPasswordAsync(int userId, string newPassword)
+        {
+            var usuario = await _repository.GetByIdAsync(userId);
+            if (usuario == null)
+            {
+                return false;
+            }
+
+            usuario.PasswordHash = PasswordHasher.Hash(newPassword);
+            usuario.SecurityStamp = Guid.NewGuid().ToString();
+            await _repository.UpdateAsync(usuario);
+            return true;
+        }
+
+        /// <summary>
+        /// Rota el stamp para invalidar todas las cookies emitidas al usuario.
+        /// La sesión es sin estado en servidor: rotar el stamp es la revocación.
+        /// </summary>
+        public async Task<bool> RevokeSessionsAsync(int userId)
+        {
+            var usuario = await _repository.GetByIdAsync(userId);
+            if (usuario == null)
+            {
+                return false;
+            }
+
+            usuario.SecurityStamp = Guid.NewGuid().ToString();
+            await _repository.UpdateAsync(usuario);
+            return true;
+        }
+
+        private static UsuarioFullDTO ToFullDto(Usuario usuario) => new()
+        {
+            Id = usuario.Id,
+            UserName = usuario.UserName,
+            Nombre = usuario.Nombre,
+            Apellido = usuario.Apellido,
+            RolId = usuario.RolId,
+            Celular = usuario.Celular,
+            SucursalID = usuario.SucursalID,
+            SecurityStamp = usuario.SecurityStamp,
+            Activo = usuario.Activo
+        };
+
+        /// <summary>
+        /// Verifica una contraseña contra el hash BCrypt guardado. Las filas con el
+        /// cifrado AES heredado no se aceptan: se convierten antes con el migrador de
+        /// una pasada (`--migrate-legacy-passwords`).
+        /// </summary>
+        private static bool PasswordMatches(Usuario usuario, string password) =>
+            !string.IsNullOrEmpty(usuario.PasswordHash)
+            && PasswordHasher.IsBcryptHash(usuario.PasswordHash)
+            && PasswordHasher.Verify(password, usuario.PasswordHash);
+
         public async Task<UsuarioAuthDTO?> ChangePassAsync(UsuarioCambioPassDTO usuarioRequest)
         {
             try
@@ -240,19 +302,19 @@ namespace clinichm_api.Services
                     return null; // Usuario no encontrado
                 }
 
-                if (usuario.Password != EncryptionHelper.Encrypt(usuarioRequest.OldPassword!))
+                if (!PasswordMatches(usuario, usuarioRequest.OldPassword ?? string.Empty))
                 {
                     throw new Exception("La contraseña actual no coincide.");
                 }
 
-                // Actualizar la contraseña en el objeto usuario
-                usuario.Password = EncryptionHelper.Encrypt(usuarioRequest.NewPassword!); // Encriptar la nueva contraseña
+                usuario.PasswordHash = PasswordHasher.Hash(usuarioRequest.NewPassword!);
+                usuario.SecurityStamp = Guid.NewGuid().ToString();
                 await _repository.UpdateAsync(usuario);
 
                 return new UsuarioAuthDTO
                 {
                     UserName = usuario.UserName,
-                    Password = EncryptionHelper.Decrypt(usuario.Password!) // Devolver la contraseña desencriptada
+                    Password = null
                 };
             }
             catch (DbUpdateException dbEx)

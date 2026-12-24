@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { Agenda } from '../models/Agenda';
 import { apiService } from '../api/apiService';
@@ -20,7 +21,7 @@ export const guardarAgenda = async (agenda: Agenda) => {
 
     return data; // Retorna el turno guardado
   } catch (error) {
-    console.error('Error al guardar agenda:', error);
+    logError('Error al guardar agenda:', error);
     throw error;
   }
 };
@@ -48,7 +49,7 @@ export const medicosDisponiblesAgenda = async (fecha: Date, hora: number, sede: 
 
     return data; // Retorna listado de id de medicos disponibles
   } catch (error) {
-    console.error('Error al buscar medicos en agenda:', error);
+    logError('Error al buscar medicos en agenda:', error);
     throw error;
   }
 };
@@ -69,7 +70,7 @@ export const obtenerAgendabyId = async (id: number) => {
     const data: Agenda = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al obtener agenda:', error);
+    logError('Error al obtener agenda:', error);
     throw error;
   }
 };
@@ -92,7 +93,7 @@ export const actualizarAgenda = async (id: number, agendaData: Agenda) => {
     const data: Agenda = await response.json();
     return data;
   } catch (error) {
-    console.error('Error al actualizar agenda:', error);
+    logError('Error al actualizar agenda:', error);
     throw error;
   }
 };

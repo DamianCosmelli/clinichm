@@ -5,7 +5,7 @@ VisualStudioVersion = 17.5.2.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "clinichm-api", "clinichm-api.csproj", "{8722562D-632A-3640-4753-81E86F1CD34D}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tests", "Tests\Tests.csproj", "{0F5B3ED7-A289-4655-B07E-7B9F66B7883E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Tests", "..\clinichm-api.Tests\clinichm-api.Tests.csproj", "{0F5B3ED7-A289-4655-B07E-7B9F66B7883E}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

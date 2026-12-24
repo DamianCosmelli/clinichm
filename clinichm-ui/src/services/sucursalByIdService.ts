@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { apiService } from '../api/apiService';
 
@@ -20,7 +21,7 @@ export const SucursalById = async (sucursalId:number) => {
       nombre: sucursal.nombre,
     };
   } catch (error) {
-    console.error('Error al obtener la sucursal:', error);
+    logError('Error al obtener la sucursal:', error);
     throw error;
   }
 };

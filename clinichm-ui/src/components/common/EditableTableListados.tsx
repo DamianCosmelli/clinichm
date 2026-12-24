@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Typography} from '@material-tailwind/react';
+import { Card, Typography} from './ui';
 import iconoEditar from '../../assets/iconoEditar.svg';
 import iconoGuardar from '../../assets/floppy-disk.svg';
 import iconoCerrar from '../../assets/icon-close.svg';

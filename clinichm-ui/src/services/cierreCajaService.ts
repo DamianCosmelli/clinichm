@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { CierreCaja } from '../models/CierreCaja';
 import { apiService } from '../api/apiService';
@@ -12,7 +13,7 @@ export const fetchCierresCaja = async (): Promise<CierreCaja[]> => {
     });
 
     if (!response.ok) {
-      console.error(`Error HTTP: ${response.status} ${response.statusText}`);
+      logError(`Error HTTP: ${response.status} ${response.statusText}`);
       throw new Error('Error al obtener los cierres de caja');
     }
 
@@ -22,7 +23,7 @@ export const fetchCierresCaja = async (): Promise<CierreCaja[]> => {
       fechaHora: new Date(cierre.fechaHora).toISOString(), // Asegurar formato ISO
     }));
   } catch (error) {
-    console.error('Error al obtener los cierres de caja:', error);
+    logError('Error al obtener los cierres de caja:', error);
     throw error;
   }
 };
@@ -36,7 +37,7 @@ export const ObtenerCierreCajaInfo = async (id: number): Promise<CierreCajaInfo>
     });
 
     if (!response.ok) {
-      console.error(`Error HTTP: ${response.status} ${response.statusText}`);
+      logError(`Error HTTP: ${response.status} ${response.statusText}`);
       throw new Error('Error al obtener la info del cierre de caja');
     }
 
@@ -45,7 +46,7 @@ export const ObtenerCierreCajaInfo = async (id: number): Promise<CierreCajaInfo>
     return data;
 
   } catch (error) {
-      console.error('Error al obtener la info del cierre de caja:', error);
+      logError('Error al obtener la info del cierre de caja:', error);
       throw error;
   }
 };
@@ -60,13 +61,13 @@ export const generarInformeCierreCaja = async (id: number): Promise<Blob> => {
     });
 
     if (!response.ok) {
-      console.error(`Error HTTP: ${response.status} ${response.statusText}`);
+      logError(`Error HTTP: ${response.status} ${response.statusText}`);
       throw new Error('Error al generar el informe del cierre de caja');
     }
 
     return await response.blob(); // Retornar el archivo como Blob
   } catch (error) {
-    console.error('Error al generar el informe del cierre de caja:', error);
+    logError('Error al generar el informe del cierre de caja:', error);
     throw error;
   }
 };
@@ -85,13 +86,13 @@ export const procesarCierreDiario = async (data: {
     });
 
     if (!response.ok) {
-      console.error(`Error HTTP: ${response.status} ${response.statusText}`);
+      logError(`Error HTTP: ${response.status} ${response.statusText}`);
       throw new Error('Error al procesar el cierre de caja');
     }
 
     return response.json(); // Asegurar que devuelve un objeto con 'id'
   } catch (error) {
-    console.error('Error al procesar el cierre de caja:', error);
+    logError('Error al procesar el cierre de caja:', error);
     throw error;
   }
 };
@@ -105,7 +106,7 @@ export const obtenerCierreCaja = async (id: number): Promise<CierreCaja> => {
     });
 
     if (!response.ok) {
-      console.error(`Error HTTP: ${response.status} ${response.statusText}`);
+      logError(`Error HTTP: ${response.status} ${response.statusText}`);
       throw new Error('Error al obtener el cierre de caja');
     }
 
@@ -115,7 +116,7 @@ export const obtenerCierreCaja = async (id: number): Promise<CierreCaja> => {
       fechaHora: new Date(data.fechaHora).toISOString(), // Asegurar formato ISO
     };
   } catch (error) {
-    console.error('Error al obtener el cierre de caja:', error);
+    logError('Error al obtener el cierre de caja:', error);
     throw error;
   }
 };
@@ -132,13 +133,13 @@ export const generarInformeCajaCentral = async (fecha: string): Promise<Blob> =>
     });
 
     if (!response.ok) {
-      console.error(`Error HTTP: ${response.status} ${response.statusText}`);
+      logError(`Error HTTP: ${response.status} ${response.statusText}`);
       throw new Error('Error al generar el informe de caja central');
     }
 
     return await response.blob(); // Retornar el archivo como Blob
   } catch (error) {
-    console.error('Error al generar el informe de caja central:', error);
+    logError('Error al generar el informe de caja central:', error);
     throw error;
   }
 };
@@ -154,13 +155,13 @@ export const cambiarMetodoPagoComision = async (idComision: number): Promise<boo
     });
 
     if (!response.ok) {
-      console.error(`Error HTTP: ${response.status} ${response.statusText}`);
+      logError(`Error HTTP: ${response.status} ${response.statusText}`);
       throw new Error('Error al procesar el cambio de pago de comisión');
     }
 
     return response.json(); // Asegurar que devuelve un objeto con 'id'
   } catch (error) {
-    console.error('Error al procesar el cambio de pago de comisión:', error);
+    logError('Error al procesar el cambio de pago de comisión:', error);
     throw error;
   }
 };

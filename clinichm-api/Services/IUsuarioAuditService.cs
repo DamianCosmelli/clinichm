@@ -10,5 +10,6 @@ namespace clinichm_api.Services
         Task<UsuarioAuditDTO> UpdateAsync(UsuarioAuditReqDTO auditoriaDto);
         Task<bool> DeleteAsync(int id);
         Task<List<UsuarioAuditRespDTO>> GetSessionByUserIdAsync(int usuarioId);
+        Task<List<UsuarioAuditRespDTO>> GetLatestSessionsByUserIdsAsync(IReadOnlyCollection<int> usuarioIds);
     }
 }

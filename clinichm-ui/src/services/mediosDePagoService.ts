@@ -1,3 +1,4 @@
+import { logError } from '../utils/logger';
 import { ENDPOINTS } from '../api/endpoints';
 import { MedioDePago } from '../models/MedioDePago';
 import { apiService } from '../api/apiService';
@@ -21,7 +22,7 @@ export const fetchMediosDePago = async (): Promise<MedioDePago[]> => {
       medioPago: medio.medioPago,
     }));
   } catch (error) {
-    console.error('Error al obtener los medios de pago:', error);
+    logError('Error al obtener los medios de pago:', error);
     throw error;
   }
 };
