@@ -1,5 +1,7 @@
 using clinichm_api.DTOs;
 using clinichm_api.Services;
+using clinichm_api.Utils;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace clinichm_api.Controllers
@@ -16,9 +18,11 @@ namespace clinichm_api.Controllers
         }
 
         [HttpGet]
+        [Authorize(Policy = AuthPolicies.StockManage)]
         public async Task<ActionResult<IEnumerable<ProductoDTO>>> GetAll() => Ok(await _productoService.GetAllAsync());
 
         [HttpGet("{id}")]
+        [Authorize(Policy = AuthPolicies.StockManage)]
         public async Task<ActionResult<ProductoDTO>> GetById(int id)
         {
             var producto = await _productoService.GetByIdAsync(id);
@@ -26,6 +30,7 @@ namespace clinichm_api.Controllers
         }
 
         [HttpPost]
+        [Authorize(Policy = AuthPolicies.CatalogManage)]
         public async Task<ActionResult> Create(ProductoDTO productoDto)
         {
             var newProducto = await _productoService.AddAsync(productoDto);
@@ -33,6 +38,7 @@ namespace clinichm_api.Controllers
         }
 
         [HttpPut("{id}")]
+        [Authorize(Policy = AuthPolicies.CatalogManage)]
         public async Task<ActionResult<ProductoDTO>> Update(int id, ProductoDTO productoDto)
         {
             var updatedProducto = await _productoService.UpdateAsync(id, productoDto);
@@ -40,6 +46,7 @@ namespace clinichm_api.Controllers
         }
 
         [HttpDelete("{id}")]
+        [Authorize(Policy = AuthPolicies.CatalogManage)]
         public async Task<ActionResult> Delete(int id) =>
             await _productoService.DeleteAsync(id) ? NoContent() : NotFound();
     }

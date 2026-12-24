@@ -26,13 +26,16 @@ public class UsuarioFullDTO
 
     public string? Apellido {get; set;}
 
-    public string? Password {get; set;}
-
     public int RolId {get; set;}
 
     public string? Celular {get; set;}
 
     public int SucursalID {get; set;}
+
+    // Estado de seguridad; solo lo consumen el login y la validación de cookie.
+    public string? SecurityStamp { get; set; }
+
+    public bool Activo { get; set; } = true;
 }
 public class UsuarioResponseDTO
 {
@@ -48,18 +51,6 @@ public class UsuarioResponseDTO
     public string? Celular {get; set;}
 
     public int? SucursalID {get; set;}
-}
-
-public class UsuarioPassResponseDTO 
-{
-    public string? UserName {get; set;}
-    public string? Password {get; set;}
-}
-
-public class UsuarioPassRequestDTO 
-{
-    public int? Id {get; set;}
-    public string? UserName {get; set;}
 }
 
 public class UsuarioAuthDTO

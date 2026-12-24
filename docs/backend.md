@@ -2,7 +2,7 @@
 
 Documentación técnica del servicio `clinichm-api` (.NET 8 / ASP.NET Core + EF Core + MySQL).
 
-> Verificado el 2026-12-02 sobre la rama `Refactor` (idéntica a `origin/develop`, commit `6a8d690`).
+> Verificado el 2026-12-07 sobre la rama `improve/etapa-0-critico`, al cierre de T0.7.
 > Resultados de build y tests en la sección [Verificación](#11-verificación-ejecutada).
 
 ---
@@ -13,10 +13,10 @@ API REST monolítica que expone los módulos operativos de una clínica: turnos 
 pacientes y recepción, caja y cobros, comisiones, stock y productos, empleados, sucursales,
 usuarios/roles, auditoría, reportes Excel, integración WhatsApp y cotización del dólar.
 
-- **135 endpoints** distribuidos en **25 controladores**.
+- **137 endpoints** distribuidos en **26 controladores**.
 - **28 entidades** EF Core (Code-First) en **un único `DbContext`**.
-- **28 servicios** de aplicación y **9 repositorios** (1 genérico + 8 específicos).
-- **295 pruebas** xUnit (290 pasan, 5 fallan).
+- **27 servicios** de aplicación y **9 repositorios** (1 genérico + 8 específicos).
+- **331 pruebas** xUnit (326 pasan, 5 fallan).
 - Organización en capas lógicas dentro de **un solo proyecto** (no hay proyectos separados de dominio/infraestructura).
 
 ---
@@ -29,13 +29,13 @@ usuarios/roles, auditoría, reportes Excel, integración WhatsApp y cotización 
 | Entity Framework Core | 8.0.3 | ORM |
 | Pomelo.EntityFrameworkCore.MySql | 8.0.2 | Provider MySQL |
 | MySQL | 8.0.x | Base de datos |
-| JWT Bearer | 8.0.3 | Emisión/validación de tokens |
-| BCrypt.Net-Next | 4.0.3 | Dependencia instalada, **no utilizada** (ver §9) |
+| Cookie Authentication | 8.0.3 | Sesión con cookie `HttpOnly` |
+| BCrypt.Net-Next | 4.0.3 | Hashing de contraseñas (`workFactor` 12) |
 | Serilog | 4.2.0 | Logging a consola + archivo rotativo |
 | Swashbuckle | 6.6.2 | Swagger UI |
 | ClosedXML | 0.104.2 | Importación/exportación Excel |
 | HealthChecks + AspNetCore.HealthChecks.MySql | 8.0.3 / 8.0.1 | `/api/health` |
-| xUnit + Moq + EF InMemory | 2.5.3 / 4.20.70 / 8.0.3 | Pruebas (referenciadas **también** desde el proyecto API) |
+| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | Pruebas (proyecto `Tests/`, excluido del build de la API) |
 
 ---
 
@@ -81,12 +81,12 @@ API en `http://localhost:8080`, MySQL en `localhost:3306`.
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ Controllers (25)          HTTP, Binding, DTO in/out      │
+│ Controllers (26)          HTTP, Binding, DTO in/out      │
 ├──────────────────────────────────────────────────────────┤
-│ Middleware / Filters      Exception, Auth, ApiKey,       │
-│                           NotFound, BadRequest           │
+│ Middleware / Filters      Exception, NotFound,           │
+│                           BadRequest                     │
 ├──────────────────────────────────────────────────────────┤
-│ Services (28)             Lógica de negocio              │
+│ Services (27)             Lógica de negocio              │
 │   Services/Implements/    Implementaciones concretas     │
 ├──────────────────────────────────────────────────────────┤
 │ Repositories (9)          Acceso a datos                 │
@@ -103,10 +103,8 @@ API en `http://localhost:8080`, MySQL en `localhost:3306`.
 ExceptionMiddleware          ← captura 401 y 500, responde JSON
   → UseCors
   → UseHttpsRedirection
-  → UseAuthentication        ← valida JWT si viene en Authorization
-  → AuthenticationMiddleware ← RBAC por AuthRole.json (hoy inerte)
-  → UseAuthorization
-  → ApiKeyFilter (filtro global) ← exige X-API-KEY salvo [Authorize]/[AllowAnonymous]
+  → UseAuthentication        ← valida la cookie de sesión
+  → UseAuthorization         ← exige la política de capacidad del endpoint
   → Controller → Service → Repository → MySQL
   → NotFoundResultFilter / BadRequestResultFilter (normalizan la respuesta)
 ```
@@ -124,18 +122,18 @@ interfaces. Los repositorios se registran de forma explícita (genérico + espec
 ```
 clinichm-api/
 ├── Controllers/          25 controladores REST
-├── Services/             28 interfaces (I*Service.cs)
-│   └── Implements/       28 implementaciones
+├── Services/             27 interfaces (I*Service.cs)
+│   └── Implements/       27 implementaciones
 ├── Repositories/         IRepository<T> + Repository<T> + 8 repositorios específicos
 ├── Models/               30 modelos de persistencia (28 expuestos como DbSet)
 ├── DTOs/                 27 contratos de entrada/salida
 ├── Data/                 AppDbContext, SeedData, UniqueConstraintsConfig, CapitalizeStringConverter
-├── Middleware/           ExceptionMiddleware, AuthenticationMiddleware
-├── Utils/                ApiKeyFilter, NotFoundFilter, BadRequestFilter, EncryptionHelper, JsonDecimalConvert
+├── Middleware/           ExceptionMiddleware
+├── Utils/                AuthPolicies, CookieAuthEvents, PasswordHasher/Policy, filtros, EncryptionHelper (legacy)
 ├── Extensions/           ServiceCollectionExtensions (registro DI)
-├── Migrations/           No versionado en Git (ver §12)
-├── Tests/                Proyecto xUnit anidado dentro del proyecto API
-├── conf/                 appsettings*.json, AuthRole.json, toxinas.json, EncrytionSettings.cs
+├── Migrations/           Versionado en Git; se aplica al arrancar
+├── Tests/                Proyecto xUnit anidado dentro del proyecto API (excluido de su build)
+├── conf/                 appsettings*.json, toxinas.json, EncrytionSettings.cs
 ├── Scripts/              datamodelDB.sql + scripts bash de datos/healthcheck
 ├── Mocks/                Excel/JSON de prueba
 ├── logs/                 Salida de Serilog (ignorado en Git)
@@ -198,48 +196,57 @@ Todos los controladores usan `[Route("api/[controller]")]` y `[ApiController]`.
 | `TratamientosController` | `api/Tratamientos` | 5 | CRUD tratamientos |
 | `TurnosController` | `api/Turnos` | 10 | Agenda, rango de fechas, afectados |
 | `UsuarioAuditController` | `api/UsuarioAudit` | 2 | Historial de sesiones |
-| `UsuarioController` | `api/Usuario` | 9 | ABM, login/logout, cambio de clave |
+| `UsuarioController` | `api/Usuario` | 5 | ABM de usuarios |
+| `AuthController` | `api/auth` | 5 | Login, logout, sesión, cambio y reset de contraseña |
 | `WhatsAppWebhookController` | `api/webhook` | 2 | Webhook Meta/WhatsApp Cloud API |
 
-**Total: 135 endpoints.**
+**Total: 137 endpoints.**
 
 ---
 
 ## 8. Seguridad y autenticación (comportamiento real)
 
-El esquema implementado tiene tres mecanismos superpuestos:
+La sesión se apoya en una **cookie `HttpOnly`** emitida por `AuthController` y validada por el
+middleware de autenticación de ASP.NET Core:
 
-1. **API Key (global, activo)** — `Utils/ApiKeyFilter.cs`
-   Se aplica a todos los endpoints y compara el header `X-API-KEY` contra
-   `ApiSettings:ApiKey` de `conf/appsettings.Development.json`. Se omite solo si el endpoint tiene
-   `[Authorize]` o `[AllowAnonymous]`.
-
-2. **JWT (emitido, no exigido)** — `Services/Implements/AuthServices.cs`
-   `POST api/Usuario/login` valida credenciales y emite un token HS256 (1 h) con claims
-   `Name`, `Role`, `RolID`, `UsuarioId`, `Sucursal`, `SucursalId`.
-   `Program.cs` configura `AddAuthentication().AddJwtBearer(...)` con issuer/audience `clinichm_api`.
-   **No existe ningún atributo `[Authorize]` en los 25 controladores**, por lo que la validación
-   JWT nunca se activa como requisito de acceso.
-
-3. **RBAC por archivo (inerte)** — `Middleware/AuthenticationMiddleware.cs`
-   Lee `conf/AuthRole.json` (`{ "Controlador": { "Accion": ["Rol", ...] } }`) y responde 401/403.
-   El archivo versionado contiene únicamente tres controladores con objetos vacíos, de modo que
-   la matriz de permisos está efectivamente deshabilitada.
+1. **Login** — `POST /api/auth/login` valida las credenciales y crea el `ClaimsPrincipal` con
+   `Name`, `Role`, `rol_id`, `nombre`, `apellido`, `sucursal_id`, `stamp` (SecurityStamp) y
+   `auth_time`. La cookie es `__Host-clinichm` en producción y `clinichm.dev` en desarrollo,
+   `HttpOnly`, `SameSite=Strict`, `Secure` según entorno, 8 h deslizante y 12 h absolutas.
+2. **Autorización por capacidad** — `Utils/AuthPolicies.cs` define ocho políticas
+   (`Users.Manage`, `Catalog.Manage`, `Appointments.Manage`, `Reception.Manage`, `Cash.Operate`,
+   `Stock.Manage`, `Reports.Read`, `Admin.Health`) y los roles que las satisfacen. Cada controlador
+   declara `[Authorize(Policy = ...)]` y `MapControllers().RequireAuthorization()` cierra el
+   resto. Solo login, liveness y webhook son anónimos.
+3. **Revocación** - al cambiar contraseña, cambiar rol, desactivar o hacer logout se rota
+   `Usuario.SecurityStamp`. `CookieAuthEvents.ValidatePrincipal` compara el claim `stamp` contra la
+   base con una caché de 60 s, de modo que una cookie copiada deja de servir.
+4. **Límite de intentos** - `Utils/LoginAttemptLimiter.cs` cuenta los fallos de login en una
+   ventana de un minuto por usuario y por IP; al sexto intento `POST /api/auth/login` responde
+   `429` antes de validar credenciales. Un login correcto reinicia el contador del usuario.
+5. **Webhook** - `POST /api/webhook` no usa sesión pero exige `X-Hub-Signature-256` (HMAC-SHA256
+   sobre el cuerpo crudo con `WhatsAppApi:AppSecret`, comparación de tiempo constante). Sin secreto
+   configurado o con firma inválida responde `401`; `GET` valida `hub.verify_token`.
 
 ### Consecuencia operativa
 
-Hoy el control de acceso real es: **quien tenga la API Key accede a todo el API**. La API Key se
-distribuye al frontend en tiempo de build (`VITE_API_KEY`), por lo que termina embebida en el
-bundle público. El rol del usuario solo se aplica en el cliente (React), no en el servidor.
-El detalle y la propuesta de corrección están en [`mejoras.md`](./mejoras.md) (M-BE-01).
+El servidor decide el acceso: el rol y los permisos que muestra el cliente son informativos. La
+UI solo recibe la cookie y consulta `GET /api/auth/me`; no hay API keys ni tokens en el bundle.
+El antiguo `ApiKeyFilter`, el JWT y `AuthenticationMiddleware` fueron eliminados en T0.6
+(M-BE-01, M-BE-05, M-BE-16).
 
 ### Contraseñas
 
-- Almacenamiento: `EncryptionHelper.Encrypt` (AES-256 con **IV fijo** y clave en configuración).
-- Login: se desencripta la contraseña almacenada y se compara en texto plano
-  (`UsuarioController.cs:97`).
-- Existe `GET api/Usuario/consultarpass?id=|username=` que **devuelve la contraseña desencriptada**.
-- `BCrypt` está referenciado pero la verificación por hash está comentada (`UsuarioController.cs:91`).
+- Almacenamiento: BCrypt con `workFactor` 12 y prefijo `$2` (`Utils/PasswordHasher.cs`).
+- Login: `UsuarioServices` verifica el hash BCrypt; las filas heredadas con cifrado AES se
+  verifican con `Encryption__Key` y se reescriben como BCrypt en el primer login correcto (ventana
+  de migración). Ver detalle en `docs/mejoras.md` (M-BE-03).
+- Política: entre 12 y 128 caracteres, sin restringir el juego de caracteres (`Utils/PasswordPolicy.cs`);
+  se aplica en alta, edición y cambio de contraseña.
+- No existe endpoint que devuelva la contraseña ni el hash. El cambio de contraseña es
+  `POST /api/auth/change-password` (requiere la contraseña actual y reemite la sesión); el reset
+  administrativo es `POST /api/auth/users/{id}/reset-password`. El antiguo endpoint de consulta
+  se eliminó en T0.5 (M-BE-02).
 
 ---
 
@@ -260,16 +267,17 @@ builder.Configuration
 | Archivo | Estado en Git | Contenido |
 |---|---|---|
 | `conf/appsettings.json` | versionado | Solo `Logging` |
-| `conf/appsettings.Development.json` | **versionado** | ConnectionString, `Jwt:SecretKey`, `Encryption:Key/IV`, `ApiSettings:ApiKey`, `WhatsAppApi`, `DolarApi`, `AllowedOrigins: ["*"]` |
-| `conf/appsettings.Production.json` | **no versionado** | Overrides de producción |
-| `conf/AuthRole.json` | versionado | Matriz RBAC (vacía hoy) |
+| `conf/appsettings.Development.json` | versionado | `WhatsAppApi`, `DolarApi`, `AllowedOrigins` |
+| `conf/appsettings.Production.json` | versionado | Overrides de producción sin secretos |
 | `conf/toxinas.json` | versionado | Valores unitarios de toxinas |
+
+Las credenciales (`ConnectionStrings__DefaultConnection`, `WhatsAppApi__AppSecret`,
+`Encryption__Key`/`IV` mientras existan filas AES) se resuelven por variables de entorno.
 
 Variables de entorno relevantes: `ASPNETCORE_ENVIRONMENT`, `TZ`.
 
-> El fichero `appsettings.Production.json` está en `.gitignore` y `docker-compose.yml` no inyecta
-> `ConnectionStrings__DefaultConnection`: un despliegue desde el repositorio no arranca sin ese
-> archivo colocado a mano. Ver M-BE-08.
+> `appsettings.Production.json` está versionado sin secretos; la cadena de conexión llega como
+> `ConnectionStrings__DefaultConnection` desde el entorno o `docker-compose`.
 
 ---
 
@@ -283,8 +291,7 @@ Variables de entorno relevantes: `ASPNETCORE_ENVIRONMENT`, `TZ`.
 - **Repositories**: `Repository<T>` expone `GetAllAsync`, `GetByIdAsync`, `FindAsync`, `AddAsync`,
   `UpdateAsync`, `DeleteAsync`; **cada operación llama a `SaveChangesAsync`** (no hay unidad de trabajo).
 - **DTOs**: un archivo por entidad, con variantes (`XDTO`, `XResponseDTO`, `XFullDTO`).
-- **Filtros**: `ApiKeyFilter` (autorización global), `NotFoundResultFilter` y
-  `BadRequestResultFilter` (normalizan cuerpo de error).
+- **Filtros**: `NotFoundResultFilter` y `BadRequestResultFilter` (normalizan cuerpo de error).
 - **Logging**: Serilog a consola + `logs/log-.log` diario, retención 5 archivos / 10 MB.
 - **Zona horaria**: se obtiene `America/Argentina/Buenos_Aires` al arrancar y se limpia la caché
   de zonas horarias (efecto global en el proceso).
@@ -304,7 +311,7 @@ dotnet build clinichm-api.sln
 
 ```
 dotnet test Tests/Tests.csproj
-→ Total: 295 · Superadas: 290 · Con error: 5
+→ Total: 331 · Superadas: 326 · Con error: 5
 ```
 
 Fallos y causa raíz:
@@ -318,13 +325,13 @@ Fallos y causa raíz:
 | `MovimientoCajaControllerTests.Update_DeberiaActualizarMovimientoCaja` | Propagación del anterior |
 
 Los 5 fallos son **reproducibles y deterministas**: 2 por pruebas no portables, 3 por un defecto de
-producto en `GetByIdAsync`.
+producto en `GetByIdAsync`. Las 33 pruebas de integración de `Tests/Integration/` pasan; cubren los
+12 escenarios de aceptación de ADR-001 §12.
 
 ### Estado del árbol de trabajo
 
 ```
-Rama: Refactor (== origin/develop, 9 commits por delante de origin/main)
-Cambios sin commitear: AGENTS.md (eliminado), opencode.json (eliminado)
+Rama: improve/etapa-0-critico, al cierre de T0.8
 ```
 
 ---
@@ -336,15 +343,14 @@ Cambios sin commitear: AGENTS.md (eliminado), opencode.json (eliminado)
 `Dockerfile` multi-stage: `dotnet/sdk:8.0` → `dotnet/aspnet:8.0`, publica `clinichm-api.csproj`,
 expone 80, volumen `./logs:/app/logs`.
 
-Incluye el workaround `RUN rm -rf Tests` (línea 11) porque el proyecto de pruebas está **dentro**
-del proyecto API y sus dependencias (`xunit`, `Moq`, `EF InMemory`) están declaradas también en
-`clinichm-api.csproj`. Consecuencia verificada: `clinichm-api.deps.json` publica `xunit 2.5.3`.
+El proyecto de pruebas vive en `Tests/` y `clinichm-api.csproj` lo excluye del build, así que la
+imagen no incluye xunit ni Moq.
 
 ### Base de datos
 
-- `Migrations/` está **ignorado por Git** (`.gitignore` y `.dockerignore`), por lo que un clon
-  limpio no puede ejecutar `dotnet ef database update`.
-- El esquema de referencia disponible es `Scripts/datamodelDB.sql`.
+- `Migrations/` está versionado y `Program.cs` aplica las pendientes al arrancar.
+- `conf/appsettings.Production.json` está versionado sin secretos; la cadena de conexión llega por
+  `ConnectionStrings__DefaultConnection`.
 - `docker-compose.yml` levanta `mysql:8.0.40` con `lower_case_table_names=1` y `sql_mode=""`.
 
 ---

@@ -1,3 +1,6 @@
+# Un clon limpio levanta sin archivos manuales: las credenciales y la cadena de conexión
+# tienen valores locales por defecto. Un `.env` (ignorado por Git) los reemplaza; Compose
+# lo lee para interpolar y, si existe, se pasa completo al contenedor con `env_file`.
 services:
   clinichm-api:
     build:
@@ -6,26 +9,42 @@ services:
     ports:
       - "8080:80"
     restart: always
+    env_file:
+      - path: .env
+        required: false
     environment:
-      - ASPNETCORE_ENVIRONMENT=Production
-      - TZ=America/Argentina/Buenos_Aires  # Zona horaria para la API
+      ASPNETCORE_ENVIRONMENT: Production
+      TZ: America/Argentina/Buenos_Aires  # Zona horaria para la API
+      ConnectionStrings__DefaultConnection: "${ConnectionStrings__DefaultConnection:-Server=database;Port=3306;Database=${MYSQL_DATABASE:-clinichmdb};User=${MYSQL_USER:-clinichm};Password=${MYSQL_PASSWORD:-CHANGE_ME_LOCAL_APP};}"
     volumes:
       - ./logs:/app/logs
     depends_on:
-      - database
+      database:
+        condition: service_healthy
 
   database:
     image: mysql:8.0.40
     command: --default-authentication-plugin=mysql_native_password --lower_case_table_names=1 --sql_mode=""
-    container_name: production-db
+    restart: always
+    env_file:
+      - path: .env
+        required: false
     environment:
-      MYSQL_ROOT_PASSWORD: rootpassword
-      MYSQL_DATABASE: clinichmdb
-      MYSQL_USER: produser
-      MYSQL_PASSWORD: prodpassword
-      TZ: America/Argentina/Buenos_Aires  # Zona horaria para MySQL
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-CHANGE_ME_LOCAL_ROOT}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-clinichmdb}
+      MYSQL_USER: ${MYSQL_USER:-clinichm}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-CHANGE_ME_LOCAL_APP}
     ports:
       - "3306:3306"
-    restart: always
     volumes:
       - ./../data/mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+networks:
+  default:
+    name: clinichm-net

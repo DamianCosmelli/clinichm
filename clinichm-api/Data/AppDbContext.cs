@@ -19,12 +19,30 @@ public class AppDbContext : DbContext
         UniqueConstraintsConfig.ApplyUniqueConstraints(modelBuilder);
         SeedData.Configure(modelBuilder);
 
-        // Excluir Password de la conversión
+        // El hash BCrypt debe guardarse literal: el convertidor global capitaliza
+        // todos los strings y corrompería el prefijo $2 y los caracteres del hash.
+        modelBuilder.Entity<Usuario>()
+            .Property(u => u.PasswordHash)
+            .HasMaxLength(255);
+
+        // El stamp es un GUID case-sensitive comparado contra el claim de la cookie;
+        // capitalizarlo rompería esa comparación. La longitud fija se define en la
+        // migración; aquí solo se fija el tipo y la obligatoriedad.
+        modelBuilder.Entity<Usuario>()
+            .Property(u => u.SecurityStamp)
+            .HasMaxLength(36)
+            .IsRequired();
+
+        modelBuilder.Entity<Usuario>()
+            .Property(u => u.Activo)
+            .HasDefaultValue(true);
+
+        // Excluir Password/PasswordHash de la conversión
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
             foreach (var property in entityType.GetProperties())
             {
-                if (property.ClrType == typeof(string) && property.Name == "Password")
+                if (property.ClrType == typeof(string) && (property.Name == "Password" || property.Name == "PasswordHash"))
                 {
                     property.SetValueConverter((ValueConverter?)null);
                 }
@@ -37,6 +55,10 @@ public class AppDbContext : DbContext
                     property.SetValueConverter((ValueConverter?)null);
                 }
                 if (property.ClrType == typeof(string) && property.Name == "UserName")
+                {
+                    property.SetValueConverter((ValueConverter?)null);
+                }
+                if (property.ClrType == typeof(string) && property.Name == "SecurityStamp")
                 {
                     property.SetValueConverter((ValueConverter?)null);
                 }

@@ -16,14 +16,16 @@ interface FormularioNuevoUsuarioProps {
   setMensajeExito: (mensaje: string | null) => void;
   initialValues?: Partial<FormularioNuevoUsuarioData>; // Valores iniciales opcionales
   handleFormSubmit?: (data: FormularioNuevoUsuarioData) => Promise<void>; // Función personalizada para manejar el envío
+  optionalPassword?: boolean; // En edición: vacío conserva la contraseña actual
 }
 
 const FormularioNuevoUsuario: React.FC<FormularioNuevoUsuarioProps> = ({
   setMensajeExito,
   initialValues,
   handleFormSubmit,
+  optionalPassword = false,
 }) => {
-  const { register, handleSubmit, reset, errors } = useFormularioNuevoUsuario(); // Eliminar formState
+  const { register, handleSubmit, reset, errors } = useFormularioNuevoUsuario({ optionalPassword }); // Eliminar formState
   const navigate = useNavigate();
   const [roles, setRoles] = useState<{ id: number; nombre: string }[]>([]);
   const [sucursales, setSucursales] = useState<{ id: number; nombre: string }[]>([]);
@@ -127,14 +129,9 @@ const FormularioNuevoUsuario: React.FC<FormularioNuevoUsuarioProps> = ({
             <label className="label-general">Contraseña</label>
             <input
               {...register('password')}
-              type="text"
-              placeholder="Contraseña"
+              type="password"
+              placeholder={optionalPassword ? "Dejar en blanco para conservar" : "Contraseña"}
               className="input-style"
-              maxLength={12} // Limitar a 12 caracteres
-              onInput={(e) => {
-                const input = e.target as HTMLInputElement;
-                input.value = input.value.replace(/[^a-zA-Z0-9!@#$%]/g, ""); // Permite letras, números y caracteres especiales comunes
-              }}
             />
             <div className="w-full h-full flex justify-start items-center gap-2 ml-4">
               <div className="w-3.5 h-3.5 flex justify-start items-center ">
@@ -142,11 +139,12 @@ const FormularioNuevoUsuario: React.FC<FormularioNuevoUsuarioProps> = ({
                   src={iconoInfo}
                   alt="Información"
                   className="w-3 h-3"
-                  title='Letras (mayúsculas y minúsculas), números y caracteres especiales !@#$%'
                 />
               </div>
-              <span className="text-[#5E5D5D] text-sm font-poppins font-normal leading-[19.6px]" title='Letras (mayúsculas y minúsculas), números y caracteres especiales !@#$%'>
-                  Debe tener entre 6 y 12 caracteres.
+              <span className="text-[#5E5D5D] text-sm font-poppins font-normal leading-[19.6px]">
+                  {optionalPassword
+                    ? 'Dejar en blanco para conservar la contraseña actual; si se escribe, debe tener entre 12 y 128 caracteres.'
+                    : 'Debe tener entre 12 y 128 caracteres.'}
               </span>
           </div> 
             {errors.password && <p className="text-red-500 text-sm">{errors.password.message}</p>}

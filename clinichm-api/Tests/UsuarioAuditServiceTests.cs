@@ -102,12 +102,13 @@ public class UsuarioAuditServicesTests
         await context.SaveChangesAsync();
 
         // Act
+        var beforeUpdate = DateTime.UtcNow;
         var resultUpdate = await service.UpdateAsync(auditoria);
+        var afterUpdate = DateTime.UtcNow;
 
         // Assert
         Assert.NotNull(resultUpdate);
-        Assert.Equal(DateTime.Now.Hour, resultUpdate.LogoutTime!.Value.Hour);
-        Assert.Equal(DateTime.Now.Minute, resultUpdate.LogoutTime!.Value.Minute);
+        Assert.InRange(resultUpdate.LogoutTime!.Value, beforeUpdate.AddSeconds(-1), afterUpdate.AddSeconds(1));
     } 
     [Fact]
     public async Task DeleteAsync_ExistingId_DeletesTurno()

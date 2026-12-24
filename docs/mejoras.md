@@ -9,13 +9,14 @@ Cada hallazgo está **verificado en código o reproducido por un comando**, con 
 
 ## Resumen ejecutivo
 
-Cinco problemas concentran el riesgo real del sistema:
+Cinco problemas concentraban el riesgo real del sistema. La Etapa 0 cerró cuatro de ellos
+(M-BE-01, M-BE-02, M-BE-03 y M-BE-05) y dejó M-SEC-04 con la ventana AES declarada:
 
-1. **El API está abierto a cualquiera que tenga la API Key, y esa key viaja dentro del bundle del frontend.** No hay un solo `[Authorize]` y la matriz de roles del backend está vacía. *(M-BE-01)*
-2. **Existe un endpoint que devuelve la contraseña desencriptada** de cualquier usuario. *(M-BE-02)*
-3. **Las contraseñas no se hashean**: se cifran con AES y IV fijo, es decir, son recuperables y deterministas. *(M-BE-03)*
+1. **El API está abierto a cualquiera que tenga la API Key, y esa key viaja dentro del bundle del frontend.** No hay un solo `[Authorize]` y la matriz de roles del backend está vacía. *(M-BE-01 — resuelto en T0.6)*
+2. **Existe un endpoint que devuelve la contraseña desencriptada** de cualquier usuario. *(M-BE-02 — resuelto en T0.5)*
+3. **Las contraseñas no se hashean**: se cifran con AES y IV fijo, es decir, son recuperables y deterministas. *(M-BE-03 — resuelto en T0.4; la ventana de verificación AES es temporal)*
 4. **Secretos de producción versionados en el repositorio** (JWT, clave AES, API key, usuarios de MySQL). *(M-SEC-04)*
-5. **El JWT se emite pero nunca se exige ni se envía**, por lo que la autenticación del servidor es decorativa. *(M-BE-05)*
+5. **El JWT se emite pero nunca se exige ni se envía**, por lo que la autenticación del servidor es decorativa. *(M-BE-05 — resuelto en T0.6/T0.7)*
 
 El resto es deuda técnica manejable: 5 tests en rojo con causas claras, un `NullReferenceException`
 real, despliegue no reproducible, bundle de 3,16 MB con React duplicado y ausencia total de pruebas
@@ -24,7 +25,7 @@ de frontend.
 ### Fortalezas a preservar
 
 - `dotnet build` limpio: **0 warnings, 0 errores**.
-- **295 pruebas** de backend con buena cobertura por servicio y controlador.
+- **320 pruebas** de backend (unitarias + integración) con buena cobertura por servicio y controlador.
 - `tsc -b` y `eslint` del frontend pasan sin errores.
 - Separación Controller → Service → Repository consistente y DTOs en todas las fronteras.
 - Migración inicial, health checks, Serilog, Swagger y Docker ya resueltos.
@@ -88,6 +89,10 @@ de frontend.
 
 ## M-BE-01 — La autorización real no existe; la API Key es pública
 
+**Estado:** `hecho` (T0.6, 2026-12-07) — `MapControllers().RequireAuthorization()` por defecto, ocho
+políticas de capacidad en `AuthPolicies` y `[AllowAnonymous]` solo en login, liveness y webhook. La
+API Key y su filtro fueron eliminados.
+
 **Evidencia**
 - `grep "[Authorize" Controllers/*.cs` → **0 coincidencias** en los 25 controladores.
 - `Utils/ApiKeyFilter.cs:22-31`: exige `X-API-KEY` en todos los endpoints y la compara con `ApiSettings:ApiKey`.
@@ -114,7 +119,10 @@ leer y modificar pacientes, turnos, caja, stock y usuarios. El login y el rol no
 
 ---
 
-## M-BE-02 — `consultarpass` devuelve contraseñas en texto claro
+## M-BE-02 - `consultarpass` devuelve contraseñas en texto claro
+
+**Estado:** `hecho` (T0.5, 2026-12-06) — el endpoint y su uso en la UI fueron eliminados; el
+reemplazo es el flujo autenticado de cambio de contraseña.
 
 **Evidencia**
 - `Controllers/UsuarioController.cs:63-80` → `GET api/Usuario/consultarpass?id=|username=`.
@@ -133,7 +141,12 @@ sustituirlo por un flujo de *reset* con token de un solo uso, expiración y audi
 
 ---
 
-## M-BE-03 — Contraseñas con cifrado reversible y IV fijo
+## M-BE-03 - Contraseñas con cifrado reversible y IV fijo
+
+**Estado:** `parcial` (T0.4, 2026-12-04) — las contraseñas nuevas se guardan como BCrypt
+(`workFactor` 12) y la columna `Password` fue eliminada; AES sobrevive solo para verificar filas
+heredadas y se reescriben en el primer login correcto. Falta retirar `Encryption__Key`/`IV` cuando
+no queden filas AES (ventana declarada en la Etapa 0).
 
 **Evidencia**
 - `Utils/EncryptionHelper.cs` cifra/descifra con AES y `IV` tomado de configuración (fijo para todos los registros).
@@ -156,7 +169,11 @@ sustituirlo por un flujo de *reset* con token de un solo uso, expiración y audi
 
 ---
 
-## M-SEC-04 — Secretos versionados en el repositorio
+## M-SEC-04 - Secretos versionados en el repositorio
+
+**Estado:** `hecho` (T0.1, 2026-12-04) — los secretos salieron de archivos rastreados y se rotaron;
+`.env.example` lleva marcadores, `Scripts/check-secrets.ps1` corre en pre-commit (0 hallazgos sobre
+el árbol) y las claves AES quedan solo para la ventana legacy de M-BE-03.
 
 **Evidencia (archivos rastreados por Git)**
 
@@ -187,6 +204,10 @@ Se combinan con M-BE-01/M-BE-03 y convierten una filtración del repo en comprom
 # Alto
 
 ## M-BE-05 — El JWT se emite pero no se exige ni se envía
+
+**Estado:** `hecho` (T0.6/T0.7, 2026-12-07) — el JWT fue reemplazado por una cookie de sesión
+`HttpOnly` validada en el servidor; la UI la envía con `credentials: 'include'` y la descubre con
+`GET /api/auth/me`.
 
 **Evidencia**
 - `Program.cs:69-82` configura `AddJwtBearer`.
@@ -265,7 +286,11 @@ Se combinan con M-BE-01/M-BE-03 y convierten una filtración del repo en comprom
 
 ---
 
-## M-BE-08 — El despliegue no es reproducible desde el repositorio
+## M-BE-08 - El despliegue no es reproducible desde el repositorio
+
+**Estado:** `hecho` (T0.2/T0.3, 2026-12-04) — `Migrations/` está versionado, `Database:*` se resuelve
+por entorno y el arranque aplica migraciones pendientes; compose levanta API + MySQL desde un clon
+limpio y `GET /api/health` responde a través de nginx.
 
 **Evidencia**
 - `Migrations/` está en `.gitignore` **y** en `.dockerignore`: `git ls-files clinichm-api/Migrations` → vacío.
@@ -463,6 +488,8 @@ mantener el detalle solo en el log.
 
 ## M-BE-13 — Login sin rate limiting ni bloqueo
 
+**Estado:** `hecho` (T0.8, 2026-12-10) - `LoginAttemptLimiter` sobre `IMemoryCache` cuenta cinco fallos por minuto por usuario y por IP y responde `429` antes de validar credenciales; no incluye bloqueo persistente (`423`) ni backoff progresivo.
+
 **Evidencia** `UsuarioController.cs:82-135` no tiene throttling; no hay `AddRateLimiter` en `Program.cs`.
 
 **Impacto** Fuerza bruta ilimitada sobre `api/Usuario/login` (y la política de contraseñas permite
@@ -503,6 +530,9 @@ También `ExcelServices.cs:78` usa `Console.WriteLine` en lugar de `ILogger`.
 ---
 
 ## M-BE-16 — Comparación de API Key no constante en tiempo
+
+**Estado:** `hecho` (T0.6, 2026-12-07) — `ApiKeyFilter` fue eliminado junto con la API Key; la
+superficie ya no existe.
 
 **Evidencia** `ApiKeyFilter.cs:28`: `key != _apiKey` compara strings con salida temprana.
 
@@ -576,6 +606,9 @@ al output (`<None CopyToOutputDirectory="PreserveNewest" />`). Eliminar el path 
 
 ## M-FE-05 — `logout` puede lanzar `TypeError` al expirar el token
 
+**Estado:** `hecho` (T0.7, 2026-12-07) — `logout` ya no accede a `user!.usuarioId`: llama a
+`POST /api/auth/logout`, limpia el estado y navega aunque la sesión haya expirado.
+
 **Evidencia** `src/utils/authProvider.tsx:149-150`:
 ```ts
 localStorage.removeItem("token");
@@ -595,6 +628,9 @@ como parámetro, limpiar el timer con `clearTimeout` en cleanup y navegar a `/lo
 ---
 
 ## M-FE-06 — `apiBaseUrl` por defecto inválido
+
+**Estado:** `parcial` (T0.7, 2026-12-07) - `config.ts` usa `/` como base por defecto y el bundle ya no
+rompe al importarse sin `VITE_API_BASE_URL`. Falta la validación explícita al cargar.
 
 **Evidencia** `src/api/config.ts:2`: `apiBaseUrl: import.meta.env.VITE_API_BASE_URL || '/'`.
 `config.endpoints.ts` hace `new URL('api/Medicos', config.apiBaseUrl)`. **Verificado en Node**:
@@ -628,6 +664,10 @@ el contrato de error es distinto según el servicio.
 
 ## M-FE-08 — Política de contraseña inconsistente entre capas
 
+**Estado:** `hecho` (T0.4/T0.7, 2026-12-07) — la regla vive en `Utils/PasswordPolicy.cs` (12-128,
+sin restricción de caracteres); `LoginForm` no filtra ni trunca y `PasswordResetForm` valida el
+mismo mínimo antes de enviar.
+
 **Evidencia**
 - `src/components/Login/LoginForm.tsx:97-101`: filtra a `[a-zA-Z0-9!@#$%]` en `onInput`, mutando
   silenciosamente lo que el usuario escribe.
@@ -645,6 +685,9 @@ permitir cualquier carácter imprimible, longitud mínima 12, y no truncar entra
 ---
 
 ## M-FE-09 — Token en `localStorage` sin renovación
+
+**Estado:** `hecho` (T0.7, 2026-12-07) — la UI ya no guarda ningún token: la sesión es una cookie
+`HttpOnly` con expiración deslizante de 8 h y tope de 12 h. `jwt-decode` fue eliminado.
 
 **Evidencia** `authProvider.tsx:90` (`localStorage.setItem`), `:34` (lectura), sin refresh token.
 
@@ -705,10 +748,14 @@ Mientras tanto, `overrides` en `package.json` para forzar una sola copia de Reac
 
 # Bajo
 
-## M-BE-21 — READMEs desactualizados
+## M-BE-21 - READMEs desactualizados
+
+**Estado:** `parcial` (T0.6/T0.7, 2026-12-07) — ambos README se actualizaron para la sesión por
+cookie, las políticas, el conteo de pruebas y las variables de entorno. Falta la verificación
+automática del inventario de controladores.
 
 `clinichm-api/README.md` describe `Services/Implements/` como si estuviera vacío, lista 62 tests
-(hay 295) y menciona 28 DbSets con nombres que no coinciden uno a uno. `clinichm-ui/README.md`
+(hay 320) y menciona 28 DbSets con nombres que no coinciden uno a uno. `clinichm-ui/README.md`
 omite módulos existentes (`Reportes/Paciente`, `stock/NuevoIngreso`).
 
 **Propuesta** Regenerar los README a partir de esta documentación y añadir una verificación en CI
@@ -768,7 +815,7 @@ estado vacío ni reintento.
 ### Fase 0 — Contención de seguridad (1–2 días)
 
 1. M-SEC-04: rotar y sacar secretos del repo.
-2. M-BE-02: eliminar `consultarpass` y su uso en el frontend.
+2. M-BE-02: eliminar `consultarpass` y su uso en el frontend. ✅ (T0.5)
 3. M-BE-03: hashear contraseñas con BCrypt + migración.
 4. M-BE-01 + M-BE-05: `[Authorize]` por defecto, `Authorization` desde el frontend,
    `AuthRole` reemplazado por políticas.

@@ -37,6 +37,7 @@ Principales módulos:
 | **Frontend** | React 19 + Vite 6 + TypeScript 5.7 + Tailwind CSS 4 | [clinichm-ui/README.md](clinichm-ui/README.md) |
 
 Documentación técnica ampliada, verificada y con puntos de mejora priorizados: [docs/](docs/README.md).
+Plan de ejecución por etapas y metodología: [odd/](odd/README.md).
 
 ## Prerrequisitos
 
@@ -49,9 +50,13 @@ Ver archivo `.devcontainer/` en la raíz.
 
 ### Backend
 
+Los secretos se resuelven por variables de entorno. Copiar `clinichm-api/.env.example`
+a `clinichm-api/.env` y completar los valores.
+
 ```bash
 cd clinichm-api
 dotnet restore
+. ./Scripts/dev-env.ps1   # carga .env en la sesión (PowerShell)
 dotnet run
 ```
 
@@ -61,6 +66,7 @@ Swagger disponible en `http://localhost:5121/swagger`.
 
 ```bash
 cd clinichm-ui
+cp .env.example .env   # completar VITE_API_KEY
 npm install
 npm run dev
 ```

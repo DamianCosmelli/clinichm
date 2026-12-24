@@ -4,3 +4,4 @@ nul
 
 # Base de datos
 .devcontainer/mysql-data
+/data/

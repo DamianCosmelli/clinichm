@@ -30,30 +30,6 @@ export const ListaUsuarios = async (): Promise<Usuario[]> => {
   }
 };
 
-export const ObtenerPasswordUsuario = async (id?: number, userName?: string): Promise<string> => {
-  try {
-    const params = new URLSearchParams();
-    if (id) params.append('id', id.toString());
-    if (userName) params.append('username', userName);
-
-    const response = await apiService(`${ENDPOINTS.USUARIO_CONSULTAR_PASS}?${params.toString()}`, {
-      headers: {
-        Accept: 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error('Error al obtener la contraseña del usuario');
-    }
-
-    const data = await response.json();
-    return data.password; // Asumimos que el endpoint devuelve un objeto con la propiedad "password"
-  } catch (error) {
-    console.error('Error al obtener la contraseña del usuario:', error);
-    throw error;
-  }
-};
-
 export const crearUsuario = async (usuario: Partial<Usuario>): Promise<void> => {
   try {
     const response = await apiService(ENDPOINTS.USUARIOS, {
@@ -112,71 +88,4 @@ export const buscarUsuario = async (id: number): Promise<Usuario> => {
   }
 };
 
-export const loginUsuario = async (usuario: string, pass:string): Promise<string> => {
-  try {
-    const response = await apiService(`${ENDPOINTS.USUARIOS}/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-          "userName": usuario,
-          "password": pass
-        }),
-    });
 
-    if (!response.ok) {
-      //throw new Error('Error al crear el usuario');
-      return ''; // Retornar una cadena vacía en caso de error
-    } 
-    
-    const data = await response.json();
-    return data.token; // Retornar los datos del usuario autenticado
-    
-  } catch (error) {
-    console.error('Error al crear el usuario:', error);
-    throw error;
-  }
-};
-export const logoutUsuario = async (usuarioId: string): Promise<void> => {
-  try {
-    const response = await apiService(`${ENDPOINTS.USUARIOS}/logout/${usuarioId}`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error('Error al crear el usuario');
-    } 
-    
-  } catch (error) {
-    console.error('Error al crear el usuario:', error);
-    throw error;
-  }
-};
-export const cambiarPassUsuario = async (usuario: string, oldPass:string, newPass: string): Promise<boolean> => {
-  try {
-    const response = await apiService(`${ENDPOINTS.USUARIOS}/cambiarpass`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-          "userName": usuario,
-          "oldPassword": oldPass,
-          "newPassword": newPass
-        }),
-    });
-
-    if (!response.ok) {
-      return false; 
-    } 
-    return true; 
-    
-  } catch (error) {
-    console.error('Error al crear el usuario:', error);
-    throw error;
-  }
-};

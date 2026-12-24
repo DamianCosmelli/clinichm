@@ -10,19 +10,6 @@ namespace clinichm_api.Tests;
 
 public class UsuarioServicesTests
 {
-    public UsuarioServicesTests()
-    {
-        // Ensure EncryptionHelper is initialized for all tests
-        var encryptionSettings = Microsoft.Extensions.Options.Options.Create(
-            new EncryptionSettings
-            {
-                Key = "TestEncryptionKey123456789012345",
-                IV = "TestIV1234567890"
-            } 
-        );
-        EncryptionHelper.Initialize(encryptionSettings); // Use a 32-char key for AES-256
-    }
-
     private AppDbContext CreateNewContext()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
@@ -40,8 +27,8 @@ public class UsuarioServicesTests
 
         // Setup test
         context.Usuario.AddRange(
-            new Usuario {UserName="user1", Nombre = "Adrian", Apellido = "Peralta", Password="pass123", RolId=1, Celular="1155556759" , SucursalID=1},
-            new Usuario {UserName="user2", Nombre = "Carlos", Apellido = "Ramirez", Password="pass456", RolId=1, Celular="1155559077", SucursalID=1 }
+            new Usuario {UserName="user1", Nombre = "Adrian", Apellido = "Peralta", PasswordHash ="pass123", RolId=1, Celular="1155556759" , SucursalID=1},
+            new Usuario {UserName="user2", Nombre = "Carlos", Apellido = "Ramirez", PasswordHash ="pass456", RolId=1, Celular="1155559077", SucursalID=1 }
             );
         await context.SaveChangesAsync();
 
@@ -60,7 +47,7 @@ public class UsuarioServicesTests
         var service = new UsuarioServices(new UsuarioRepository(context));
 
         // Setup test
-        var Usuario = new Usuario {UserName="user1", Nombre = "Adrian", Apellido = "Peralta", Password="pass123", RolId=1, Celular="1155556759", SucursalID=1 };
+        var Usuario = new Usuario {UserName="user1", Nombre = "Adrian", Apellido = "Peralta", PasswordHash ="pass123", RolId=1, Celular="1155556759", SucursalID=1 };
         context.Usuario.Add(Usuario);
         await context.SaveChangesAsync();
 
@@ -80,109 +67,6 @@ public class UsuarioServicesTests
 
         // Act
         var result = await service.GetByIdAsync(99);
-
-        // Assert
-        Assert.Null(result);
-    }
-
-    [Fact]
-    public async Task GetByIdOrUsernameAsync_ExistingIdAndUserName_ReturnsUsuarioPassDTO()
-    {
-        using var context = CreateNewContext();
-        var service = new UsuarioServices(new UsuarioRepository(context));
-
-        // Setup test
-        var Usuario = new Usuario {UserName="user1", Nombre = "Adrian", Apellido = "Peralta", Password="pass123", RolId=1, Celular="1155556759", SucursalID=1};
-        var usuarioReq0 = new UsuarioDTO { UserName=Usuario.UserName, Apellido=Usuario.Apellido,Password=Usuario.Password, RolId=Usuario.RolId, Celular=Usuario.Celular, SucursalID=Usuario.SucursalID, Nombre=Usuario.Nombre};
-        var us = await service.AddAsync(usuarioReq0);
-
-        // Act
-        var usuarioReq = new UsuarioPassRequestDTO {Id=us!.Id, UserName=Usuario.UserName};
-        var result = await service.GetByIdOrUsernameAsync(usuarioReq);
-
-        // Assert
-        Assert.NotNull(result);
-        Assert.Equal("user1", result.UserName);
-        Assert.Equal(Usuario.Password, result.Password);
-    }
-
-        [Fact]
-    public async Task GetByIdOrUsernameAsync_ExistingIdOnly_ReturnsUsuarioPassDTO()
-    {
-        using var context = CreateNewContext();
-        var service = new UsuarioServices(new UsuarioRepository(context));
-
-        // Setup test
-        var Usuario = new Usuario {UserName="user1", Nombre = "Adrian", Apellido = "Peralta", Password="pass123", RolId=1, Celular="1155556759", SucursalID=1};
-        var usuarioReq0 = new UsuarioDTO { UserName=Usuario.UserName, Apellido=Usuario.Apellido,Password=Usuario.Password, RolId=Usuario.RolId, Celular=Usuario.Celular, SucursalID=Usuario.SucursalID, Nombre=Usuario.Nombre};
-        var us = await service.AddAsync(usuarioReq0);
-
-        // Act
-        var usuarioReq = new UsuarioPassRequestDTO {Id=us!.Id};
-        var result = await service.GetByIdOrUsernameAsync(usuarioReq);
-
-        // Assert
-        Assert.NotNull(result);
-        Assert.Equal("user1", result.UserName);
-        Assert.Equal(Usuario.Password, result.Password);
-    }
-            [Fact]
-    public async Task GetByIdOrUsernameAsync_ExistingUserNameOnly_ReturnsUsuarioPassDTO()
-    {
-        using var context = CreateNewContext();
-        var service = new UsuarioServices(new UsuarioRepository(context));
-
-        // Setup test
-        var Usuario = new Usuario {UserName="user1", Nombre = "Adrian", Apellido = "Peralta", Password="pass123", RolId=1, Celular="1155556759", SucursalID=1};
-        var usuarioReq0 = new UsuarioDTO { UserName=Usuario.UserName, Apellido=Usuario.Apellido,Password=Usuario.Password, RolId=Usuario.RolId, Celular=Usuario.Celular, SucursalID=Usuario.SucursalID, Nombre=Usuario.Nombre};
-        var us = await service.AddAsync(usuarioReq0);
-
-        // Act
-        var usuarioReq = new UsuarioPassRequestDTO {UserName=Usuario.UserName};
-        var result = await service.GetByIdOrUsernameAsync(usuarioReq);
-
-        // Assert
-        Assert.NotNull(result);
-        Assert.Equal("user1", result.UserName);
-        Assert.Equal(Usuario.Password, result.Password);
-    }
-
-    [Fact]
-    public async Task GetByIdOrUsernameAsync_NonExistingIdandUsername_ReturnsNull()
-    {
-        using var context = CreateNewContext();
-        var service = new UsuarioServices(new UsuarioRepository(context));
-
-        // Act
-        var usuarioReq = new UsuarioPassRequestDTO {Id=99, UserName="Juan"};
-        var result = await service.GetByIdOrUsernameAsync(usuarioReq);
-
-        // Assert
-        Assert.Null(result);
-    }
-    [Fact]    
-    public async Task GetByIdOrUsernameAsync_NonExistingIdOnly_ReturnsNull()
-    {
-        using var context = CreateNewContext();
-        var service = new UsuarioServices(new UsuarioRepository(context));
-
-        // Act
-        var usuarioReq = new UsuarioPassRequestDTO {Id=99};
-        var result = await service.GetByIdOrUsernameAsync(usuarioReq);
-
-        // Assert
-        Assert.Null(result);
-    }
-        
-    [Fact]
-    public async Task GetByIdOrUsernameAsync_NonExistingUserNameOnly_ReturnsNull()
-    {
-        using var context = CreateNewContext();
-        var service = new UsuarioServices(new UsuarioRepository(context));
-
-        // Act
-        var usuarioReq = new UsuarioPassRequestDTO {UserName="Juan"};
-        var result = await service.GetByIdOrUsernameAsync(usuarioReq);
 
         // Assert
         Assert.Null(result);
@@ -214,7 +98,7 @@ public class UsuarioServicesTests
         var service = new UsuarioServices(new UsuarioRepository(context));
 
         // Setup test
-        var Usuario = new Usuario {UserName="user100", Nombre = "Adrian", Apellido = "Peralta", Password="pass123", RolId=1, Celular="1155556759", SucursalID=1 };
+        var Usuario = new Usuario {UserName="user100", Nombre = "Adrian", Apellido = "Peralta", PasswordHash ="pass123", RolId=1, Celular="1155556759", SucursalID=1 };
         context.Usuario.Add(Usuario);
         await context.SaveChangesAsync();
 
@@ -253,7 +137,7 @@ public class UsuarioServicesTests
         var service = new UsuarioServices(new UsuarioRepository(context));
 
         // Setup test
-        var Usuario = new Usuario {UserName="user100", Nombre = "Adrian", Apellido = "Peralta", Password="pass123", RolId=1, Celular="1155556759", SucursalID=1 };
+        var Usuario = new Usuario {UserName="user100", Nombre = "Adrian", Apellido = "Peralta", PasswordHash ="pass123", RolId=1, Celular="1155556759", SucursalID=1 };
         context.Usuario.Add(Usuario);
         await context.SaveChangesAsync();
 
@@ -281,20 +165,20 @@ public class UsuarioServicesTests
 
 
     [Fact]
-    public async Task GetByUserNameAsync_ExistingUsaerName_ReturnsUsuarioDTO()
+    public async Task ValidateCredentialsAsync_ExistingUserName_ReturnsUser()
     {
         using var context = CreateNewContext();
         var service = new UsuarioServices(new UsuarioRepository(context));
 
         // Setup test
-        var Usuario = new Usuario {UserName="user1", Nombre = "Adrian", Apellido = "Peralta", Password="pass123", RolId=1, Celular="1155556759", SucursalID=1 };
-        var usuarioReq0 = new UsuarioDTO { UserName=Usuario.UserName, Apellido=Usuario.Apellido,Password=Usuario.Password, RolId=Usuario.RolId, Celular=Usuario.Celular, SucursalID=Usuario.SucursalID, Nombre=Usuario.Nombre};
+        var Usuario = new Usuario {UserName="user1", Nombre = "Adrian", Apellido = "Peralta", PasswordHash ="pass123", RolId=1, Celular="1155556759", SucursalID=1 };
+        var usuarioReq0 = new UsuarioDTO { UserName=Usuario.UserName, Apellido=Usuario.Apellido,Password="pass123", RolId=Usuario.RolId, Celular=Usuario.Celular, SucursalID=Usuario.SucursalID, Nombre=Usuario.Nombre};
         var us = await service.AddAsync(usuarioReq0);
 
-        var usuarioAuthDTO = new UsuarioAuthDTO{UserName=Usuario.UserName, Password=Usuario.Password};
+        var usuarioAuthDTO = new UsuarioAuthDTO{UserName=Usuario.UserName, Password="pass123"};
 
         // Act
-        var result = await service.GetByUserNameAsync(usuarioAuthDTO);
+        var result = await service.ValidateCredentialsAsync(usuarioAuthDTO);
 
         // Assert
         Assert.NotNull(result);
@@ -304,7 +188,7 @@ public class UsuarioServicesTests
     }
 
     [Fact]
-    public async Task GetByUserNameAsync_NonExistingUserName_ReturnsNull()
+    public async Task ValidateCredentialsAsync_NonExistingUserName_ReturnsNull()
     {
         using var context = CreateNewContext();
         var service = new UsuarioServices(new UsuarioRepository(context));
@@ -313,10 +197,11 @@ public class UsuarioServicesTests
         var usuarioAuthDTO = new UsuarioAuthDTO{UserName="Jaime", Password="Siempre500"};
 
         // Act
-        var result = await service.GetByUserNameAsync(usuarioAuthDTO);
+        var result = await service.ValidateCredentialsAsync(usuarioAuthDTO);
 
         // Assert
         Assert.Null(result);
     }
 
 }
+

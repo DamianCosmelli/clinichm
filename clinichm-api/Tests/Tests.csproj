@@ -18,7 +18,15 @@
     <PackageReference Include="xunit" Version="2.5.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="8.0.3" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.3" />
     <PackageReference Include="Moq" Version="4.20.70" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- El arranque de Program lee appsettings desde <cwd>/conf. Las pruebas de
+         integración corren con su propio directorio de salida, así que copiamos
+         la carpeta de configuración de la API al output del proyecto de tests. -->
+    <Content Include="..\conf\**\*.json" Link="conf\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

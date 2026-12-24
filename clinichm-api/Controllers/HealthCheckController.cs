@@ -1,3 +1,5 @@
+using clinichm_api.Utils;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using System.Text.Json;
@@ -13,8 +15,23 @@ public class HealthCheckController : ControllerBase
         _healthCheckService = healthCheckService;
     }
 
+    /// <summary>
+    /// Liveness anónimo: confirma que el proceso responde, sin exponer el detalle
+    /// de los chequeos ni sus mensajes de error.
+    /// </summary>
     [HttpGet]
-    public async Task<IActionResult> CheckHealth()
+    [AllowAnonymous]
+    public IActionResult CheckHealth()
+    {
+        return Ok(new { status = HealthStatus.Healthy.ToString() });
+    }
+
+    /// <summary>
+    /// Salud detallada, restringida a Admin.Health.
+    /// </summary>
+    [HttpGet("details")]
+    [Authorize(Policy = AuthPolicies.AdminHealth)]
+    public async Task<IActionResult> CheckHealthDetails()
     {
         var report = await _healthCheckService.CheckHealthAsync();
 
@@ -25,7 +42,7 @@ public class HealthCheckController : ControllerBase
             {
                 name = e.Key,
                 status = e.Value.Status.ToString(),
-                description = e.Value.Exception?.Message, // Solo mensaje de error
+                description = e.Value.Exception?.Message,
                 duration = e.Value.Duration.TotalMilliseconds
             }),
             totalDuration = report.TotalDuration.TotalMilliseconds

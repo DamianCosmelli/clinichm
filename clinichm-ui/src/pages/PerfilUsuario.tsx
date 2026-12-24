@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import iconoChevronRight from '../assets/icon-chevron-right-rounded.svg';
-import { ListaUsuarios, ObtenerPasswordUsuario } from '../services/usuariosService';
+import { ListaUsuarios } from '../services/usuariosService';
 import { ListaRoles } from '../services/rolesService';
 import { ListaSucursales } from '../services/sucursalesService';
 import { ObtenerUsuarioAudit } from '../services/usuarioAuditService';
@@ -25,13 +25,11 @@ const PerfilUsuario: React.FC = () => {
     celular: string;
     rol: string;
     sucursal: string;
-    password: string;
   } | null>(null);
   const [auditorias, setAuditorias] = useState<
     { ip: string; navegador: string; ultimoAcceso: string; estado: string }[]
   >([]);
   const [mostrarModal, setMostrarModal] = useState(false);
-  const [mostrarPassword, setMostrarPassword] = useState(false);
 
   useEffect(() => {
     const fetchUsuario = async () => {
@@ -42,7 +40,6 @@ const PerfilUsuario: React.FC = () => {
 
         const usuarioEncontrado = usuarios.find((u) => u.id === Number(id));
         if (usuarioEncontrado) {
-          const password = await ObtenerPasswordUsuario(usuarioEncontrado.id);
           const rol = roles.find((r) => r.id === usuarioEncontrado.rolId)?.nombre || 'N/A';
           const sucursal = sucursales.find((s) => s.id === usuarioEncontrado.sucursalID)?.nombre || 'N/A';
 
@@ -53,7 +50,6 @@ const PerfilUsuario: React.FC = () => {
             celular: usuarioEncontrado.celular,
             rol,
             sucursal,
-            password,
           });
         }
       } catch (error) {
@@ -134,10 +130,7 @@ const PerfilUsuario: React.FC = () => {
             <div className="w-full h-full flex justify-start items-start gap-6">
               <DatosAcceso
                 userName={usuario.userName}
-                password={usuario.password}
                 celular={usuario.celular}
-                mostrarPassword={mostrarPassword}
-                setMostrarPassword={setMostrarPassword}
               />
               <DatosLaborales rol={usuario.rol} sucursal={usuario.sucursal} />
             </div>
