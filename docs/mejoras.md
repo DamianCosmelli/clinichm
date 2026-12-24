@@ -9,12 +9,13 @@ Cada hallazgo está **verificado en código o reproducido por un comando**, con 
 
 ## Resumen ejecutivo
 
-Cinco problemas concentraban el riesgo real del sistema. La Etapa 0 cerró cuatro de ellos
-(M-BE-01, M-BE-02, M-BE-03 y M-BE-05) y dejó M-SEC-04 con la ventana AES declarada:
+Cinco problemas concentraban el riesgo real del sistema. La Etapa 0 cerró los cuatro críticos y la
+rotación de secretos (M-BE-01, M-BE-02, M-BE-03, M-BE-05 y M-SEC-04); la ventana AES de M-BE-03 se
+cerró el 2026-12-24 al retirar el cifrado reversible y su migrador:
 
 1. **El API está abierto a cualquiera que tenga la API Key, y esa key viaja dentro del bundle del frontend.** No hay un solo `[Authorize]` y la matriz de roles del backend está vacía. *(M-BE-01 — resuelto en T0.6)*
 2. **Existe un endpoint que devuelve la contraseña desencriptada** de cualquier usuario. *(M-BE-02 — resuelto en T0.5)*
-3. **Las contraseñas no se hashean**: se cifran con AES y IV fijo, es decir, son recuperables y deterministas. *(M-BE-03 — resuelto en T0.4; la ventana de verificación AES es temporal)*
+3. **Las contraseñas no se hashean**: se cifran con AES y IV fijo, es decir, son recuperables y deterministas. *(M-BE-03 — resuelto en T0.4 y cerrado el 2026-12-24)*
 4. **Secretos de producción versionados en el repositorio** (JWT, clave AES, API key, usuarios de MySQL). *(M-SEC-04)*
 5. **El JWT se emite pero nunca se exige ni se envía**, por lo que la autenticación del servidor es decorativa. *(M-BE-05 — resuelto en T0.6/T0.7)*
 
@@ -143,10 +144,11 @@ sustituirlo por un flujo de *reset* con token de un solo uso, expiración y audi
 
 ## M-BE-03 - Contraseñas con cifrado reversible y IV fijo
 
-**Estado:** `parcial` (T0.4, 2026-12-04) — las contraseñas nuevas se guardan como BCrypt
-(`workFactor` 12) y la columna `Password` fue eliminada; AES sobrevive solo para verificar filas
-heredadas y se reescriben en el primer login correcto. Falta retirar `Encryption__Key`/`IV` cuando
-no queden filas AES (ventana declarada en la Etapa 0).
+**Estado:** `hecho` (T0.4, 2026-12-04; cierre 2026-12-24) — las contraseñas se guardan como BCrypt
+(`workFactor` 12) y la columna `Password` fue eliminada. La ventana AES quedó cerrada: no existe una
+instancia productiva con filas cifradas y se retiraron `EncryptionHelper`, `EncryptionSettings`, el
+migrador `--migrate-legacy-passwords` y `Encryption__Key`/`Encryption__IV`; el login solo acepta
+hashes BCrypt y una fila con un valor no BCrypt no autentica.
 
 **Evidencia**
 - `Utils/EncryptionHelper.cs` cifra/descifra con AES y `IV` tomado de configuración (fijo para todos los registros).
@@ -156,7 +158,7 @@ no queden filas AES (ventana declarada en la Etapa 0).
 
 **Impacto**
 - El hash de dos contraseñas iguales es idéntico (IV fijo) → permite comparar usuarios por hash.
-- Si se filtra la clave (hoy está en el repo, M-SEC-04), **todas** las contraseñas se recuperan.
+- Si se filtra la clave (visible en el repositorio al diagnosticar; ver M-SEC-04, ya resuelto), **todas** las contraseñas se recuperan.
 - El modelo de amenaza de un sistema de salud exige hashing unidireccional con sal.
 
 **Propuesta**
@@ -173,7 +175,8 @@ no queden filas AES (ventana declarada en la Etapa 0).
 
 **Estado:** `hecho` (T0.1, 2026-12-04) — los secretos salieron de archivos rastreados y se rotaron;
 `.env.example` lleva marcadores, `Scripts/check-secrets.ps1` corre en pre-commit (0 hallazgos sobre
-el árbol) y las claves AES quedan solo para la ventana legacy de M-BE-03.
+el árbol) y la ventana AES de M-BE-03 se cerró el 2026-12-24, retirando sus claves de la
+configuración.
 
 **Evidencia (archivos rastreados por Git)**
 
@@ -353,11 +356,12 @@ necesita `rm -rf Tests`.
 
 ## M-FE-01 - Sin pruebas automatizadas ni CI
 
-**Estado:** `parcial` (T1.4, 2026-12-12) — Vitest + Testing Library cubren autenticación, guardas,
-cliente HTTP, mappers, hooks de carga, `ApiError` y los componentes de error (`npm run test`: 15
-archivos / 42 pruebas), existe `npm run typecheck` y `.github/workflows/ci.yml` ejecuta backend y
-frontend en cada PR. Falta activar la protección de rama en GitHub exigiendo el check de CI: es una
-acción de mantenedor sobre la configuración del repositorio.
+**Estado:** `hecho` (T1.4, 2026-12-12; cierre 2026-12-24) — Vitest + Testing Library cubren
+autenticación, guardas, cliente HTTP, mappers, hooks de carga y estados de UI (`npm run test`: 27
+archivos / 220 pruebas), existen `npm run typecheck` y `npm run lint`, y `.github/workflows/ci.yml`
+ejecuta backend y frontend (con verificación de inventario de README) en cada PR y push a
+`main`/`improve/**`. La protección de rama en GitHub no aplica: la cuenta está en el plan Free, que
+no ofrece la función (decisión registrada el 2026-12-24).
 
 **Evidencia**
 - `package.json`: scripts `dev`, `build`, `lint`, `preview` — **no existe `test`**.
@@ -653,7 +657,7 @@ convivan.
 
 ## M-BE-19 - Configuración frágil
 
-**Estado:** `hecho` (T2.7, 2026-12-17) - se eliminaron `Sources.Clear()` y la búsqueda de `conf/` relativa al directorio de trabajo; `appsettings*.json` viven en la raíz del proyecto y se cargan por la cadena estándar de ASP.NET Core (content root, secretos de usuario en Development vía `UserSecretsId` `clinichm-api-dev` y variables de entorno). `conf/` queda solo con `conf/toxinas.json` (configuración de dominio) y `EncryptionSettings` se movió a `Utils/`.
+**Estado:** `hecho` (T2.7, 2026-12-17) - se eliminaron `Sources.Clear()` y la búsqueda de `conf/` relativa al directorio de trabajo; `appsettings*.json` viven en la raíz del proyecto y se cargan por la cadena estándar de ASP.NET Core (content root, secretos de usuario en Development vía `UserSecretsId` `clinichm-api-dev` y variables de entorno). `conf/` queda solo con `conf/toxinas.json` (configuración de dominio) y `EncryptionSettings` se movió a `Utils/` (retirada luego al cerrar M-BE-03 el 2026-12-24).
 
 **Evidencia** `Program.cs:46-53`: `builder.Configuration.Sources.Clear()` y
 `SetBasePath(Directory.GetCurrentDirectory() + "/conf")`.

@@ -16,7 +16,7 @@ usuarios/roles, auditoría, reportes Excel, integración WhatsApp y cotización 
 - **140 endpoints** distribuidos en **26 controladores**.
 - **28 entidades** EF Core (Code-First) en **un único `DbContext`**.
 - **27 servicios** de aplicación y **9 repositorios** (1 genérico + 8 específicos).
-- **446 pruebas** xUnit (446 pasan).
+- **442 pruebas** xUnit (442 pasan).
 - Organización en capas lógicas dentro de **un solo proyecto** (no hay proyectos separados de dominio/infraestructura).
 
 ---
@@ -35,7 +35,7 @@ usuarios/roles, auditoría, reportes Excel, integración WhatsApp y cotización 
 | Swashbuckle | 6.6.2 | Swagger UI |
 | ClosedXML | 0.104.2 | Importación/exportación Excel |
 | HealthChecks + AspNetCore.HealthChecks.MySql | 8.0.3 / 8.0.1 | `/api/health` |
-| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | Pruebas (proyecto `Tests/`, excluido del build de la API) |
+| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | Pruebas (proyecto `clinichm-api.Tests/`, hermano de la API) |
 
 ---
 
@@ -134,10 +134,9 @@ clinichm-api/
 ├── DTOs/                 27 contratos de entrada/salida
 ├── Data/                 AppDbContext, SeedData, UniqueConstraintsConfig, CapitalizeStringConverter
 ├── Middleware/           ExceptionMiddleware
-├── Utils/                AuthPolicies, CookieAuthEvents, PasswordHasher/Policy, filtros, EncryptionSettings, EncryptionHelper (legacy)
+├── Utils/                AuthPolicies, CookieAuthEvents, PasswordHasher/Policy, filtros
 ├── Extensions/           ServiceCollectionExtensions (registro DI)
 ├── Migrations/           Versionado en Git; se aplica al arrancar
-├── Tests/                Proyecto xUnit anidado dentro del proyecto API (excluido de su build)
 ├── conf/                 toxinas.json (configuración de dominio)
 ├── appsettings.json      Configuración base (logging)
 ├── appsettings.*.json    Overrides por entorno, sin secretos
@@ -278,9 +277,9 @@ El antiguo `ApiKeyFilter`, el JWT y `AuthenticationMiddleware` fueron eliminados
 ### Contraseñas
 
 - Almacenamiento: BCrypt con `workFactor` 12 y prefijo `$2` (`Utils/PasswordHasher.cs`).
-- Login: `UsuarioServices` verifica el hash BCrypt; las filas heredadas con cifrado AES se
-  verifican con `Encryption__Key` y se reescriben como BCrypt en el primer login correcto (ventana
-  de migración). Ver detalle en `docs/mejoras.md` (M-BE-03).
+- Login: `UsuarioServices` solo acepta hashes BCrypt; una fila con cifrado AES heredado no
+  autentica. El cifrado AES, el migrador de una pasada y `Encryption__Key`/`Encryption__IV` se
+  retiraron al cerrar M-BE-03 (no existe instancia productiva con filas heredadas).
 - Política: entre 12 y 128 caracteres, sin restringir el juego de caracteres (`Utils/PasswordPolicy.cs`);
   se aplica en alta, edición y cambio de contraseña.
 - No existe endpoint que devuelva la contraseña ni el hash. El cambio de contraseña es
@@ -306,9 +305,9 @@ arranque no depende del directorio de trabajo.
 | `clinichm-api/appsettings.Production.json` | versionado | Overrides de producción sin secretos (`AllowedOrigins` explícitos) |
 | `clinichm-api/conf/toxinas.json` | versionado | Configuración de dominio: valores unitarios de toxinas |
 
-Las credenciales (`ConnectionStrings__DefaultConnection`, `WhatsAppApi__AppSecret`,
-`Encryption__Key`/`IV` mientras existan filas AES) se resuelven por variables de entorno o, en
-desarrollo, por secretos de usuario (`dotnet user-secrets set ... --project clinichm-api`).
+Las credenciales (`ConnectionStrings__DefaultConnection`, `WhatsAppApi__AppSecret`) se resuelven por
+variables de entorno o, en desarrollo, por secretos de usuario
+(`dotnet user-secrets set ... --project clinichm-api`).
 
 Variables de entorno relevantes: `ASPNETCORE_ENVIRONMENT`, `TZ`, `ConnectionStrings__DefaultConnection`.
 
@@ -363,7 +362,7 @@ dotnet build clinichm-api.sln
 
 ```
 dotnet test clinichm-api.sln
-→ Total: 446 · Superadas: 446 · Con error: 0
+→ Total: 442 · Superadas: 442 · Con error: 0
 ```
 
 Los 5 fallos registrados en la auditoría original ya tienen causa corregida:
@@ -394,8 +393,8 @@ Rama: improve/etapa-0-critico, al cierre de T0.8
 `Dockerfile` multi-stage: `dotnet/sdk:8.0` → `dotnet/aspnet:8.0`, publica `clinichm-api.csproj`,
 expone 80, volumen `./logs:/app/logs`.
 
-El proyecto de pruebas vive en `Tests/` y `clinichm-api.csproj` lo excluye del build, así que la
-imagen no incluye xunit ni Moq.
+El proyecto de pruebas vive en `clinichm-api.Tests/`, hermano del proyecto API, así que la imagen no
+incluye xunit ni Moq.
 
 ### Base de datos
 

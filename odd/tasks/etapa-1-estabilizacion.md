@@ -7,7 +7,7 @@
 | Severidad | Alto |
 | Documentos fuente | [`docs/mejoras.md`](../../docs/mejoras.md) · [`ADR-001`](../../docs/adr/ADR-001-autenticacion-y-autorizacion.md) |
 | Depende de | Etapa 0 |
-| Estado | `en curso` |
+| Estado | `cerrada` |
 
 ---
 
@@ -26,7 +26,7 @@ ambos módulos, y estabilizar el frontend (errores visibles, bundle razonable, s
 - [x] `npm run typecheck` (antes `npx tsc -b`) y `npm run lint` → sin errores.
 - [x] `npm ls react` → **una sola** versión de React (19.1.0).
 - [x] `npm run build` → entrada de ≈147 kB gzip (47 chunks); gráficos y calendario diferidos.
-- [x] `.github/workflows/ci.yml` ejecuta build, test, lint, typecheck y build de ambos módulos en cada PR. Ejecuta; para **bloquear** el merge falta la protección de rama en GitHub (acción de mantenedor).
+- [x] `.github/workflows/ci.yml` ejecuta build, test, lint, typecheck y build de ambos módulos en cada PR y push a `main`/`improve/**`. La protección de rama no aplica en GitHub Free (decisión del usuario, 2026-12-24).
 - [x] Ningún `console.log/error/warn` en el bundle de producción (`0` ocurrencias de `console.` en `dist/assets/index-*.js`).
 - [x] La pantalla de Usuarios emite **una** petición de auditorías, no una por usuario.
 
@@ -89,7 +89,7 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
 - [x] **T1.1** — `NullReferenceException` y `sync-over-async` · S1 · M-BE-06 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [x] **T1.2** — Importación con lista blanca y límites · S2 · M-BE-07, M-BE-15 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [x] **T1.3** — Proyecto de pruebas separado y portable · S3 · M-BE-09, M-BE-20 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
-- [~] **T1.4** — Cobertura de frontend y CI · S4 · M-FE-01 · `parcial` (2026-12-12, `improve/etapa-1-alto`): CI y cobertura listos; falta que un mantenedor active la protección de rama para que el check bloquee el merge
+- [x] **T1.4** — Cobertura de frontend y CI · S4 · M-FE-01 · `hecho` (2026-12-12, `improve/etapa-1-alto`; cerrada el 2026-12-24: protección de rama no aplicable en GitHub Free)
 - [x] **T1.5** — Errores visibles y tipados · S5 · M-FE-03 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [x] **T1.6** — Bundle, code-splitting y deduplicación de React · S6 · M-FE-02, M-FE-12 · `hecho` (2026-12-12, `improve/etapa-1-alto`)
 - [x] **T1.7** - Eliminar N+1 en auditorías · S7 · M-FE-04 · `hecho` (2026-12-14, `improve/etapa-1-alto`)
@@ -129,6 +129,10 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
 - **RED:** una prueba que falla si `apiService` deja de enviar `credentials`; una guarda que falla si un rol no autorizado renderiza.
 - **Verificación:** el workflow corre en verde sobre la rama de etapa.
 - **Hecho cuando:** un PR con una prueba rota no puede fusionarse.
+- **Cierre (2026-12-24):** la cuenta de GitHub está en el plan Free, que no ofrece protección de rama;
+  por decisión del usuario esa condición no corresponde y se acepta el workflow en ejecución como
+  cierre. La verificación de inventario de README se sumó en T3.1 y la cobertura vigente es de 27
+  archivos / 220 pruebas.
 
 ### T1.5 — Errores visibles y tipados
 
@@ -333,3 +337,8 @@ paso intermedio, en paralelo con `Promise.all` y caché mientras la vista está 
     (`gentle-ai review assess` → `risk: high`, reason `unassessable`), así que no se inició review
     de T1.7. Desactivar RDD (`gentle-ai review mode disable --scope clone`) es decisión del
     mantenedor; se deja registrado para no simular una revisión que no ocurrió.
+- **L11** - 2026-12-24, cierre de T1.4/M-FE-01 en `improve/cierre-mbe03-mfe01`:
+  - Decisión del usuario, verbatim: "Si, realiza eso. Dado que no hay en produccion una instancia de la aplicacion no es aplicable la tarea Ejecutar el migrador contra la base real. Por otro lado, dado que la cuenta de github, es free, no puede realizarse la protección de rama, asi que esa tarea no corresponde".
+  - Estado: T1.4 y M-FE-01 pasan a `hecho`. `.github/workflows/ci.yml` sigue ejecutando backend y frontend (con inventario de README) en cada PR y push a `main`/`improve/**`; la protección de rama no se configura porque GitHub Free no la ofrece.
+  - Verificación vigente: `docs/mejoras.md`, `odd/etapas.md` y este documento sincronizados; cobertura de frontend 27 archivos / 220 pruebas; backend 442/442.
+  - La etapa queda `cerrada`.

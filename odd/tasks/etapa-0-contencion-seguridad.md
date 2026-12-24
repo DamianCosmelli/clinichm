@@ -110,7 +110,7 @@ regla del servidor.
 - [x] **T0.1** - Rotar secretos y sacarlos del repositorio · S1 · M-SEC-04 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [x] **T0.2** - Versionar migraciones y configuración por entorno · S2 · M-BE-08 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
 - [x] **T0.3** - Despliegue same-origin · S6 · M-FE-06 · `hecho` (2026-12-03, `improve/etapa-0-critico`)
-- [x] **T0.4** — BCrypt, migración dual y política de contraseña · S3, S7 · M-BE-03, M-FE-08 · `hecho` (2026-12-11, `improve/etapa-0-critico`, `5a2bc19`; migrador de una pasada, rama AES retirada)
+- [x] **T0.4** — BCrypt, migración dual y política de contraseña · S3, S7 · M-BE-03, M-FE-08 · `hecho` (2026-12-11, `improve/etapa-0-critico`, `5a2bc19`; ventana cerrada el 2026-12-24 con el retiro de AES y el migrador)
 - [x] **T0.5** — Eliminar `consultarpass` y su UI · S4 · M-BE-02 · `hecho` (2026-12-06, `improve/etapa-0-critico`, `ae0bcc2`)
 - [x] **T0.6** — Cookie de sesión, políticas y autorización por defecto · S5 · M-BE-01, M-BE-05, M-BE-16 · `hecho` (2026-12-07, `improve/etapa-0-critico`, `4399860` + `81cfe8e`)
 - [x] **T0.7** — Sesión y errores en el frontend · S6 · M-FE-09, M-FE-05 · `hecho` (2026-12-07, `improve/etapa-0-critico`, `1d4bfa7`)
@@ -160,11 +160,12 @@ regla del servidor.
 - **RED:** (a) dos usuarios con la misma contraseña producen hashes distintos; (b) el valor almacenado empieza con `$2`; (c) una contraseña de 11 caracteres es rechazada por el servidor; (d) una de 12 con `-` y `_` es aceptada.
 - **Verificación:** `dotnet test Tests/Tests.csproj` · `npm run test` · conteo antes/después de usuarios migrados.
 - **Hecho cuando:** ningún `Password` es recuperable y no queda ninguna rama legacy.
-- **Cierre (ventana de migración):** la rama legacy de verificación se retira del flujo de
-  autenticación. Las filas AES heredadas se convierten con el migrador de una pasada
-  (`dotnet run --project clinichm-api -- --migrate-legacy-passwords`), que descifra con la clave
-  vigente, verifica el round-trip BCrypt y solo entonces escribe; si una sola fila falla, no escribe
-  ninguna. La clave AES sale de la configuración cuando el reporte devuelve `remaining: 0`.
+- **Cierre (ventana de migración, 2026-12-24):** no existe una instancia productiva con filas AES,
+  así que no se ejecutó ningún migrador contra datos reales. Se retiraron la rama legacy, el
+  migrador de una pasada (`--migrate-legacy-passwords`), `EncryptionHelper`,
+  `EncryptionSettings` y `Encryption__Key`/`Encryption__IV`. `UsuarioServices` solo acepta hashes
+  BCrypt; una fila con un valor no BCrypt no autentica. Si una base local anterior conserva una
+  fila AES, se recrea o se le asigna un hash BCrypt nuevo.
 
 ### T0.5 — Eliminar `consultarpass` y su UI
 
@@ -561,3 +562,9 @@ regla del servidor.
     (`declined_this_candidate`, target `sha256:30e1879b…`, sin lineage). No hay revisión aprobada y
     la entrega sigue la política normal del repositorio.
   - Estado de la etapa: **cerrada**; los 13 criterios de salida quedan verificados.
+
+- **L18** - 2026-12-24, cierre de M-BE-03 en `improve/cierre-mbe03-mfe01`:
+  - Decisión del usuario, verbatim: "Si, realiza eso. Dado que no hay en produccion una instancia de la aplicacion no es aplicable la tarea Ejecutar el migrador contra la base real. Por otro lado, dado que la cuenta de github, es free, no puede realizarse la protección de rama, asi que esa tarea no corresponde".
+  - Cambios: se eliminaron `Utils/EncryptionHelper.cs`, `Utils/EncryptionSettings.cs`, `Scripts/LegacyPasswordMigration.cs`, el registro de `Encryption` y la rama CLI heredada en `Program.cs`, `Encryption__Key`/`Encryption__IV` de `clinichm-api/.env.example` y `.devcontainer/.env.example`, `LegacyEncryptionFixture` y `LegacyPasswordMigrationTests`. `PasswordSecurityTests` conserva el rechazo de una fila no BCrypt usando un texto heredado fijo; `PasswordMatches` sigue aceptando solo BCrypt.
+  - Verificación: `dotnet build clinichm-api.sln -c Release -warnaserror` 0 advertencias / 0 errores; `dotnet test` **442/442** (72 archivos); `verify-readme-inventory.ps1` en verde; grep de `EncryptionHelper`, `EncryptionSettings`, `LegacyPasswordMigration`, `migrate-legacy-passwords`, `Encryption__Key` y `Encryption__IV` en código/entorno → 0.
+  - Estado: M-BE-03 pasa a `hecho`; README, `docs/backend.md`, `docs/arquitectura.md` y `docs/mejoras.md` actualizados.

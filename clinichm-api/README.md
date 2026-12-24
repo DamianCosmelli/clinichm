@@ -23,7 +23,7 @@ API RESTful para la gestión integral de una clínica médica: turnos, pacientes
 | Swashbuckle (Swagger) | 6.6.2 | Documentación interactiva |
 | ClosedXML | 0.104.2 | Generación de reportes Excel |
 | Health Checks | 8.0.3 / 8.0.1 | Health checks de app y BD |
-| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 446 pruebas (unitarias + integración), en `clinichm-api.Tests` |
+| xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 442 pruebas (unitarias + integración), en `clinichm-api.Tests` |
 
 ---
 
@@ -91,7 +91,7 @@ clinichm-api/
 ├── DTOs/                    # 28 archivos de DTOs
 ├── Data/                    # DbContext, SeedData, constraints
 ├── Middleware/               # ExceptionMiddleware
-├── Utils/                   # AuthPolicies, CookieAuthEvents, PasswordHasher/Policy, filtros globales, EncryptionSettings
+├── Utils/                   # AuthPolicies, CookieAuthEvents, PasswordHasher/Policy, filtros globales
 ├── Extensions/              # DI registration (ServiceCollectionExtensions)
 ├── Migrations/              # Migraciones versionadas; se aplican al arrancar
 ├── Properties/              # launchSettings.json
@@ -110,7 +110,7 @@ clinichm-api/
 ```
 
 El proyecto de pruebas `clinichm-api.Tests/` es hermano de `clinichm-api/` (vive fuera del proyecto
-API) y reúne 74 archivos / 446 casos (xUnit + Moq + Mvc.Testing).
+API) y reúne 72 archivos / 442 casos (xUnit + Moq + Mvc.Testing).
 
 ---
 
@@ -155,7 +155,6 @@ manuales. Para cambiarlas, copiar `.env.example` a `.env` (ignorado por Git) y c
 | `ASPNETCORE_ENVIRONMENT` | `Development` o `Production` |
 | `TZ` | Zona horaria (ej: `America/Argentina/Buenos_Aires`) |
 | `ConnectionStrings__DefaultConnection` | Cadena de conexión MySQL |
-| `Encryption__Key` / `Encryption__IV` | Clave e IV de AES, solo para el migrador de una pasada de filas heredadas; retirar cuando el reporte devuelva `remaining: 0` |
 | `WhatsAppApi__AppSecret` | Secreto de la app de Meta; valida `X-Hub-Signature-256` en el webhook. Sin él, el webhook responde `401` |
 | `MYSQL_ROOT_PASSWORD` / `MYSQL_PASSWORD` | Credenciales del contenedor MySQL |
 
@@ -248,23 +247,15 @@ restringir el juego de caracteres. Se aplica en alta, edición y cambio de contr
 devuelve `400` con `La contraseña debe tener entre 12 y 128 caracteres.`
 
 El hash es BCrypt con `workFactor` 12 y prefijo `$2`. La verificación en tiempo de ejecución solo
-acepta hashes BCrypt: una fila que todavía guarda el cifrado AES heredado **no autentica**. Ninguna
-lectura devuelve la contraseña ni el hash.
+acepta hashes BCrypt: una fila con un valor no BCrypt **no autentica**. Ninguna lectura devuelve la
+contraseña ni el hash.
 
-### Migración de contraseñas heredadas
+### Filas heredadas
 
-Las filas con cifrado AES se convierten antes de retirar la clave, con un migrador de una pasada que
-descifra con `Encryption__Key`/`Encryption__IV`, rehashea a BCrypt y verifica el round-trip antes de
-escribir. Si una sola fila falla, no escribe ninguna: o se convierten todas o ninguna.
-
-```powershell
-dotnet run --project clinichm-api -- --migrate-legacy-passwords
-```
-
-El reporte es JSON (`migrated`, `remaining`, `failures`, `succeeded`) y el código de salida es `0`
-solo cuando `succeeded` es verdadero. Es idempotente: una segunda ejecución devuelve
-`migrated: 0`. Tras confirmar `remaining: 0`, retirar `Encryption__Key` y `Encryption__IV` del
-entorno y rotar la clave usada hasta entonces.
+El cifrado AES y el migrador de una pasada se retiraron: no hay descifrado en runtime, ni comando
+`--migrate-legacy-passwords`, y `Encryption__Key`/`Encryption__IV` ya no forman parte de la
+configuración. No existe una instancia productiva con filas AES; si una base local anterior conserva
+una, hay que recrear la base o asignarle un hash BCrypt nuevo (sección Primer usuario administrador).
 
 ### Cookie de sesión
 
@@ -460,14 +451,14 @@ El proyecto de pruebas vive en `clinichm-api.Tests/`, hermano del proyecto API, 
 
 Framework: **xUnit** + **Moq** + **EF Core InMemory** + **Microsoft.AspNetCore.Mvc.Testing**.
 
-**446 casos** entre servicios, controladores e integración de sesión.
+**442 casos** entre servicios, controladores e integración de sesión.
 
 ### Estado de verificación
 
 | Comprobación | Comando | Resultado |
 |---|---|---|
 | Build | `dotnet build clinichm-api.sln` | 0 advertencias, 0 errores |
-| Pruebas | `dotnet test clinichm-api.sln` | 446 total (446 pasan, 0 fallan) |
+| Pruebas | `dotnet test clinichm-api.sln` | 442 total (442 pasan, 0 fallan) |
 | Integración | `dotnet test clinichm-api.sln --filter FullyQualifiedName~Integration` | 57/57 en verde |
 | Inventario README | `pwsh -File Scripts/verify-readme-inventory.ps1` | 0 desviaciones (controladores, endpoints, servicios, repositorios, modelos, DTOs y pruebas) |
 

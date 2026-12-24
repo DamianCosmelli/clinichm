@@ -31,7 +31,7 @@ Leyenda de estado: `pendiente` · `en curso` · `hecha` · `parcial` · `bloquea
 |---|---|---|---|---|---|---|
 | M-SEC-04 | Crítico | Ambos | Secretos versionados | 0 | T0.1 | `hecho` |
 | M-BE-02 | Crítico | Backend | Endpoint que expone contraseñas | 0 | T0.5 | `hecho` |
-| M-BE-03 | Crítico | Backend | Contraseñas con cifrado reversible | 0 | T0.4 | `parcial` |
+| M-BE-03 | Crítico | Backend | Contraseñas con cifrado reversible | 0 | T0.4 | `hecho` (AES y migrador retirados) |
 | M-BE-01 | Crítico | Ambos | Autorización real inexistente | 0 | T0.6 | `hecho` |
 | M-BE-05 | Alto → 0 | Ambos | JWT emitido pero no usado | 0 | T0.6 | `hecho` |
 | M-BE-08 | Alto → 0 | Backend | Despliegue no reproducible | 0 | T0.2 | `hecho` |
@@ -43,7 +43,7 @@ Leyenda de estado: `pendiente` · `en curso` · `hecha` · `parcial` · `bloquea
 | M-BE-07 | Alto | Backend | Import por reflexión sin controles | 1 | T1.2 | `hecho` |
 | M-BE-09 | Alto | Backend | Proyecto de tests dentro del API | 1 | T1.3 | `hecho` |
 | M-BE-20 | Medio → 1 | Backend | Tests no portables | 1 | T1.3 | `hecho` |
-| M-FE-01 | Alto | Frontend | Sin pruebas automatizadas ni CI | 1 | T1.4 | `parcial` (CI en verde; falta la protección de rama en GitHub) |
+| M-FE-01 | Alto | Frontend | Sin pruebas automatizadas ni CI | 1 | T1.4 | `hecho` (CI en verde; protección de rama no aplicable en GitHub Free) |
 | M-FE-02 | Alto | Frontend | Bundle único de 3,16 MB | 1 | T1.6 | `hecho` |
 | M-FE-12 | Medio → 1 | Frontend | Material Tailwind vs React 19 | 1 | T1.6 | `hecho` |
 | M-FE-03 | Alto | Frontend | Errores invisibles | 1 | T1.5 | `hecho` |
@@ -157,3 +157,4 @@ en paralelo si respeta las superficies de edición.
 | 2026-12-14 | Sincronización con el estado observado: Etapa 0 `cerrada` (T0.5, T0.6 y T0.7 pasan a `hecho`), Etapa 1 `hecho` salvo T1.4 `parcial`, y M-BE-13 pasa a `hecho` porque lo cerró la suite de aceptación de T0.8 |
 | 2026-12-18 | Etapa 2 cerrada: T2.1–T2.10 `hecho`; M-FE-07, M-FE-10 y M-FE-11 `hecho` |
 | 2026-12-24 | Etapa 3 cerrada en `improve/etapa-3-bajo`: T3.1–T3.6 `hecho`; M-BE-21…M-BE-24 y M-FE-13/M-FE-14 `hecho` |
+| 2026-12-24 | Cierre de residuales en `improve/cierre-mbe03-mfe01`: M-BE-03 `hecho` (AES, migrador y claves retirados; sin instancia productiva con filas heredadas) y M-FE-01 `hecho` (protección de rama no aplicable en GitHub Free); T0.4 y T1.4 cerradas |

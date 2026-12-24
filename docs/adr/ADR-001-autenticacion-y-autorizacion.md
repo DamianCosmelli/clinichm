@@ -3,7 +3,7 @@
 | Campo | Valor |
 |---|---|
 | **ID** | ADR-001 |
-| **Estado** | Aceptado — implementado en la Etapa 0 (fases 0-4, 2026-12-10) |
+| **Estado** | Aceptado — implementado en la Etapa 0 (fases 0-4, 2026-12-10); cifrado AES y migrador retirados el 2026-12-24 (M-BE-03) |
 | **Fecha** | 2026-12-02 |
 | **Decisores** | Equipo ClinicHM (backend, frontend, operaciones) |
 | **Relacionados** | M-BE-01, M-BE-02, M-BE-03, M-BE-05, M-BE-13, M-BE-14, M-SEC-04, M-FE-09 · AD-05, AD-06, AD-07, AD-08 |
@@ -252,7 +252,7 @@ Políticas por capacidad, definidas en un único archivo y mapeadas a los roles 
 - `BCrypt.Verify` en login; si `PasswordNeedsRehash` → rehash transparente.
 - Política en servidor: mínimo 12 caracteres, máximo 128, sin restricción de juego de caracteres.
 - Prohibido devolver, loguear o serializar el hash. `UsuarioResponseDTO` no incluye credenciales.
-- Se elimina `EncryptionHelper` y la sección `Encryption` cuando la migración termine.
+- Se elimina `EncryptionHelper` y la sección `Encryption` cuando la migración termine. *(Cumplido el 2026-12-24: sin instancia productiva con filas AES, se retiraron `EncryptionHelper`, `EncryptionSettings`, el migrador y `Encryption__Key`/`Encryption__IV`.)*
 
 ### 9.5 Revocación
 

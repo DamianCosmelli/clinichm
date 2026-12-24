@@ -109,13 +109,12 @@ flowchart TB
 | Base de datos | MySQL | 8.0.x | Persistencia |
 | Autenticación | Cookie Authentication | 8.0.3 | Sesión `HttpOnly` con revocación por stamp |
 | Hashing | BCrypt.Net-Next | 4.0.3 | Hash de contraseñas (`workFactor` 12) |
-| Cifrado | `System.Security.Cryptography` AES | - | Solo verificación de filas heredadas |
 | Logging | Serilog (Console + File) | 4.2.0 | Logs estructurados |
 | API docs | Swashbuckle | 6.6.2 | Swagger UI (solo Development) |
 | Excel | ClosedXML | 0.104.2 | Importación/exportación |
 | Salud | HealthChecks + MySQL | 8.0.3 / 8.0.1 | `/api/health` |
 | Cliente HTTP | `IHttpClientFactory` (`HttpClient` inyectado) | — | WhatsApp y Dólar |
-| Pruebas | xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 446 pruebas (unitarias + integración) |
+| Pruebas | xUnit + Moq + EF InMemory + Mvc.Testing | 2.5.3 / 4.20.70 / 8.0.3 | 442 pruebas (unitarias + integración) |
 
 ### 4.2 Frontend
 
@@ -450,7 +449,7 @@ flowchart LR
 | Autorización por rol en el API | **Presente** | 8 políticas en `AuthPolicies`; `RequireAuthorization()` |
 | Autorización por rol en el cliente | Presente (informativa) | `PrivateRoute` en `App.tsx` |
 | Secreto compartido (API Key) | **Eliminado** | `ApiKeyFilter` ya no existe; bundle sin claves |
-| Hashing de contraseñas | **Presente** (BCrypt; ventana AES heredada) | `PasswordHasher`, `UsuarioServices` |
+| Hashing de contraseñas | **Presente** | BCrypt con `workFactor` 12; `PasswordHasher`, `UsuarioServices` |
 | Exposición de contraseñas | **Eliminada** | Sin endpoint de lectura; hash irreversible |
 | Validación de entrada | Parcial | DTOs sin `DataAnnotations`; Zod solo en cliente |
 | CORS | Acotado por entorno | `AllowedOrigins` con orígenes explícitos y credenciales; sin comodín (`Program.cs` rechaza `*`) |
@@ -538,8 +537,8 @@ flowchart LR
 | Atributo | Evaluación | Evidencia |
 |---|---|---|
 | **Mantenibilidad** | Regular | Capas claras y convenciones consistentes; los cinco componentes de M-FE-11 quedaron por debajo de 400 líneas (T2.10), restan tres componentes de 400–520 líneas y el logging de UI está centralizado en `logger.ts` |
-| **Testabilidad** | Mejorando | Backend 446 pruebas; frontend 220 con Vitest |
-| **Seguridad** | Débil | Ver §10: autorización inexistente y contraseñas reversibles |
+| **Testabilidad** | Mejorando | Backend 442 pruebas; frontend 220 con Vitest |
+| **Seguridad** | Mejorando | Cookie de sesión y 8 políticas de capacidad, contraseñas BCrypt y secretos fuera del repositorio; validación de entrada parcial y TLS fuera de la aplicación |
 | **Rendimiento** | Regular | API paginada y acotada; frontend en 101 chunks con entrada ~124 kB gzip y gráficos diferidos |
 | **Escalabilidad** | Limitada | Monolito con estado por proceso; sin caché distribuida ni paginación |
 | **Observabilidad** | Buena (backend) / Nula (frontend) | Serilog + health checks; el cliente solo registra en consola |
@@ -555,9 +554,9 @@ Los límites con mayor impacto arquitectónico, con su referencia al plan de mej
 
 1. **Identidad y autorización no existen del lado servidor** → rediseñar el modelo de acceso
    (M-BE-01, M-BE-05). Es la decisión que condiciona todo lo demás.
-2. **Credenciales reversibles y expuestas** → hashing BCrypt y eliminación de `consultarpass`
-   (M-BE-02, M-BE-03). Queda la ventana AES: las filas heredadas se rehashean en su primer login
-   correcto y la clave AES se retira al cerrarla.
+2. **Credenciales reversibles y expuestas** → resuelto con hashing BCrypt y la eliminación de
+   `consultarpass` (M-BE-02, M-BE-03); el cifrado AES y su migrador se retiraron al cerrar la
+   ventana (2026-12-24).
 3. **Configuración y despliegue no reproducibles** → versionar migraciones, inyectar secretos por
    entorno, definir proxy/TLS (M-BE-08, M-SEC-04, M-BE-19).
 4. **Contrato API↔UI mantenido a mano** → evaluar generación de tipos desde OpenAPI si el contrato
