@@ -110,11 +110,11 @@ clinichm-ui/
 | Elemento | Cantidad | Origen |
 |---|---|---|
 | Páginas | 57 | `src/pages/**/*.tsx` (sin pruebas) |
-| Componentes | 75 | `src/components/**/*.tsx` (sin pruebas) |
-| Hooks | 23 | `src/hooks/*.ts(x)` (sin pruebas) |
+| Componentes | 78 | `src/components/**/*.tsx` (sin pruebas) |
+| Hooks | 24 | `src/hooks/*.ts(x)` (sin pruebas) |
 | Modelos | 28 | `src/models/*.ts` |
-| Archivos de prueba | 25 | `src/**/*.test.ts(x)` |
-| Pruebas | 211 | `npm run test` (Vitest) |
+| Archivos de prueba | 27 | `src/**/*.test.ts(x)` |
+| Pruebas | 220 | `npm run test` (Vitest) |
 
 `Scripts/verify-readme-inventory.ps1` compara esta tabla con el código en CI (con el reporte JSON de Vitest).
 
@@ -222,7 +222,7 @@ Los valores viven en `src/utils/roles.ts` (`ROLES` y `ROLE_GROUPS`).
 | Tipos | `npm run typecheck` | Correcto |
 | Lint | `npm run lint` | Correcto |
 | Build | `npm run build` | Correcto - 101 chunks JS, ~124 kB gzip iniciales (React + router + layout); gráficos (58 kB gzip) y calendario (32 kB gzip) en chunks aparte, sin llamadas a `console` |
-| Pruebas | `npm run test` | 25 archivos / 211 pruebas en verde (Vitest + jsdom + Testing Library) |
+| Pruebas | `npm run test` | 27 archivos / 220 pruebas en verde (Vitest + jsdom + Testing Library) |
 | CI | `.github/workflows/ci.yml` | lint + typecheck + test + build + inventario del README del frontend y build + test + inventario del backend en cada PR |
 
 ---

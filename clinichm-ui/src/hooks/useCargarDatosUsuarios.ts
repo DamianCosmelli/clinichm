@@ -1,5 +1,5 @@
 import { logError } from '../utils/logger';
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ListaUsuarios } from '../services/usuariosService';
 import { ListaSucursales } from '../services/sucursalesService';
 import { ListaRoles } from '../services/rolesService';
@@ -7,8 +7,14 @@ import { ObtenerSesionesPorLote } from '../services/usuarioAuditService';
 import { Usuario } from '../models/Usuario';
 import { Sucursal } from '../models/Sucursal';
 import { Rol } from '../models/Rol';
+import useAsync from './useAsync';
 
 type SesionesPorUsuario = { [key: number]: { fechaHora: string; estado: string }[] };
+type DatosUsuarios = { usuarios: Usuario[]; sucursales: Sucursal[]; roles: Rol[] };
+
+const EMPTY_USUARIOS: Usuario[] = [];
+const EMPTY_SUCURSALES: Sucursal[] = [];
+const EMPTY_ROLES: Rol[] = [];
 
 const formatFechaHora = (fecha: Date): string =>
   `${new Date(fecha).toLocaleDateString()} - ${new Date(fecha).toLocaleTimeString([], {
@@ -17,29 +23,23 @@ const formatFechaHora = (fecha: Date): string =>
   })}`;
 
 const useCargarDatosUsuarios = () => {
-  const [usuarios, setUsuarios] = useState<Usuario[]>([]);
-  const [sucursales, setSucursales] = useState<Sucursal[]>([]);
-  const [roles, setRoles] = useState<Rol[]>([]);
+  const { data, loading, error, retry } = useAsync<DatosUsuarios>(
+    async () => {
+      const [usuariosData, sucursalesData, rolesData] = await Promise.all([
+        ListaUsuarios(),
+        ListaSucursales(),
+        ListaRoles(),
+      ]);
+      return { usuarios: usuariosData, sucursales: sucursalesData, roles: rolesData };
+    },
+    [],
+    { onError: (cause) => logError('Error al cargar los datos:', cause) },
+  );
+
+  const usuarios = data?.usuarios ?? EMPTY_USUARIOS;
+  const sucursales = data?.sucursales ?? EMPTY_SUCURSALES;
+  const roles = data?.roles ?? EMPTY_ROLES;
   const [sesiones, setSesiones] = useState<SesionesPorUsuario>({});
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [usuariosData, sucursalesData, rolesData] = await Promise.all([
-          ListaUsuarios(),
-          ListaSucursales(),
-          ListaRoles(),
-        ]);
-        setUsuarios(usuariosData);
-        setSucursales(sucursalesData);
-        setRoles(rolesData);
-      } catch (error) {
-        logError('Error al cargar los datos:', error);
-      }
-    };
-
-    fetchData();
-  }, []);
 
   useEffect(() => {
     if (usuarios.length === 0) {
@@ -81,7 +81,7 @@ const useCargarDatosUsuarios = () => {
     };
   }, [usuarios]);
 
-  return { usuarios, sucursales, roles, sesiones };
+  return { usuarios, sucursales, roles, sesiones, loading, error, retry };
 };
 
 export default useCargarDatosUsuarios;

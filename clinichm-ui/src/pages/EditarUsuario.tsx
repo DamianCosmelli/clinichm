@@ -1,7 +1,11 @@
 import { logError } from '../utils/logger';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import FormularioNuevoUsuario from '../components/Usuarios/FormularioNuevoUsuario';
+import EmptyState from '../components/common/EmptyState';
+import ErrorState from '../components/common/ErrorState';
+import LoadingState from '../components/common/LoadingState';
+import useAsync from '../hooks/useAsync';
 import { actualizarUsuario, ListaUsuarios } from '../services/usuariosService';
 import iconoChevronRight from '../assets/icon-chevron-right-rounded.svg';
 import iconCheck from '../assets/icon-check.svg';
@@ -13,39 +17,25 @@ type FormularioNuevoUsuarioData = z.infer<typeof schema>;
 const EditarUsuario: React.FC = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [usuario, setUsuario] = useState<{
-    userName: string;
-    nombreApellido: string;
-    password: string;
-    celular: string;
-    rolId: string;
-    sucursalID: string;
-  } | null>(null);
   const [mensajeExito, setMensajeExito] = useState<string | null>(null);
+  const { data: usuarios, loading, error, retry } = useAsync(
+    () => ListaUsuarios(),
+    [],
+    { onError: (cause) => logError('Error al cargar los datos del usuario:', cause) },
+  );
 
-useEffect(() => {
-    const fetchUsuario = async () => {
-      try {
-        const usuarios = await ListaUsuarios();
-        const usuarioEncontrado = usuarios.find((u) => u.id === Number(id));
-        if (usuarioEncontrado) {
-          setUsuario({
-            userName: usuarioEncontrado.userName,
-            nombreApellido: `${usuarioEncontrado.nombre} ${usuarioEncontrado.apellido}`,
-            // La contraseña no se consulta: vacío conserva el hash actual al guardar.
-            password: '',
-            celular: usuarioEncontrado.celular,
-            rolId: usuarioEncontrado.rolId.toString(),
-            sucursalID: usuarioEncontrado.sucursalID.toString(),
-          });
-        }
-      } catch (error) {
-        logError('Error al cargar los datos del usuario:', error);
+  const usuarioEncontrado = usuarios?.find((u) => u.id === Number(id));
+  const usuario = usuarioEncontrado
+    ? {
+        userName: usuarioEncontrado.userName,
+        nombreApellido: `${usuarioEncontrado.nombre} ${usuarioEncontrado.apellido}`,
+        // La contraseña no se consulta: vacío conserva el hash actual al guardar.
+        password: '',
+        celular: usuarioEncontrado.celular,
+        rolId: usuarioEncontrado.rolId.toString(),
+        sucursalID: usuarioEncontrado.sucursalID.toString(),
       }
-    };
-
-    fetchUsuario();
-  }, [id]);
+    : null;
 
   const handleFormSubmit = async (data: FormularioNuevoUsuarioData) => {
     try {
@@ -94,7 +84,14 @@ useEffect(() => {
         </div>
       </div>
 
-      {usuario ? (
+      {loading ? (
+        <LoadingState message="Cargando datos del usuario..." />
+      ) : error ? (
+        <ErrorState
+          message="No se pudieron cargar los datos del usuario."
+          onRetry={retry}
+        />
+      ) : usuario ? (
         <FormularioNuevoUsuario
           setMensajeExito={setMensajeExito}
           initialValues={usuario} // Pasar los valores iniciales al formulario
@@ -102,7 +99,10 @@ useEffect(() => {
           optionalPassword // Editar no exige contraseña; vacío conserva la actual
         />
       ) : (
-        <div className="text-center mt-10">Cargando datos del usuario...</div> // Mostrar un mensaje de carga
+        <EmptyState
+          title="Usuario no encontrado"
+          description="El usuario solicitado no existe o no está disponible."
+        />
       )}
     </div>
   );

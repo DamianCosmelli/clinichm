@@ -33,7 +33,7 @@ Las mejoras se ejecutan con ODD, agrupadas por severidad en cuatro etapas:
 | Frontend · tipos | `npm run typecheck` | Correcto |
 | Frontend · lint | `npm run lint` | Correcto |
 | Frontend · build | `npm run build` | Correcto - 101 chunks JS, ≈124 kB gzip iniciales |
-| Frontend · tests | `npm run test` | 25 archivos / 211 pruebas (Vitest + jsdom + Testing Library) |
+| Frontend · tests | `npm run test` | 27 archivos / 220 pruebas (Vitest + jsdom + Testing Library) |
 | Frontend · React | `npm ls react` | Una sola copia (19.1.0) |
 | Inventario README | `Scripts/verify-readme-inventory.ps1` (backend y frontend) | 0 desviaciones — controladores, endpoints, servicios, repositorios, modelos, DTOs, páginas, componentes, hooks y pruebas |
 | CI | `.github/workflows/ci.yml` | Backend (build + test + inventario del README) y frontend (lint + typecheck + test + build + inventario del README) en cada PR |

@@ -926,6 +926,12 @@ formato, tamaño (< 100 kB), referencia y ausencia del PNG anterior. El resto de
 
 ## M-FE-14 — Estados de carga y vacío heterogéneos
 
+**Estado:** `hecho` (T3.6, 2026-12-23) — `LoadingState`, `EmptyState` y `ErrorState`
+(`src/components/common/`) y `useAsync` (`src/hooks/useAsync.ts`, con `data/loading/error/retry`)
+reemplazan los indicadores locales de `Usuarios`, `Empleados`, `EditarUsuario`, `EditarPaciente`,
+`PerfilPaciente` y `useCargarPaciente`/`useCargarDatosUsuarios`; `pages/common/Loading.tsx` queda
+como envoltorio de `LoadingState`. Pruebas nuevas de los tres componentes y del hook (9 casos).
+
 Cada hook maneja `loading` a su manera (o no lo maneja); no hay componente común de skeleton,
 estado vacío ni reintento.
 

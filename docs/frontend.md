@@ -12,10 +12,10 @@ Documentación técnica de la aplicación web `clinichm-ui` (React 19 + Vite 6 +
 SPA que consume el API de ClinicHM. Cubre turnos y agenda, recepción, pacientes, caja y cobros,
 stock, usuarios/roles, ajustes de catálogos y reportes gráficos.
 
-- **57 páginas** y **75 componentes** organizados por módulo.
+- **57 páginas** y **78 componentes** organizados por módulo.
 - **29 servicios** de acceso al API y **28 modelos** TypeScript.
-- **23 hooks** de carga de datos y lógica de componentes, y **13 esquemas** Zod de validación.
-- **25 archivos / 211 pruebas** con Vitest + Testing Library.
+- **24 hooks** de carga de datos y lógica de componentes, y **13 esquemas** Zod de validación.
+- **27 archivos / 220 pruebas** con Vitest + Testing Library.
 - Build de producción: **101 chunks JS**; entrada ~124 kB gzip + 10 kB CSS, con gráficos y calendario diferidos.
 
 ---
@@ -73,7 +73,7 @@ main.tsx
         └── <Layout>              navbar + sidebar + contenedor
             └── <Routes>          rutas protegidas por rol
                 └── pages/*       composición de pantalla
-                    ├── hooks/*   carga de datos (useState + useEffect)
+                    ├── hooks/*   carga de datos (useAsync + hooks por dominio)
                     ├── components/*  UI por módulo
                     ├── services/*     llamadas HTTP
                     └── schema/*       validación Zod
@@ -94,6 +94,15 @@ main.tsx
 No hay librería de estado global (Redux, Zustand) ni de data-fetching (React Query, SWR):
 el estado es local (`useState`) y el contexto de autenticación.
 
+### Estados de carga, vacío y error
+
+`components/common/LoadingState.tsx`, `EmptyState.tsx` y `ErrorState.tsx` unifican los tres estados
+de pantalla (spinner con `role="status"`, mensaje con acción opcional y alerta con botón
+`Reintentar`). `hooks/useAsync.ts` expone `{ data, loading, error, retry }`, ignora el resultado de
+una carga obsoleta y vuelve a ejecutar la operación en `retry` o al cambiar sus dependencias.
+`Usuarios`, `Empleados`, `EditarUsuario`, `EditarPaciente` y `PerfilPaciente` los consumen;
+`pages/common/Loading.tsx` es un envoltorio de `LoadingState` para el resto de las pantallas.
+
 ---
 
 ## 5. Estructura de carpetas (real)
@@ -103,14 +112,15 @@ clinichm-ui/
 ├── src/
 │   ├── api/                  config.ts, endpoints.ts, apiService.ts
 │   ├── assets/               67 archivos (SVG/PNG)
-│   ├── components/           75 archivos, agrupados por módulo
+│   ├── components/           78 archivos, agrupados por módulo
 │   │   ├── common/           TableListados, EditableTableListados, Dropdown,
-│   │   │                     BotonConIcono, EliminarRegistro, PopupNotas, Selects
+│   │   │                     BotonConIcono, EliminarRegistro, PopupNotas, Selects,
+│   │   │                     LoadingState, EmptyState, ErrorState
 │   │   ├── Layout/           Layout, navbar, menú
 │   │   ├── Login/            LoginForm, PasswordReset*, CodeInput, errorPass, infoPass
 │   │   └── AgendaMedica|Caja|CierreCaja|Empleados|Medicos|Pacientes|
 │   │       Productos|Recepcion|Stock|Sucursales|Tratamientos|Turnos|Usuarios/
-│   ├── hooks/                23 hooks: carga de datos (useCargar*/Use*) y lógica de
+│   ├── hooks/                24 hooks: carga de datos (useCargar*/Use*, useAsync) y lógica de
 │   │                         componentes (useCajaPanel, useContenedorDatosCaja,
 │   │                         useFormularioRecepcionDatos, useNuevoTurnoFormulario,
 │   │                         useTurnosPorEstado)
@@ -335,7 +345,7 @@ dist/assets/index-*.css               54,09 kB │ gzip:  10,45 kB
 | Type-check | `npm run typecheck` | **OK**, sin errores |
 | Lint | `npm run lint` | **OK**, sin errores ni warnings |
 | Build producción | `npm run build` | **OK** · 101 chunks JS · entrada ≈ 124 kB gzip · 0 llamadas a `console` |
-| Pruebas | `npm run test` | **OK** · 25 archivos / 211 pruebas (Vitest + Testing Library) |
+| Pruebas | `npm run test` | **OK** · 27 archivos / 220 pruebas (Vitest + Testing Library) |
 | React único | `npm ls react` | **OK** · 19.1.0 en todo el árbol |
 
 ---

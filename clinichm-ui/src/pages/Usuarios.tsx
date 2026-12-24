@@ -5,12 +5,15 @@ import iconoAcciones from '../assets/iconoAcciones.svg';
 import TableListados from '../components/common/TableListados';
 import iconoPlus from '../assets/icon-plus-line.svg';
 import BotonConIcono from '../components/common/BotonConIcono';
+import EmptyState from '../components/common/EmptyState';
+import ErrorState from '../components/common/ErrorState';
+import LoadingState from '../components/common/LoadingState';
 import useCargarDatosUsuarios from '../hooks/useCargarDatosUsuarios'; // Importar el hook personalizado
-import Loading from './common/Loading'; 
 
 const Usuarios: React.FC = () => {
   const navigate = useNavigate();
-  const { usuarios, sucursales, roles, sesiones } = useCargarDatosUsuarios(); // Usar el hook
+  const { usuarios, sucursales, roles, sesiones, loading, error, retry } =
+    useCargarDatosUsuarios(); // Usar el hook
   const [filtro, setFiltro] = useState({
     sede: '',
     rol: '',
@@ -18,11 +21,17 @@ const Usuarios: React.FC = () => {
     buscar: '',
   });
 
-  // Mostrar pantalla de carga si no hay datos
-  const isLoading = !usuarios.length || !sucursales.length || !roles.length;
+  if (loading) {
+    return <LoadingState message="Cargando usuarios..." />;
+  }
 
-  if (isLoading) {
-    return <Loading />;
+  if (error) {
+    return (
+      <ErrorState
+        message="No se pudieron cargar los usuarios."
+        onRetry={retry}
+      />
+    );
   }
 
   const usuariosFiltrados = usuarios.filter((usuario) => {
@@ -134,7 +143,14 @@ const Usuarios: React.FC = () => {
           </div>
         </div>
         <div className="w-full h-[400px] overflow-y-auto mt-10">
-          <TableListados headers={headers} rows={rows} />
+          {rows.length === 0 ? (
+            <EmptyState
+              title="Sin usuarios"
+              description="No hay usuarios que coincidan con los filtros."
+            />
+          ) : (
+            <TableListados headers={headers} rows={rows} />
+          )}
         </div>
       </div>
     </div>
